@@ -161,7 +161,7 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
   đường `/identity/username-pair/verify` và `/keys/same-device-link/eligibility`. Ngoài các đường đó,
   rổ được chọn theo header `Authorization`:
   lượt không kèm Bearer đếm theo IP; lượt kèm Bearer `session`, `linked-device` hoặc `app` hợp lệ
-  đếm theo DID của token đó (`RateLimitInterceptor.extractUserDid`). Nên **nếu** cửa tạo DID nhận lượt
+  đếm theo DID của token đó (`RateLimitInterceptor.extractUserDid`); Bearer khác — token `temp`, token hỏng hay hết hạn — rơi về rổ IP (chú thích trên `extractUserDid`). Nên **nếu** cửa tạo DID nhận lượt
   kèm Bearer và một DID vừa tạo lấy được token `session`, `linked-device` hoặc `app` — cả hai điều
   kiện: `[NEEDS-EVIDENCE]` — thì người đã có một DID mở thêm một rổ 30 lượt/phút cho mỗi DID tạo ra,
   không phụ thuộc IP. Chú thích ở `IdentityController` (trên trường
@@ -196,7 +196,7 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
 
   Ngoài trần tốc độ, `b815289e` có **hai cổng**. Cổng thứ nhất chặn trùng giấy tờ và tự bật theo
   mạng. Cổng thứ hai mặc định tắt trên mọi mạng; nó có chặn số lượng hay không là
-  `[NEEDS-EVIDENCE]` (cuối mục 2). Không gì tự bật nó: bộ gác khởi động chỉ từ chối khởi động khi
+  `[NEEDS-EVIDENCE]` (cuối mục 2 của danh sách ngay dưới). Không gì tự bật nó: bộ gác khởi động chỉ từ chối khởi động khi
   mạng không phải mạng thử — kể cả không đặt `CARDANO_NETWORK`, hai nguồn khai mạng lệch nhau hay
   giá trị lạ, vì `MainnetRealPersonGenesisGuard` chỉ miễn khi CẢ HAI nguồn là mạng thử — mà cổng KYC
   khác `enforce` hoặc cờ vân tay không bật (đoạn sau hai cổng):
@@ -250,17 +250,17 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
     PersonDID hàng loạt bằng script thuần**, ở cả `/identity/register` lẫn
     `/identity/genesis/build`. "Không cần điện thoại" chỉ đứng trong phạm vi phép dò chứng thực
     thiết bị ở trên (bốn tệp, `service/identity`, `service/genesis`; filter và interceptor chỉ nằm
-    trong phép quét theo tên API) — ngoài phạm vi ấy: `[NEEDS-EVIDENCE]`. Mã không đặt trần tổng số (số dư ví phí là trần ngầm, đoạn chi phí
-    dưới đây); tốc độ bị chặn bởi rổ theo phút của `RateLimitInterceptor` —
+    trong phép quét theo tên API) — ngoài phạm vi ấy: `[NEEDS-EVIDENCE]`. Mã trong kho này không đặt trần tổng số (số dư ví phí là trần ngầm, đoạn chi phí
+    dưới đây; trên đường genesis còn trần chi theo ngày của dịch vụ tài trợ phí nếu có — `FeecoverGenesisClient` có mã lý do trần 24 giờ, áp cho mục đích genesis hay không: `[NEEDS-EVIDENCE]`, nên "hàng loạt" ở `/identity/genesis/build` đứng dưới điều kiện đó); tốc độ bị chặn bởi rổ theo phút của `RateLimitInterceptor` —
     theo IP khi không kèm Bearer, theo DID khi kèm Bearer của một DID đã có (với hai điều kiện
     `[NEEDS-EVIDENCE]` ở đoạn rổ theo phút) — và riêng cửa dựng genesis còn qua
     `GenesisBuildRateLimit.enforce`, 20 lượt/giờ theo IP thô, chạy trên mọi mạng (hàm không đọc
-    mạng). Với IPv6 cả hai trần theo IP thô gần như không giữ được (đoạn trên).
+    mạng). Nếu máy chủ nhận kết nối IPv6 (`[NEEDS-EVIDENCE]`, đoạn trên) thì cả hai trần theo IP thô gần như không giữ được.
   - **Không đặt `CARDANO_NETWORK`**: `application.yml` vẫn cho mạng hiệu lực là `preprod`
     (`network: ${CARDANO_NETWORK:preprod}`), nhưng `DocumentFingerprintRequirement` và
     `MainnetRealPersonGenesisGuard` đọc `CARDANO_NETWORK` không qua mặc định đó và coi trống là
     mainnet. Cổng KYC mặc định `off` ⟹ máy chủ **không khởi động**, trừ khi cổng KYC đặt
-    `enforce` và cờ vân tay bật — khi đó hai cổng chạy như gạch mainnet dưới đây, nhưng kết nối
+    `enforce`, cờ vân tay bật và cờ Knowme remote bật (`GenesisKycGateGuard` không đọc mạng: `enforce` mà cờ remote tắt thì không khởi động ở mọi mạng) — khi đó hai cổng chạy như gạch mainnet dưới đây, nhưng kết nối
     chuỗi vẫn ở `preprod`, và còn các thành phần khác đọc thẳng `CARDANO_NETWORK` theo luật riêng
     (`KycGateExemptNetworkGuard`, `RecoveryFactorClassPolicy`, `DidMergeService`, …). Hành vi trọn
     máy chủ ở cấu hình này: `[NEEDS-EVIDENCE]`.
@@ -277,7 +277,7 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
     `documentFingerprint` là "vân tay tự khai", và ghi bậc bằng chứng của dòng ghi là `ASSERTED`
     kể cả khi vân tay đi từ vé eID. Nên trong phạm vi kho này, số DID trên đường đó bị chặn bởi số **số giấy tờ đúng khuôn**
     người đó sinh ra được, không bởi số giấy tờ người đó thật sự có — trừ khi Knowme, nằm trên
-    đường đi ở mainnet (gạch dưới), kiểm thêm. Mã không đặt trần tổng số.
+    đường đi ở mainnet (gạch dưới), kiểm thêm. Mã trong kho này không đặt trần tổng số.
     Trên mainnet đã khởi động, cờ Knowme remote buộc phải bật: cổng KYC phải là `enforce`
     (`MainnetRealPersonGenesisGuard`), và `enforce` mà cờ Knowme remote tắt thì máy chủ không khởi
     động (`GenesisKycGateGuard`). Cờ bật thì trần khai vân tay 20 lượt/giờ theo /64 thoát sớm
@@ -285,7 +285,7 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
     3 vân tay mỗi khoá cũng không chạy. Tức trong kho này `/identity/register` trên mainnet chỉ còn
     rổ theo phút của `RateLimitInterceptor` — rổ này chỉ chạy khi `phoenixkey.rate-limit.enabled` bật
     (mặc định `true`, `RateLimitProperties`), và khi Redis không trả lời thì đếm trong từng tiến
-    trình (`RateLimitInterceptor.countInProcess`), nên chạy n bản thì trần thật là n lần: theo IP thô khi không kèm Bearer (không gom về /64,
+    trình (`RateLimitInterceptor.countInProcess`), nên lúc Redis không trả lời mà bộ cân tải rải lượt gọi qua n bản thì trần thật là n lần: theo IP thô khi không kèm Bearer (không gom về /64,
     nhân lên theo số địa chỉ IPv6), theo DID khi kèm Bearer của một DID đã có (nhân lên theo số DID
     đã tạo, với hai điều kiện `[NEEDS-EVIDENCE]` ở đoạn rổ theo phút); mọi trần khác về tốc độ và số giấy tờ nằm ở Knowme: `[NEEDS-EVIDENCE]`.
     Javadoc `MainnetRealPersonGenesisGuard` ghi *"Mọi PersonDID khác trên mainnet vẫn phải có vân tay
@@ -297,8 +297,7 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
     khoá; trên mainnet còn cần cờ `phoenixkey.system-identities.allow-mainnet`); **`phoenix_genesis`**, tối đa `GenesisCohortExemption.MAX_PHOENIX_GENESIS` dòng, quá trần
     thì không dòng nào được miễn; **`experience`**, chỉ khi nhóm đang mở, và trên mainnet còn cần cờ
     `phoenixkey.system-identities.experience.allow-mainnet` (mặc định tắt); `GenesisCohortExemption`
-    chỉ đặt trần số dòng cho `phoenix_genesis`, không đặt cho `experience`. Ba nhóm này không bị cả
-    hai cổng chặn khi tạo DID: `GenesisCohortExemption` miễn cả cổng KYC lẫn
+    chỉ đặt trần số dòng cho `phoenix_genesis`, không đặt cho `experience`. Ba nhóm này không bị buộc nộp vân tay và không qua cổng KYC khi tạo DID (vân tay nộp kèm vẫn bị bác nếu đã gắn vào DID khác, mục 1): `GenesisCohortExemption` miễn cả cổng KYC lẫn
     `RegistrationOutboxHelper.requireDocumentFingerprintIfConfigured` cho hai nhóm sau; Colour được
     nhận ra riêng (`GenesisKycGate.isServerHeld`). Hai nhóm `phoenix_genesis` và `experience` vào sổ
     kết nạp `system_identity_admissions` bằng chữ ký ngưỡng admin (`SystemIdentityRegistry.admit`)
