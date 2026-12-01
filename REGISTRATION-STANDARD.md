@@ -71,15 +71,18 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
   `SecureRandom`); backend chỉ kiểm trùng pubkey nên phép kiểm luôn qua
   (`IdentityServiceImpl.requireKeyFormatUnregisteredAndSigned`, nhánh `existsByPublicKeyHex`).
   **Trong bốn tệp đã quét — `IdentityController`, `GenesisController`, `FounderGenesisController`,
-  `FounderRingService` — và thư mục `service/identity`, không có chứng thực phần cứng nào**; các tệp
-  khác của backend chưa đọc từng tệp `[NEEDS-EVIDENCE]`. Đo 2026-12-01 @
+  `FounderRingService` — và thư mục `service/identity`, không có chứng thực phần cứng nào.** Phép
+  đo chỉ phủ đúng chừng đó: nó không phủ filter, interceptor, các service khác của backend, và
+  không phủ dịch vụ Knowme (kho khác) mà cổng KYC genesis gọi tới. Ngoài phạm vi ấy, có hay không
+  có chứng thực thiết bị: `[NEEDS-EVIDENCE]`. Đo 2026-12-01 @
   `PhoenixKeyDID/PhoenixKey-Database@b815289e`, chạy từ thư mục chứa `PhoenixKeyDID/`:
 
   ```
   # (a) tên API chứng thực thiết bị, toàn kho → 1 dòng: security/EndpointRolePolicy.java,
-  #     chú thích về route của dịch vụ Knowme (luồng KYC), không phải route tạo DID
+  #     chú thích đứng ngay trên mục "/identity/kyc/attestation" của bảng route: người nộp hồ sơ
+  #     KYC gửi token App Attest / Play Integrity cho dịch vụ Knowme; route đó không cấp DID
   git -C PhoenixKeyDID/PhoenixKey-Database grep -n -i -E 'PlayIntegrity|play.?integrity|DeviceCheck|AppAttest|app.?attest' b815289e
-  # (b) bốn tệp của mọi cửa tạo DID → 0 dòng, mã thoát 1
+  # (b) bốn tệp chứa ba cửa công khai tạo PersonDID → 0 dòng, mã thoát 1
   git -C PhoenixKeyDID/PhoenixKey-Database grep -n -i -E 'attest|PlayIntegrity|DeviceCheck|AppAttest' b815289e -- src/main/java/com/magiclamp/phoenixkey_db/controller/IdentityController.java src/main/java/com/magiclamp/phoenixkey_db/controller/GenesisController.java src/main/java/com/magiclamp/phoenixkey_db/controller/FounderGenesisController.java src/main/java/com/magiclamp/phoenixkey_db/service/genesis/FounderRingService.java
   # (c) thư mục service/identity → 3 dòng, cả ba là chú thích
   #     (AssetCanonical, GuardianlessSlotAccess, RecoveryV2Directory), không lệnh gọi nào
@@ -90,13 +93,19 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
 
   Phép đo ngày 2026-08-04 (grep `attestation|appattest|play.?integrity|devicecheck` toàn repo
   backend = 0) là lịch sử; lệnh đó hôm nay trả nhiều dòng không liên quan (`ColourAttestation`,
-  `attestation` của luồng KYC Knowme). Bốn tệp trong (b) phủ cả ba cửa tạo DID: `/identity/register`
-  (`IdentityController.register`), `/identity/genesis/build` (`GenesisController`), và vòng sáng lập
-  `/identity/genesis/founder/pending` (`FounderGenesisController.create`). Vòng sáng lập kiểm khoá +
+  `attestation` của luồng KYC Knowme). Bốn tệp trong (b) chứa ba cửa công khai tạo PersonDID:
+  `/identity/register` (`IdentityController.register`), `/identity/genesis/build`
+  (`GenesisController`), và vòng sáng lập `/identity/genesis/founder/pending`
+  (`FounderGenesisController.create`). Các đường tạo DID khác nằm ngoài phép đo này: DID tài sản
+  (`/identity/asset/create`, `AssetOutboxHelper`), DID con (`ChildDidOutboxHelper`), DID tổ chức
+  (`OrgOutboxHelper`), và danh tính máy chủ giữ khoá (`GenesisService.buildForSystemIdentity`, gọi
+  từ `ColourRingOperator`). Vòng sáng lập kiểm khoá +
   chữ ký genesis + nonce như `/identity/genesis/build` (`FounderRingService.createPending`), rồi
   chờ duyệt bằng chữ ký ngưỡng admin qua `/internal/genesis/founder/approve` — chặn hàng loạt nhờ
-  bước duyệt của người, không nhờ chứng thực thiết bị. `GenesisBuildStore` có ghi chứng thực Colour
-  lúc dựng genesis (chứng thực người, không phải thiết bị).
+  bước duyệt của người, không nhờ chứng thực thiết bị. Lúc genesis xác nhận, `GenesisBuildStore`
+  gọi `ColourAttestationService.recordOnGenesis` để ghi một dòng chứng thực Colour khi datum có ghế
+  Colour (chứng thực người, không phải thiết bị). Hàm đó chỉ GHI, không chặn: cờ tắt, không có ghế
+  Colour, hay chủ thể bị từ chối thì nó trả `false` và bước xác nhận vẫn đi tiếp.
 
   Hai đường tạo DID dựng giao dịch khác nhau. Đường cũ `/identity/register` **không đúc anchor**:
   `CardanoServiceImpl.publishTxContext` chỉ gắn tài liệu DID vào metadata nhãn 6789 và dựng một đầu
@@ -111,7 +120,14 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
   `PhoenixKeyDID/PhoenixKey-Database#750` (đã gộp, merge commit `b815289e`) nói mọi lượt đăng tài
   liệu DID lên Preprod trước đó hỏng mã 5101, vì QuickTx gộp đầu ra tự trả với đầu ra thối; sửa bằng
   `mergeOutputs(false)` (đo `gh pr view 750 --repo PhoenixKeyDID/PhoenixKey-Database --json
-  state,mergeCommit` → `MERGED`, `b815289e…`, 2026-12-01).
+  state,mergeCommit` → `MERGED`, `b815289e…`, 2026-12-01). Hệ quả cho đường cũ, suy từ mã ở
+  `b815289e`: `IdentityServiceImpl.register` ghi user `PENDING` cùng sự kiện outbox ở Tx1
+  (`RegistrationOutboxHelper.registerPending`) TRƯỚC khi gọi `CardanoServiceImpl.publishDocument`;
+  đăng hỏng thì nó đánh outbox `FAILED` (`CardanoOutboxService.markFailed`) và ném
+  `CARDANO_TX_FAILED`. Nếu mọi lượt đăng Preprod trước bản sửa đều hỏng như PR nói, thì mỗi lượt
+  `/identity/register` thời đó để lại một dòng user `PENDING` không có giao dịch trên chuỗi. Ở
+  `b815289e^1` (nhánh chính ngay trước lần gộp), `register` có đúng thứ tự đó. Worker có đăng lại
+  lượt `FAILED` hay không: `[NEEDS-EVIDENCE]`.
 
   Neo số dòng cũ đã trôi: `DidPhoenixGenerator.java:116-135`, `IdentityServiceImpl.java:98`,
   `CardanoServiceImpl.java:77-81`. Ở `b815289e`, đoạn ấy của `DidPhoenixGenerator.java` là enum
@@ -127,18 +143,52 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
   lượt/ngày cho MỘT địa chỉ". Lượt đăng ký kèm `documentFingerprint` có thêm trần 20/giờ/khoá.
   Các cửa dựng genesis (`GenesisController` build/rebuild, `FounderGenesisController` lượt
   chờ/dựng lại) đi qua `GenesisBuildRateLimit.enforce`: 20 lượt/giờ/IP mặc định
-  (`phoenixkey.genesis.build-per-hour-per-ip`), giá trị ≤ 0 thì máy chủ không khởi động. Không bộ
-  đếm nào đếm số DID đã tạo theo một người hay một thiết bị đã chứng thực. Chính mã ghi rõ trần theo IP "KHÔNG
-  chặn được kẻ có nhiều IP" (chú thích trên `fingerprintClaimPerHour`).
-  ⟹ **Nếu cổng `/identity/register` đang bật trên máy chạy thật, một người có nhiều IP — hoặc chỉ
-  cần đủ thời gian — tạo được DID hàng loạt bằng script thuần, không cần điện thoại**; tốc độ bị
-  chặn, tổng số thì không. Đường `/identity/genesis/build` cũng chỉ có trần tốc độ theo IP, nên
-  cùng kết luận áp cho nó, chậm hơn. Người tạo DID không trả ADA ở đường nào, nên chi phí không
-  chặn được ai. Cổng `/identity/register` mặc định BẬT: giá trị mặc định đặt ở
+  (`phoenixkey.genesis.build-per-hour-per-ip`), giá trị ≤ 0 thì máy chủ không khởi động. Chính mã
+  ghi rõ trần theo IP "KHÔNG chặn được kẻ có nhiều IP" (chú thích trên `fingerprintClaimPerHour`).
+
+  Ngoài trần tốc độ, `b815289e` có **hai cổng chặn số lượng**, và cả hai bật theo mạng:
+
+  1. **Cổng vân tay giấy tờ — một giấy tờ, một PersonDID.** `DocumentFingerprintRequirement`
+     quyết cờ `phoenixkey.knowme.require-document-fingerprint`: khai rõ thì theo khai; để trống
+     (mặc định trong `application.yml`) thì BẬT, trừ khi CẢ `CARDANO_NETWORK` lẫn
+     `phoenixkey.cardano.network` đều là mạng thử — thiếu một nguồn khai mạng thì tính như mainnet.
+     Cờ bật thì `RegistrationOutboxHelper.requireDocumentFingerprintIfConfigured` bác lượt tạo
+     PERSON không kèm vân tay (`DOCUMENT_FINGERPRINT_REQUIRED`). Có vân tay thì
+     `RegistrationOutboxHelper.consumeNonceAndPrecheckFingerprint` bác vân tay đã gắn vào DID khác
+     (`FINGERPRINT_ALREADY_BOUND`, hoặc trạng thái chờ-gộp khi cửa sổ gộp còn mở). Cả
+     `/identity/register` (`registerPending`) lẫn đường genesis (`precheckGenesis`, gọi từ
+     `GenesisBuildStore` và `FounderRingStore`) đi qua hàm đó.
+  2. **Cổng KYC genesis.** `GenesisKycGateProperties` có ba chế độ `off` · `shadow` · `enforce`.
+     `GenesisService` gọi `GenesisKycGate.checkAtBuild` ở build và rebuild; ở `enforce`, không có
+     xác nhận hồ sơ từ dịch vụ Knowme thì lượt dựng bị bác (`GENESIS_KYC_REQUIRED`).
+     `application.yml` đặt mặc định `${PHOENIXKEY_GENESIS_KYC_GATE_MODE:off}`. Cổng này chỉ nằm
+     trên đường genesis; `/identity/register` không gọi nó.
+
+  `MainnetRealPersonGenesisGuard` không cho máy chủ khởi động trên mainnet (hoặc khi thiếu nguồn
+  khai mạng) nếu cổng KYC khác `enforce` hoặc cờ vân tay không bật. Đường genesis còn có hạn mức
+  DID mới theo ô geohash, tính từ toạ độ trong yêu cầu (`geohashQuota.checkAtBuild` trong
+  `GenesisService`); vượt hạn mức thì chuyển sang chờ xác thực video, không chặn cứng. Không bộ
+  đếm nào trong mã đã đọc đếm số DID theo một người hay một thiết bị đã chứng thực.
+
+  ⟹ Kết luận tách theo mạng:
+  - **Mạng thử, cấu hình mặc định** (cả hai nguồn khai mạng là mạng thử, không đặt biến nào): cả
+    hai cổng TẮT. **Một người có nhiều IP — hoặc chỉ cần đủ thời gian — tạo được PersonDID hàng
+    loạt bằng script thuần, không cần điện thoại**, ở cả `/identity/register` lẫn
+    `/identity/genesis/build`; tốc độ bị chặn, tổng số thì không.
+  - **Mainnet** (máy chủ khởi động được): mỗi PersonDID phải kèm một vân tay giấy tờ chưa gắn ở
+    đâu, nên số DID bị chặn bởi số giấy tờ người đó khai được, không bởi số IP. Đường genesis
+    còn phải qua cổng KYC `enforce`. `/identity/register` thì không qua cổng KYC.
+  - **Lỗ thật còn lại**, theo chính chú thích trên `fingerprintClaimPerHour`: không có bằng
+    chứng người khai đang CẦM giấy tờ đó ("Issue #243 mục 3"). Trên đường không có cổng KYC,
+    khai được số giấy tờ của người khác là có thêm một PersonDID. Dịch vụ Knowme xác nhận gì ở
+    cổng KYC, và có đòi điện thoại hay không: nằm ngoài kho này, `[NEEDS-EVIDENCE]`.
+
+  Người tạo DID không trả ADA ở đường nào, nên chi phí không chặn được ai. Cổng `/identity/register`
+  mặc định BẬT: giá trị mặc định đặt ở
   `IdentityController` qua `@Value("${phoenixkey.identity.legacy-register-enabled:true}")`, và
   `application.yml` lặp mặc định đó
   (`legacy-register-enabled: ${PHOENIXKEY_IDENTITY_LEGACY_REGISTER_ENABLED:true}`). Biến môi trường
-  ghi đè được cả cờ đó lẫn các trần trên, nên giá trị trên máy đang chạy **CHƯA ĐO**
+  ghi đè được cờ đó, hai cổng và các trần trên, nên giá trị trên máy đang chạy (kể cả mạng nào) **CHƯA ĐO**
   `[NEEDS-EVIDENCE]`. Đừng dựng cơ chế nào coi một DID là một người, và cũng đừng coi nó là một
   thiết bị.
 - Dịch vụ **không tự phát hành danh tính thay thế** để lách điều kiện trên.
@@ -260,7 +310,10 @@ thích trường ghi `did:phoenix:<genesis>:<hash>`). Máy chủ có thật tr�
 hay không: `[NEEDS-EVIDENCE]` — kiểu khai báo ở SDK không chứng minh lời đáp của máy chủ.
 
 ⟹ Một dịch vụ nhận DID của người dùng thì đồng thời nhận được **địa chỉ ví công khai và toàn bộ
-lịch sử giao dịch** của người đó. Không có bước nào chặn, không có nút nào để người dùng từ chối.
+lịch sử giao dịch** của người đó — đó là lời của chính đặc tả `did:phoenix` ở trên. Nếu máy chủ
+trả chuỗi DID đầy đủ cho dịch vụ (tiền đề còn `[NEEDS-EVIDENCE]` ở đoạn trên), thì trong luồng
+đăng nhập qua SDK không có bước nào chặn, không có nút nào để người dùng từ chối. Tiền đề đó chưa
+đo thì câu này cũng chưa phải số đo.
 
 Định danh **theo từng bên** (pairwise / per-service) là cấu trúc vá được điều này. Nó **chưa có mã**:
 `PhoenixKey-Status.md` ▸ khối **"Chưa có code"** @ `PhoenixKey-Specs@485a4b9` (đo 2026-12-01; tệp đã
@@ -914,12 +967,15 @@ không có nền để bác, và bên khai thường tin nó thật.
 > nhiêu lần, kích thước, và quan hệ giữa hai lần chứng minh của cùng một chủ thể** — không nằm
 > trong bảo đảm của proof.
 
-Câu này do nhà Glint cấp, và chính đặc tả Glint tự ghi rằng proof **không** chống liên kết giữa
-các bên nhận. Neo chính là dòng mã `kyc-unlinkability` trong danh mục treo của
+Câu này do nhà Glint cấp. Với **bộ KYC**, chính đặc tả Glint tự ghi rằng proof của bộ đó **không**
+chống liên kết giữa các verifier. Neo chính là dòng mã `kyc-unlinkability` trong danh mục treo của
 `VeDataIO/Glint/Spec/Glint-Math.md` ▸ **§2.10.5 Mô hình đe doạ của bộ KYC, và danh mục treo** @
-`Glint@90152e2` (v0.9.1, đo 2026-12-01): *"Hai verifier liên kết qua `holder_did` hoặc `C`"*, ràng
-buộc tạm *"Chấp nhận liên kết được"*, thuộc PhoenixKey, Glint. Tức hai dịch vụ cùng nhận proof của
-một người ghép được hồ sơ của người đó, và Glint chấp nhận điều đó.
+`Glint@90152e2` (v0.9.1, đo 2026-12-01): *"Hai verifier liên kết qua `holder_did` hoặc `C`; với
+`attest:v2`, thêm `issuer_did` và `pk` cố định của thiết bị"*, ràng buộc tạm *"Chấp nhận liên kết
+được"*, thuộc PhoenixKey, Glint. Dòng này giống hệt ở `e18f971` (nhánh khác của kho Glint). Tức hai
+dịch vụ cùng nhận proof KYC của một người ghép được hồ sơ của người đó — với `attest:v2` còn ghép
+được qua bên cấp và khoá cố định của thiết bị — và Glint chấp nhận điều đó. Dòng neo chỉ nói về bộ
+KYC; nó không phải lời chung cho mọi proof của Glint.
 
 Neo phụ, cùng tệp: **Định lý G.2** khoanh phạm vi của tính zero-knowledge — *"ZK **≠** unlinkability
 (nhiều proof + nullifier có thể cùng lộ; chống linkability là INV-ZK-6, không phải G.2)"*. Câu G.2
@@ -934,7 +990,8 @@ verifier ghép nhau qua `holder_did` — đó đúng là chỗ dòng `kyc-unlink
 trên `main` — và 2026-12-01 nó ở `:1328`). Từ nay khối này neo theo **tên định lý + sha**, không
 theo số dòng.
 
-⚠ **Lịch sử 2026-09-01 — hai neo cũ của khối này được sửa vì chúng đã TRÔI** (đo 2026-09-01). Bản trước ghi `:348` và `:162`;
+⚠ **Lịch sử 2026-09-01 — hai neo cũ của khối này được sửa vì chúng đã TRÔI** (đo 2026-09-01). Bản `REGISTRATION-STANDARD.md` ở commit `f8cc2ad` của kho này ghi
+`Glint-Math.md:348` và `Glint-Math.md:162`; commit `690ce8d` thay hai neo đó;
 `Glint-Math.md` được sửa ở kho khác và hai dòng ấy nay nói chuyện khác hẳn (`:348` nói về
 `proof_system`, `:162` là §2.2 P2 Range proof). Không phép đo nào của kho này kêu lên — neo trỏ vào
 một tệp ở kho khác thì không cổng nào ở đây gác được nó.
@@ -999,17 +1056,24 @@ git -C VeDataIO/Glint grep -n -i -E '^#+ .*(vẫn lộ|ranh giới lộ|leakage)
 Lệnh chỉ khớp **tiêu đề** mục. Có dòng trả về nghĩa là đã có một mục mang tên đó, và mục này phải
 đọc lại theo nó; không dòng nào (mã thoát 1) nghĩa là chưa có tiêu đề như thế. Đo 2026-12-01 @
 `Glint@90152e2`: **0 dòng, mã thoát 1**. Giới hạn: mục được viết dưới tiêu đề khác, hoặc chỉ thành
-một gạch đầu dòng, thì lệnh này không thấy — nên khi Glint báo đã viết, vẫn đọc tệp.
+một gạch đầu dòng, thì lệnh này không thấy — nên khi Glint báo đã viết, vẫn đọc tệp. Giới hạn thứ
+hai: `git grep` không biết khối mã có rào, nên mẫu `^#+ ` cũng khớp dòng chú thích `# …` nằm trong
+khối mã. Đo 2026-12-01 @ `Glint@90152e2`: số dòng bắt đầu bằng `#` và một dấu cách nằm trong khối
+mã có rào của tệp là **0**, nên kết quả 0 ở trên không bị nhiễm. Lệnh đếm:
+```
+git -C VeDataIO/Glint show 90152e2:Spec/Glint-Math.md | awk '/^[ \t]*(```|~~~)/{f=!f;next} f && /^#+ /{n++} END{print n+0}'
+```
+Khi lệnh chính trả dòng, mở dòng đó xem nó có nằm trong khối mã không trước khi kết luận.
 
 Vì sao không dò cả thân văn: mẫu cũ `'vẫn lộ|ranh giới lộ|leakage'` trên thân văn trả **2 dòng** @
 `Glint@90152e2` (`:218` gạch *Đóng định nghĩa (0.5.0)*, `:1415` dòng changelog 0.5.1), cả hai là vế
 phụ *"quan hệ vẫn lộ"* trong câu khác, **không phải** mục liệt kê "cái gì vẫn lộ khi proof đã đúng" —
 nên quy tắc "có dòng = mục đã viết" trên mẫu đó báo sai. Lệnh cũ hơn nữa chạy `grep` trên cây làm
 việc bằng đường tuyệt đối: cây làm việc của kho Glint đo 2026-12-01 ở `e18f971` (nhánh
-`greensun/l1-linear-ped-validator`), rẽ nhánh khỏi `90152e2` — `git -C VeDataIO/Glint merge-base
---is-ancestor 90152e2 e18f971` trả 1 và `git -C VeDataIO/Glint merge-base --is-ancestor e18f971
-90152e2` cũng trả 1, nên số dòng lệch (`:1409` thay vì `:1415`), và đường tuyệt đối gắn vào một máy
-cụ thể. (Bản trước nữa trỏ vào `VeDataIO/Specs/Glint-Math.md`, nay là tệp trỏ nên luôn trả 0.)
+`greensun/l1-linear-ped-validator`); `git -C VeDataIO/Glint merge-base --is-ancestor 90152e2
+e18f971` trả 1 và `git -C VeDataIO/Glint merge-base --is-ancestor e18f971 90152e2` cũng trả 1. Cùng
+mẫu thân văn, dòng changelog 0.5.1 nằm ở `:1409` @ `e18f971` và ở `:1415` @ `90152e2`. Đường tuyệt
+đối còn gắn lệnh vào một máy cụ thể. (Bản trước nữa trỏ vào `VeDataIO/Specs/Glint-Math.md`, nay là tệp trỏ nên luôn trả 0.)
 
 Không có căn cứ nào ngoài ba mục này. Cụ thể, **không** phải căn cứ từ chối:
 
