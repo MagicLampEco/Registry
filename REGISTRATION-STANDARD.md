@@ -301,7 +301,7 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
     `phoenixkey.system-identities.experience.allow-mainnet` (mặc định tắt); `GenesisCohortExemption`
     chỉ đặt trần số dòng cho `phoenix_genesis`, không đặt cho `experience`. Ba nhóm này không bị buộc nộp vân tay và không qua cổng KYC khi tạo DID (vân tay nộp kèm vẫn bị bác nếu đã gắn vào DID khác, mục 1): `GenesisCohortExemption` miễn cả cổng KYC lẫn
     `RegistrationOutboxHelper.requireDocumentFingerprintIfConfigured` cho hai nhóm sau; Colour được
-    nhận ra riêng (`GenesisKycGate.isServerHeld`). Miễn trừ chỉ chạy trên đường genesis: `GenesisCohortExemption.isExempt` chỉ được gọi từ `GenesisService` và `GenesisKycGate`, theo `controller_pkh` của lượt dựng genesis; `/identity/register` không gọi nó. Vòng sáng lập (`FounderRingService`) cũng không qua cổng KYC, nhưng đó là một đường riêng có bước duyệt admin, không phải nhóm miễn trong danh sách này. Hai nhóm `phoenix_genesis` và `experience` vào sổ
+    nhận ra riêng (`GenesisKycGate.isServerHeld`). Miễn trừ chỉ chạy trên đường genesis: `GenesisCohortExemption` chỉ được dùng ở `GenesisService` (`isExempt`) và `GenesisKycGate` (`exemptCohort`), theo `controller_pkh` của lượt dựng genesis; `/identity/register` không gọi nó. Vòng sáng lập (`FounderRingService`) cũng không qua cổng KYC, nhưng đó là một đường riêng có bước duyệt admin, không phải nhóm miễn trong danh sách này. Hai nhóm `phoenix_genesis` và `experience` vào sổ
     kết nạp `system_identity_admissions` bằng chữ ký ngưỡng admin (`SystemIdentityRegistry.admit`)
     — tức số DID miễn cổng do người giữ khoá admin quyết, không do người tạo DID.
   - **Một lỗ chính mã ghi lại**, theo chính chú thích trên `fingerprintClaimPerHour`: không có bằng
