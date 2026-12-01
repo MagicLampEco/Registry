@@ -36,6 +36,11 @@ token, và một cách kế toán giá trị. Không có sổ đăng ký thì ba
 > *"Ba điều kiện duy nhất: **tiêu MAGIC · dùng CARP · đăng ký**. Cổng **mở** — đủ điều kiện là
 > vào, không phải xin phép."*
 
+⚠ Hai câu trích về whitepaper (ở đây và ở đoạn *"Ba mã trên KHÔNG gọi tên nhà cung cấp nào"*) giữ **nguyên văn bản cũ**, còn chữ `CARP`
+— token này nay tên RING (đổi tên 2026-11-13). Đo 2026-12-01: tệp trích dẫn không còn ở
+`AffiSo/Launch/`, và `LAMP/Papers/public/whitepaper/{vi.md, archive/*}` @ `LAMP@374fee2` không chứa
+các câu đó ⟹ `[NEEDS-EVIDENCE]` cho nơi ở hiện tại của câu trích.
+
 Bản trước của chuẩn này ghi **bốn điều kiện bắt buộc, không có ngoại lệ** — tức nó tự thêm hai
 điều kiện vào một lời hứa công khai, và bỏ mất "tiêu MAGIC". Hệ quả thật: hồ sơ Join kẹt vĩnh
 viễn ở cửa nộp vì không thu asset, và ProofChat không nộp được vì phải chọn giữa khai sai và
@@ -106,7 +111,7 @@ là **thôi giữ hộ khoá**, chuyển khoá riêng về thiết bị người
 nhất mở được `L2`; `ID-2` → `ID-3` là đọc tập chứng thực ở chỗ cấp uy tín/biểu quyết.
 
 **Ba mã trên KHÔNG gọi tên nhà cung cấp nào, và đó là ràng buộc chứ không phải phong cách.**
-Whitepaper §10 đóng tập độc quyền có chủ đích ở **HAI** — phát hành CARP và cổng đăng ký —
+Whitepaper §10 đóng tập độc quyền có chủ đích ở **HAI** — phát hành RING và cổng đăng ký —
 và danh tính **không** nằm trong đó:
 
 > `Whitepaper-MagicLamp-Ecosystem-(Vi).md:241` — *"Không thành phần 'gốc' nào được đặc quyền độc
@@ -196,18 +201,18 @@ của nó **có thể bị liên kết chéo dịch vụ và liên kết trên c
 nên đọc kỹ chỗ này trước khi khai `ID-1` trở lên — nghĩa vụ đồng ý theo từng mục đích là của dịch
 vụ, sổ không gánh hộ.
 
-### 2.2 Dùng chung hệ token LAMP · MAGIC · CARP · trục `token` — **cổng cứng**
+### 2.2 Dùng chung hệ token LAMP · MAGIC · RING · trục `token` — **cổng cứng**
 
 | Token | Vai trò | Ràng buộc với bên đăng ký |
 |---|---|---|
 | **LAMP** | Token gốc, tổng cung cố định **36 tỷ, không đốt**. Giảm lưu hành = chuyển vào Treasury, không huỷ. | Không thiết kế cơ chế đốt LAMP. Nguồn: `LAMP/Treasury/CONTRACT.md §5`. |
 | **MAGIC** | Quyền dùng dịch vụ, được cấp (Gen) chứ không mua. | **Không tạo đường-ra**: không cho phép đổi MAGIC ngược ra tài sản ngoài hệ, dưới bất kỳ hình thức nào. |
-| **CARP** | Đồng lưu thông và ổn định của hệ; **đơn vị trả thưởng đóng góp tài nguyên**. | Dùng CARP làm phương tiện thanh toán trong hệ. Nguồn: repo `CarpetMint` (đường dẫn cũ `MAGIC/SPEC/Carpet-CARP-DacTa-Vi.md` không còn; **đội CARP chưa xác nhận bản nào là bản phải trích** — đừng trích số từ bản nào cho tới lúc đó). Đừng nhầm với `LampNetCloud/Specs/Carpet/` — đó là lớp mạng P2P Carpet, không phải token CARP. |
+| **RING** | Đồng lưu thông và ổn định của hệ; **đơn vị trả thưởng đóng góp tài nguyên**. | Dùng RING làm phương tiện thanh toán trong hệ. Nguồn: repo `CarpetMint` (đường dẫn cũ `MAGIC/SPEC/Carpet-CARP-DacTa-Vi.md` không còn; **đội RING chưa xác nhận bản nào là bản phải trích** — đừng trích số từ bản nào cho tới lúc đó). Đừng nhầm với `LampNetCloud/Specs/Carpet/` — đó là lớp mạng P2P Carpet, không phải token RING. |
 
 **Biến thể được phép.** Một dịch vụ có thể phát hành token riêng neo vào hệ — nhưng phải qua đúng
 cổng của nó, không tự ý. Token neo policy LAMP thì đăng ký quyền phát hành ở **Mint-Authority
 Registry** (`LAMP/Genesis/onchain/lib/magiclamp/genesis/registry.ak`) — sổ khác với sổ niêm yết
-platform trong repo này, đừng nhầm hai cái. CARP instance riêng thì theo điều kiện của đặc tả CARP.
+platform trong repo này, đừng nhầm hai cái. RING instance riêng thì theo điều kiện của đặc tả RING.
 
 **Đây là trục duy nhất chặn *tiếp nhận*** — và hai chuyện hay bị nhập làm một ở đây, nên tách rõ.
 Mã `TK-X` — có token riêng chưa qua cổng phát hành — là căn cứ từ chối: hồ sơ khai `TK-X` không đạt
@@ -224,22 +229,22 @@ tiếng nói — và ở riêng `L3` thì trục tuỳ chọn `ownership` (§2.5
 |---|---|---|---|
 | `TK-0` | 0 | chưa nối hệ token | `moc_du_kien` |
 | `TK-1` | 1 | **tiêu MAGIC**, không đốt LAMP, **không mở đường đổi MAGIC ngược ra tài sản ngoài hệ** | `con_tro` |
-| `TK-2` | 2 | như `TK-1`, **và** có token riêng đã qua đúng cổng (Mint-Authority Registry, hoặc điều kiện CARP instance) | `con_tro` + `con_tro_cong_phat_hanh` |
+| `TK-2` | 2 | như `TK-1`, **và** có token riêng đã qua đúng cổng (Mint-Authority Registry, hoặc điều kiện RING instance) | `con_tro` + `con_tro_cong_phat_hanh` |
 | `TK-X` | **−1** | có token riêng **CHƯA** qua cổng phát hành | `con_tro` |
 
 Ba chỗ dễ đọc nhầm ở bảng này:
 
-- **`TK-1` KHÔNG hỏi về CARP**, dù vế "dùng CARP" nằm trong ba điều kiện §10 trích ở đầu tài liệu.
+- **`TK-1` KHÔNG hỏi về RING**, dù vế "dùng RING" nằm trong ba điều kiện §10 trích ở đầu tài liệu.
   Vế đó mô tả **hệ**, không mô tả việc một platform làm. Đo trên
   `MagicLampEco/MAGIC/Specs/MagicLamp-Tripletoken-Feat-(Vi).md` @ `4a08407e`: khối *"Ba dòng vào
   MAGIC + một dòng ra"* (`:89-92` tại sha đó) cho thấy **ba dòng vào**, và dòng thứ nhất là
-  `LAMP → MAGIC` qua InstantGen/ScheduleGen — **không chạm CARP**. §9 *"Hợp đồng tín dụng MAGIC
+  `LAMP → MAGIC` qua InstantGen/ScheduleGen — **không chạm RING**. §9 *"Hợp đồng tín dụng MAGIC
   đa-nguồn"* (`:702-707`) viết thẳng app *"chọn nguồn khoá"*; Nguồn A = nắm LAMP; Nguồn B = khoá
-  CARP. (Neo theo tên mục: con trỏ cũ `MAGIC/SPEC/…:65-67`, `:376-379` chết hai lần cùng lúc — thư
+  RING. (Neo theo tên mục: con trỏ cũ `MAGIC/SPEC/…:65-67`, `:376-379` chết hai lần cùng lúc — thư
   mục đổi tên `SPEC/` → `Specs/`, và số dòng trôi hơn 20 dòng ở khối đầu, hơn 320 dòng ở §9.)
-  ⟹ *"tiêu MAGIC thì đương nhiên dùng CARP"* **sai** theo nghĩa chặt: app đi rail A tiêu được MAGIC
-  mà không chạm CARP lần nào. Chọn rail là quyết định **tài chính của chính đội** — hỏi nó là bắt
-  đội giải trình chiến lược ngân quỹ, ngoài thứ một sổ niêm yết được phép phán. Và CARP vẫn nằm
+  ⟹ *"tiêu MAGIC thì đương nhiên dùng RING"* **sai** theo nghĩa chặt: app đi rail A tiêu được MAGIC
+  mà không chạm RING lần nào. Chọn rail là quyết định **tài chính của chính đội** — hỏi nó là bắt
+  đội giải trình chiến lược ngân quỹ, ngoài thứ một sổ niêm yết được phép phán. Và RING vẫn nằm
   trên đường **quyết toán** ở cả hai rail (`:381`), nên không hỏi cũng không mất gì.
   **Cổng hỏi "có tiêu MAGIC không", không hỏi rail nào cấp vốn.**
 - **`TK-2` cao hơn `TK-1`, `TK-X` thì âm** — và khác nhau giữa hai cái *không* nằm ở chỗ có token
@@ -390,7 +395,7 @@ chạy**. Khai sai ở đây là `R3` như mọi lời khai khác (§5).
 ### 2.5 Chủ sở hữu đứng sau hồ sơ · trục `ownership` — **tuỳ chọn, KHÔNG phải điều kiện**
 
 Đọc kỹ dòng này trước đã: **không khai ô này thì hồ sơ vẫn hợp lệ, vẫn được tiếp nhận, vẫn niêm yết
-được.** Whitepaper §10 đóng tập điều kiện vào ở **ba** — tiêu MAGIC · dùng CARP · đăng ký — nên
+được.** Whitepaper §10 đóng tập điều kiện vào ở **ba** — tiêu MAGIC · dùng RING · đăng ký — nên
 chuẩn này không có quyền thêm điều kiện thứ tư. Trục `ownership` đổi được đúng một thứ: **hạng niêm
 yết**, và chỉ ở `L3`.
 
