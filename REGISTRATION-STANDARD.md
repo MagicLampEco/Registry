@@ -69,21 +69,44 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
   thời điểm gọi chứ không dẫn từ khoá phần cứng hay seed (`DidPhoenixGenerator.generate(DidType,
   Optional, long)`, dòng `RANDOM.nextBytes` trên `SecureRandom`); backend chỉ kiểm trùng pubkey nên
   phép kiểm luôn qua (`IdentityServiceImpl.requireKeyFormatUnregisteredAndSigned`, nhánh
-  `existsByPublicKeyHex`); không có xác thực phần cứng nào ở đường tạo DID (đo 2026-08-04: grep
-  `attestation|appattest|play.?integrity|devicecheck` toàn repo backend = 0; ⚠ lệnh đó hôm nay
-  trả nhiều dòng không liên quan — `ColourAttestation`, `attestation` của luồng KYC Knowme — nên
-  đừng chạy lại nguyên văn, đo bằng tên route); phí đăng ký 1,2 ADA do nền tảng trả
-  (`CardanoServiceImpl.publishTxContext`, hằng `GENESIS_ADA`, `mergeOutputs(false)`). Mọi neo
-  trong đoạn này: `PhoenixKeyDID/PhoenixKey-Database@b815289e`, tệp dưới
-  `src/main/java/com/magiclamp/phoenixkey_db/service/{identity,cardano}/`, đo 2026-12-01. Neo số
-  dòng cũ (`:116-135`, `:98`, `:77-81`) đã trôi — ở sha này `:116-135` là enum `DidType` và `:98` là
-  chú thích của `recoveryFinalizeGraceMs`. ⟹ **một máy tạo được không giới hạn DID bằng script
-  thuần, không cần điện thoại**, và từ #750 (`b815289e`) mỗi lượt publish **tốn thật 1,2 ADA** của
-  nền tảng (trước đó publish hỏng nên chưa tốn). Chi phí đó là của nền tảng, không phải của
-  người tạo DID, nên chưa chặn được ai. Cổng `/identity/register` còn mở theo mặc định
-  (`phoenixkey.identity.legacy-register-enabled:true` @ `application.yml`); đường thay thế
-  `/identity/genesis/build` **chưa đo** `[NEEDS-EVIDENCE]`. Đừng dựng cơ chế nào coi một DID là một
-  người, và cũng đừng coi nó là một thiết bị.
+  `existsByPublicKeyHex`); không có chứng thực phần cứng trên đường tạo DID. Phép đo ngày
+  2026-08-04 (grep `attestation|appattest|play.?integrity|devicecheck` toàn repo backend = 0) là
+  lịch sử; lệnh đó hôm nay trả nhiều dòng không liên quan (`ColourAttestation`, `attestation` của
+  luồng KYC Knowme). Đo lại 2026-12-01 @ `PhoenixKeyDID/PhoenixKey-Database@b815289e`, chạy bằng
+  `git -C PhoenixKeyDID/PhoenixKey-Database grep …`:
+  (a) `-n -i -E 'PlayIntegrity|play.?integrity|DeviceCheck|AppAttest|app.?attest' b815289e` → **1
+  dòng**, `security/EndpointRolePolicy.java`, một chú thích về route của dịch vụ Knowme (luồng
+  KYC), không phải route tạo DID;
+  (b) `-c -i -E 'attest|PlayIntegrity|DeviceCheck|AppAttest' b815289e -- <controller>/IdentityController.java
+  <controller>/GenesisController.java` → **không dòng nào, mã thoát 1** (hai tệp mang route
+  `/identity/register` và `/identity/genesis/build`);
+  (c) `-n -i 'attest' b815289e -- <đường>/service/identity` → **3 dòng**, cả ba là chú thích
+  (`AssetCanonical`, `GuardianlessSlotAccess`, `RecoveryV2Directory`), không có lệnh gọi nào.
+  Lệnh rộng `-l -i -E 'attest|…'` trên `src/main/java` trả **45 tệp**; chưa đọc từng tệp
+  `[NEEDS-EVIDENCE]`, nên câu trên chỉ nói về hai tệp route và thư mục `service/identity`.
+  `GenesisBuildStore` có ghi chứng thực Colour lúc dựng genesis (chứng thực người, không phải thiết
+  bị). Phí đăng ký: mỗi lượt publish dựng một đầu ra tự trả 1,2 ADA **về chính ví phí của nền
+  tảng** (`CardanoServiceImpl.publishTxContext`: `payToAddress(address, Amount.ada(GENESIS_ADA))`
+  với `.from(address)` cùng địa chỉ; hằng `GENESIS_ADA = 1.2`, chú thích hằng ghi "không khoá
+  ADA"). Suy từ mã: chi phí thật mỗi lượt là phí giao dịch, không phải 1,2 ADA; số phí đo trên chuỗi
+  `[NEEDS-EVIDENCE]`. `PhoenixKeyDID/PhoenixKey-Database#750` (đã gộp, merge commit `b815289e`) nói
+  mọi lượt đăng tài liệu DID lên Preprod trước đó hỏng mã 5101, vì QuickTx gộp đầu ra tự trả với
+  đầu ra thối; sửa bằng `mergeOutputs(false)` (đo `gh pr view 750 --repo
+  PhoenixKeyDID/PhoenixKey-Database --json state,mergeCommit` → `MERGED`, `b815289e…`, 2026-12-01).
+  Các neo mã Java của đoạn này nằm dưới `src/main/java/com/magiclamp/phoenixkey_db/` ở các thư mục
+  `service/{identity,cardano}`, `controller`, `security`; neo cấu hình nằm ở
+  `src/main/resources/application.yml`. Neo số dòng cũ (`:116-135`, `:98`, `:77-81`) đã trôi — ở
+  sha này `:116-135` là enum `DidType` và `:98` là chú thích của `recoveryFinalizeGraceMs`.
+  ⟹ **một máy tạo được không giới hạn DID bằng script thuần, không cần điện thoại**; chi phí
+  mỗi DID là phí giao dịch của nền tảng, không phải của người tạo DID, nên chưa chặn được ai. Cổng
+  `/identity/register` mặc định BẬT: giá trị mặc định đặt ở `controller/IdentityController.java`
+  qua `@Value("${phoenixkey.identity.legacy-register-enabled:true}")`, và `application.yml` lặp
+  mặc định đó (`legacy-register-enabled: ${PHOENIXKEY_IDENTITY_LEGACY_REGISTER_ENABLED:true}`).
+  Biến môi trường `PHOENIXKEY_IDENTITY_LEGACY_REGISTER_ENABLED` ghi đè được, nên giá trị trên máy
+  đang chạy **CHƯA ĐO** `[NEEDS-EVIDENCE]`. Đường thay thế `/identity/genesis/build` (route khai ở
+  `controller/GenesisController.java`) có mặt ở sha này; việc nó có chặn tạo DID hàng loạt hay không
+  **chưa đo** `[NEEDS-EVIDENCE]`. Đừng dựng cơ chế nào coi một DID là một người, và cũng đừng coi
+  nó là một thiết bị.
 - Dịch vụ **không tự phát hành danh tính thay thế** để lách điều kiện trên.
 - Khoá riêng thuộc về người dùng. Dịch vụ giữ hộ khoá của người dùng là **mã `ID-1`**, không phải
   một cửa từ chối — nhưng nó chặn hạng niêm yết ở `L1`.
@@ -93,10 +116,11 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
 > `platform_id_he_danh_tinh`, **cùng ba mã `ID-1`/`ID-2`/`ID-3` như mọi bên khác**. Không có mã
 > riêng, không có hạng riêng, không có đường vòng: hạng đo tính chất của dịch vụ, không đo tên hệ.
 >
-> Ranh giới thật nằm ở dòng 75 phía trên, không nằm ở tên nhà cung cấp: **dùng hệ danh tính nào
-> cũng được, miễn hệ đó tự vào sổ và tự chịu hạng.** Cái bị cấm là **tự phát hành danh tính riêng
-> trong nhà mình rồi khai là đã có danh tính** — vì khi đó không ai kiểm được nó, và lời khai
-> `ID-2` ("khoá riêng ở thiết bị người dùng") trở thành lời tự chứng.
+> Ranh giới thật nằm ở gạch "không tự phát hành danh tính thay thế" phía trên, không nằm ở tên
+> nhà cung cấp: **dùng hệ danh tính nào cũng được, miễn hệ đó tự vào sổ và tự chịu hạng.**
+> Cái bị cấm là **tự phát hành danh tính riêng trong nhà mình rồi khai là đã có danh tính** —
+> vì khi đó không ai kiểm được nó, và lời khai `ID-2` ("khoá riêng ở thiết bị người dùng")
+> trở thành lời tự chứng.
 >
 > Đó là ràng buộc **chặt hơn** "phải dùng PhoenixKey" ở chỗ nó không dựng độc quyền, và **lỏng hơn**
 > ở đúng chỗ whitepaper đã hứa lỏng (`:120`, `:201`). Một dịch vụ **thường** thì dùng PhoenixKey vì
@@ -196,7 +220,8 @@ người tích hợp sẽ không tự phát hiện cho tới khi muộn.
 > (cả hai @ `PhoenixKey-Specs@485a4b9`, đo 2026-12-01; số dòng cũ `:176` và `:267` đã trôi sang
 > `:244` và `:428`.)
 
-Mà SDK trả về đúng chuỗi DID đầy đủ cho bên tích hợp (`PhoenixKey-SDK/src/types.ts:77-78`).
+Mà SDK trả về đúng chuỗi DID đầy đủ cho bên tích hợp (trường `user_did` của kiểu `LoginSessionStatus` @ `src/types.ts`,
+`PhoenixKeyDID/PhoenixKey-SDK@dbf19f6`, đo 2026-12-01; chú thích trường ghi `did:phoenix:<genesis>:<hash>`).
 
 ⟹ Một dịch vụ nhận DID của người dùng thì đồng thời nhận được **địa chỉ ví công khai và toàn bộ
 lịch sử giao dịch** của người đó. Không có bước nào chặn, không có nút nào để người dùng từ chối.
@@ -853,18 +878,18 @@ không có nền để bác, và bên khai thường tin nó thật.
 > nhiêu lần, kích thước, và quan hệ giữa hai lần chứng minh của cùng một chủ thể** — không nằm
 > trong bảo đảm của proof.
 
-Câu này do nhà Glint cấp và tự nêu giới hạn của chính mình: *"ZK ≠ unlinkability; nhiều proof +
-nullifier **có thể cùng lộ**"* (`VeDataIO/Glint/Spec/Glint-Math.md` ▸ **Định lý G.2** @
+Câu này do nhà Glint cấp và tự nêu giới hạn của chính mình: *"ZK **≠** unlinkability (nhiều proof +
+nullifier có thể cùng lộ; chống linkability là INV-ZK-6, không phải G.2)"* (`VeDataIO/Glint/Spec/Glint-Math.md` ▸ **Định lý G.2** @
 `Glint@90152e2`, v0.9.1, đo 2026-12-01), và chống-liên-kết cần pseudorandomness + key-hiding chứ
 collision-resistance **không đủ** (cùng tệp ▸ mục nullifier, gạch *Chống-linkability*). Chính G.2
 nay ghi rõ chống liên kết là `INV-ZK-6`, không thuộc G.2. Câu trích của G.2 giữ nguyên từ `bbb7fb1`
 (v0.4.8) tới `90152e2`; `bbb7fb1` là tổ tiên của `main`, không còn là đầu.
 
-⚠ **Neo số dòng tới tệp này đã trôi HAI lần** (2026-09-01, rồi 2026-09-24: G.2 từ `:395` sang `:662`
+⚠ **Neo số dòng tới tệp này đã trôi BA lần** (2026-09-01; rồi 2026-09-24: G.2 từ `:395` sang `:662`
 trên `main` — và 2026-12-01 nó ở `:1328`). Từ nay khối này neo theo **tên định lý + sha**, không
 theo số dòng.
 
-⚠ **Hai neo trên vừa được sửa vì chúng đã TRÔI** (đo 2026-09-01). Bản trước ghi `:348` và `:162`;
+⚠ **Lịch sử 2026-09-01 — hai neo cũ của khối này được sửa vì chúng đã TRÔI** (đo 2026-09-01). Bản trước ghi `:348` và `:162`;
 `Glint-Math.md` được sửa ở kho khác và hai dòng ấy nay nói chuyện khác hẳn (`:348` nói về
 `proof_system`, `:162` là §2.2 P2 Range proof). Không phép đo nào của kho này kêu lên — neo trỏ vào
 một tệp ở kho khác thì không cổng nào ở đây gác được nó.
@@ -892,12 +917,17 @@ chiều xấu: chính nhà Glint đang trích bản CŨ của mình. Phép phân
 (README + số hiệu phiên bản), không hỏi ai đang trích gì.
 **Đo lại bằng** (chạy khi trích lại, đừng nhớ mòn — chú ý đường đầy đủ):
 ```
-command grep -n "Định lý G.2"        VeDataIO/Glint/Spec/Glint-Math.md
-command grep -n "Chống-linkability"  VeDataIO/Glint/Spec/Glint-Math.md
+git -C VeDataIO/Glint grep -n -i "unlinkability"        90152e2 -- Spec/Glint-Math.md
+git -C VeDataIO/Glint grep -n -F "ZK **≠** unlinkability" 90152e2 -- Spec/Glint-Math.md
+git -C VeDataIO/Glint grep -n "Chống-linkability"       90152e2 -- Spec/Glint-Math.md
 ```
-(Bản trước tìm chuỗi `ZK ≠ unlinkability`. Từ v0.4.8 nguồn viết `ZK **≠** unlinkability`, có dấu in
-đậm quanh `≠`, nên lệnh cũ trả **0** trong khi nội dung vẫn còn nguyên — đo 2026-09-24. Tìm theo **tên
-mục** thì không gãy vì định dạng.)
+Đo 2026-12-01 @ `Glint@90152e2`: lệnh một trả **3 dòng** (`:1030` mã `kyc-unlinkability`, `:1328`
+Định lý G.2, `:1426` dòng changelog 0.4.1); lệnh hai trả **1 dòng** (`:1328`); lệnh ba trả **1 dòng**
+(`:387`). Lệnh hai là phép kiểm nội dung, và nó **đã gãy một lần vì định dạng**: bản cũ tìm chuỗi
+`ZK ≠ unlinkability`, nhưng từ v0.4.8 nguồn viết `ZK **≠** unlinkability` (in đậm quanh `≠`), nên lệnh
+cũ trả **0** trong khi nội dung vẫn còn nguyên (đo 2026-09-24). Vì vậy lệnh một bắt theo từ
+`unlinkability` không phụ thuộc dấu in đậm, và lệnh hai chỉ dùng để khớp nguyên văn câu trích.
+Bản trước của khối này chỉ tìm tiêu đề (`Định lý G.2`), tức không chứng minh nội dung còn đó.
 Trích theo **nội dung** rồi lấy số dòng, không trích theo số dòng đã nhớ.
 
 Vì sao nó là căn cứ chứ không phải một lời nhắc: bên thứ ba **hành xử khác đi** nếu biết — một
@@ -910,7 +940,10 @@ mục nào**, và họ nhận việc viết. Nên tới lúc mục đó có, ba 
 cầm — đủ để **bác một lời khai quá rộng**, chưa đủ để **chấm một lời khai hẹp là đúng**. Đừng
 dùng nó theo chiều thứ hai.
 
-**Đo lại bằng:** `command grep -rn 'vẫn lộ\|ranh giới lộ\|leakage' /Users/ductiger/Projects/VeDataIO/Glint/Spec/Glint-Math.md`
+**Đo lại bằng:** `git -C VeDataIO/Glint grep -n -E 'vẫn lộ|ranh giới lộ|leakage' 90152e2 -- Spec/Glint-Math.md`
+(thay `90152e2` bằng đầu hiện tại khi đo lại; lệnh cũ dùng `grep` trên cây làm việc và đường tuyệt
+đối: cây làm việc ở `e18f971`, không phải `90152e2` (`merge-base --is-ancestor` trả 1), nên số dòng lệch — `:1409` thay vì `:1415` đo 2026-12-01 —
+và đường tuyệt đối gắn vào một máy cụ thể)
 — có dòng trả về nghĩa là mục kia đã được viết, và mục này phải đọc lại theo nó. ⚠ Đo 2026-12-01
 lệnh này trả **2 dòng** (`:218`, `:1415` @ `Glint@90152e2`) nhưng cả hai là **vế phụ trong câu khác**
 (cùng câu *"quan hệ vẫn lộ"* — một ở bullet đóng định nghĩa tham số `:218`, một ở dòng changelog 0.5.1 `:1415`), **không phải** mục liệt kê
