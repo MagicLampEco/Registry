@@ -24,7 +24,7 @@
 | Điều kiện | Đã đạt? | Con trỏ kiểm được |
 |---|---|---|
 | **2.1** PhoenixKey DID | CHỜ NỘP — có lớp nối | Bộ nối PhoenixKey tồn tại ở nhiều module: `AladinWork/Core/adapters/phoenixkey.js`, `AladinWork/Eye/src/adapters/phoenixkey.js`, `AladinWork/Flow/src/adapters/phoenixkey.js`. Cần khai rõ một người một DID và ai giữ khoá. |
-| **2.2** LAMP · MAGIC · CARP | CHỜ NỘP | Cần nêu rõ hiện trạng MAGIC: đang là kế toán ngoài chuỗi hay đã là token chuyển nhượng thật. |
+| **2.2** LAMP · MAGIC · RING | CHỜ NỘP | Cần nêu rõ hiện trạng MAGIC: đang là kế toán ngoài chuỗi hay đã là token chuyển nhượng thật. |
 | **2.3** Kho on-chain | CHỜ NỘP | |
 | **2.4** Không phụ thuộc hạ tầng đóng | CHỜ NỘP | Có bộ nối LampNet (`AladinWork/Core/adapters/lampnet.js`) — cần nêu hành vi khi hạ tầng ngoại tuyến. |
 

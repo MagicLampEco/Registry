@@ -13,7 +13,7 @@ export declare const AXES: readonly ['identity', 'token', 'custody', 'infra']
 /**
  * Trục TUỲ CHỌN — không khai vẫn hợp lệ, chỉ ảnh hưởng hạng niêm yết.
  *
- * Tách khỏi `AXES` chứ không nối vào: whitepaper §10 đóng tập điều kiện vào ở BA, nên một trục
+ * Tách khỏi `AXES` chứ không nối vào: whitepaper §10 (con trỏ chết, `[NEEDS-EVIDENCE]`) đóng tập điều kiện vào ở BA, nên một trục
  * mà thiếu là hồ sơ đỏ sẽ là điều kiện thứ tư. Kiểu ở đây phải giữ đúng ranh đó — ai gộp hai
  * hằng này làm một danh sách thì kiểu không cản được, nên ranh nằm ở dòng chữ này.
  */

@@ -4,7 +4,7 @@ Cổng đăng ký hệ sinh thái MagicLamp.
 
 Mọi platform, ứng dụng hay dịch vụ muốn hoạt động trong hệ sinh thái MagicLamp đều đi qua đây:
 đăng ký một lần, tuân đúng một bộ chuẩn, rồi ghép được với mọi thành phần khác — dùng chung
-danh tính **PhoenixKey**, dùng chung hệ token **LAMP · MAGIC · CARP** và các biến thể neo vào
+danh tính **PhoenixKey**, dùng chung hệ token **LAMP · MAGIC · RING** và các biến thể neo vào
 chúng.
 
 Sổ đăng ký sống on-chain: mỗi dịch vụ là **một NFT beacon** mang tên định danh của nó, cộng

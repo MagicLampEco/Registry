@@ -24,7 +24,7 @@
 | Điều kiện | Đã đạt? | Con trỏ kiểm được |
 |---|---|---|
 | **2.1** PhoenixKey DID | CHỜ NỘP | Có tài liệu tích hợp DID cho cây trồng (`OriLifeTrace/field-reid/TREE-DID-INTEGRATION.md`); còn thiếu khai báo về danh tính **người dùng** và cam kết không giữ khoá riêng của họ. |
-| **2.2** LAMP · MAGIC · CARP | CHỜ NỘP | |
+| **2.2** LAMP · MAGIC · RING | CHỜ NỘP | |
 | **2.3** Kho on-chain | CHỜ NỘP — có dấu hiệu đã tích hợp | `OriLifeTrace/orilife-fee/src/treasuryClient.ts` gọi thẳng bộ dựng giao dịch thu của Treasury. Cần làm rõ: kho đã dựng qua đúng ba cửa (dựng kho → niêm yết → nối thu) hay đang gọi tắt bộ SDK mà **chưa** có entry trong sổ. |
 | **2.4** Không phụ thuộc hạ tầng đóng | CHỜ NỘP | |
 

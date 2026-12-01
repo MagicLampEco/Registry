@@ -24,7 +24,7 @@
 | Điều kiện | Đã đạt? | Con trỏ kiểm được |
 |---|---|---|
 | **2.1** PhoenixKey DID | CHỜ NỘP — có lớp xác thực | Chiến lược xác thực PhoenixKey trong backend: `ProofChat/BE/src/modules/auth/strategies/phoenixkey.strategy.ts`. Cần khai rõ một người một DID, và ai giữ khoá riêng. |
-| **2.2** LAMP · MAGIC · CARP | CHỜ NỘP | |
+| **2.2** LAMP · MAGIC · RING | CHỜ NỘP | |
 | **2.3** Kho on-chain | CHỜ NỘP | |
 | **2.4** Không phụ thuộc hạ tầng đóng | CHỜ NỘP | Nếu có kênh phân phối ngoài hệ, nêu rõ nó chỉ là kênh tiếp cận, không giữ danh tính hay dữ liệu gốc. |
 

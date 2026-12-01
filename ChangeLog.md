@@ -11,6 +11,20 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
 
 ---
 
+## 2026-12-01 — đổi tên token CARP → RING trong chuẩn đăng ký, hồ sơ mẫu và `codes.json`
+
+- **Đổi gì.** Token tên CARP đổi thành RING ở phần chữ do Registry tự viết:
+  - `README.md`, `REGISTRATION-STANDARD.md` (§2.2 bảng token và đoạn dưới bảng, §2.2 ghi chú `TK-1`), `Registrations/{chat,trace,work}.md` (dòng 2.2).
+  - `Registrations/codes.json`: văn trong `_gate_doc` của trục `token` viết "CARP, nay RING"; khoá chú thích `_carp_doc` đổi thành `_ring_doc`. Nhãn mã `TK-2` ("điều kiện RING instance") đổi theo.
+  - Giữ nguyên chữ CARP ở bốn loại. (1) Tên kho `CarpetMint` và lớp mạng `Carpet`. (2) Câu trích whitepaper §10 trong chuẩn và `codes.json`, mỗi chỗ kèm ghi chú "token nay tên RING" và nhãn `[NEEDS-EVIDENCE]` cho nguồn. (3) Hồ sơ `Registrations/lampnet.md`, là chữ gốc của đội LampNet và Join, kèm một ghi chú Registry. (4) Mục ChangeLog cũ.
+  - Chuẩn thêm một đoạn ⚠ nói rõ hai con trỏ whitepaper (`:201`, `:241`) đã chết, và ghi mốc đổi tên neo vào `RING@fb8e9e5` (2026-11-13).
+- **Vì sao.** Token đổi tên từ CARP sang RING ở kho `MagicLampEco/RING` (`RING@fb8e9e5`, 2026-11-13). Chuẩn đăng ký là tài liệu người ngoài đọc nên phải gọi đúng tên hiện hành. Câu trích và hồ sơ của đội khác thì không sửa hộ: sửa chữ trong ngoặc kép là bịa lời của nguồn, còn hồ sơ đã hứa giữ nguyên lời khai của đội.
+- **Cái gì gãy.**
+  - Bên nào đọc `codes.json` bằng khoá `_carp_doc` sẽ không thấy gì nữa: khoá đó đã đổi thành `_ring_doc`. Mục 2026-09-24 ở dưới (dòng "Con trỏ sang đặc tả tín dụng MAGIC … `codes.json` ▸ `_carp_doc`") trỏ khoá cũ và không còn đúng; dòng đó giữ nguyên theo quy tắc không sửa dòng cũ. Công cụ trong kho bỏ qua khoá bắt đầu bằng `_`, nên bộ chấm không ảnh hưởng.
+  - Bên nào tìm chữ `CARP` trong chuẩn để khớp tên token sẽ bỏ sót các chỗ đã đổi sang `RING`. Chữ `CARP` còn lại chỉ ở bốn loại nêu trên.
+  - Hồ sơ `lampnet.md` vẫn viết `CARP` và đường `_shared/CARP-Reward-Payout.md`. Đường đó là tên tệp của đội LampNet; Registry không đổi hộ.
+  - Hai con trỏ whitepaper (`:201`, `:241`) trong chuẩn đã gắn nhãn chết. Bên nào dựa vào hai con trỏ đó để kiểm câu trích sẽ không kiểm được.
+
 ## 2026-12-01 — giữ chỗ số 21 `ENTITY_IDENTIFY`; mã 13 thành neo giá của MAGIC; lưu trữ nóng vào hàng chờ
 
 - **Đổi gì.** Trong `Specs/Resource-Dictionary.md`:
