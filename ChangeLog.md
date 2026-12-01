@@ -11,6 +11,17 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
 
 ---
 
+## 2026-12-01 — cấp mã 21 `ENTITY_IDENTIFY`; mã 13 thành neo giá của MAGIC; lưu trữ nóng vào hàng chờ
+
+- **Đổi gì.** Trong `Specs/Resource-Dictionary.md`:
+  - (1) Cấp mã **21** `ENTITY_IDENTIFY`, lớp mới `entity`, đơn vị một thực thể vật lý được định danh lần đầu. Mã chỉ mang phần phí theo đầu thực thể; ảnh, lưu, tính vẫn khai ở mã 1, 3, 4.
+  - (2) Mã **13** ghi thuộc tính neo giá: 1 MAGIC = 1 GiB lưu lạnh giữ 1 năm = 8760 đơn vị mã 13; validator ghim `base_price` và `demand_mult`. Tỷ lệ quy đổi ở §3.5 sửa theo thang năm.
+  - (3) §5 thêm hai dòng: *Lưu trữ NÓNG* (chưa cấp, kèm ba điều kiện cấp) và `lineage.write` (không cấp, đã có mã 2 + 3).
+  - (4) Mã 7, 8, 20 đổi trạng thái thành "Đã vào script triển khai"; đính chính mã 20 đã có dòng giá trên Preprod từ 2026-10-10.
+  - (5) Ví dụ vector ở §4 đổi `op_type: 3` thành `13` (720 GiB·giờ là đơn vị mã 13) và sắp lại tăng ngặt. Khối đếm ngân sách dòng đếm lại: 17 mã sống, 9/16 dòng giá có bên tiêu thụ.
+- **Vì sao.** (1) Chủ dự án chốt 2026-11-07 định danh sầu riêng đi một mã op mới; không mã sẵn có nào đếm "một thực thể mới". (2) MagicLampEco/MAGIC#295 đổi định nghĩa 1 MAGIC sang thang năm; sổ còn mốc cũ, lệch khoảng 392 lần. (3) Đơn lưu nóng chưa có cách nào để bên thứ ba đo "nóng"; `lineage.write` đo cùng đại lượng với mã 2 + 3. (4)(5) Bản trước lệch với sổ triển khai và với chính bảng mã.
+- **Cái gì gãy.** Bên nào quy đổi nanogic ra byte·ngày theo §3.5 cũ tính sai khoảng 392 lần. Bên nào khai phí định danh thực thể vào dòng mã 20, hoặc gộp ảnh/lưu vào mã 21, đang vi phạm RD-4/RD-9. Bên nào đọc ví dụ §4 cũ như vector hợp lệ thì vector đó sai thứ tự và sai đơn vị.
+
 ## 2026-10-09 — cấp mã 20 `platform_fee_unit`; mã 1 đếm ảnh đã nhúng; mã 7 ghi thuộc tính giá cố định
 
 - **Đổi gì.** Bốn việc trong `Specs/Resource-Dictionary.md`:
