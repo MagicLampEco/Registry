@@ -339,7 +339,7 @@ R-WF      platform.entry_well_formed(entry)  — v2, nguồn `platform.ak:209-21
                 instance_id=="" ∧ custody_hash=="" ∧ seed_policy=="" ∧ accepted_assets==[] ∧ cut_bps==0
 
           ⇒ entry well-formed + **khởi tạo Active** (không register thẳng vào Paused/Retired).
-          > `governance_ref` bắt buộc cho CẢ HAI hạng, kể cả hạng không kho (`platform.ak:205-208`).
+          > `governance_ref` bắt buộc cho CẢ HAI hạng, kể cả hạng không kho (chú thích trên `pub fn entry_well_formed` và vế `governance_ref` của `pub fn mutable_fields_valid` @ `platform.ak`).
             Không phải để gác tiền — hồ sơ không kho chẳng có tiền để gác — mà để hồ sơ luôn có MỘT BÊN
             đồng thuận được. Hồ sơ thiếu nó là hồ sơ mà authority một mình Retire vĩnh viễn được.
 
