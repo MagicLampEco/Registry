@@ -135,7 +135,8 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
   `b815289e`: `IdentityServiceImpl.register` ghi user `PENDING` cùng sự kiện outbox ở Tx1
   (`RegistrationOutboxHelper.registerPending`) TRƯỚC khi gọi `CardanoServiceImpl.publishDocument`;
   đăng hỏng thì nó đánh outbox `FAILED` (`CardanoOutboxService.markFailed`) và ném
-  `CARDANO_TX_FAILED`. Ở `b815289e^1` (`346a08bc`, nhánh chính ngay trước lần gộp), `register` có
+  `CARDANO_TX_FAILED`. Ở `b815289e^1` (`346a08bc`, nhánh chính ngay trước lần gộp; đo bằng
+  `git -C PhoenixKey-Database rev-parse --short b815289e^1`), `register` có
   đúng thứ tự đó. Nếu mọi lượt đăng Preprod ở mã `b815289e^1` đều hỏng như PR nói, thì mỗi lượt
   `/identity/register` chạy trên mã đó để lại một dòng user `PENDING` không có giao dịch trên
   chuỗi. Các bản cũ hơn `b815289e^1`: chưa đo. Worker có đăng lại
@@ -176,9 +177,10 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
   (`samedevice-eligibility`, `pairverify`) — không rổ nào trong số đó gác cửa dựng genesis; chú thích của chính hàm đó ghi một thuê bao thường được
   cấp cả một /64. Máy chủ thật có nhận kết nối IPv6 hay không: `[NEEDS-EVIDENCE]`.
 
-  Ngoài trần tốc độ, `b815289e` có **hai cổng**. Chỉ cổng thứ nhất chặn số lượng và tự bật theo
-  mạng; cổng thứ hai mặc định tắt trên mọi mạng, và chỉ bị ép bật trên mainnet bởi bộ gác khởi
-  động (đoạn sau hai cổng):
+  Ngoài trần tốc độ, `b815289e` có **hai cổng**. Cổng thứ nhất chặn số lượng và tự bật theo
+  mạng. Cổng thứ hai mặc định tắt trên mọi mạng; nó có chặn số lượng hay không là
+  `[NEEDS-EVIDENCE]` (cuối mục 2). Không gì tự bật nó: bộ gác khởi động chỉ từ chối khởi động khi
+  nó chưa ở `enforce` trên mainnet hoặc khi thiếu nguồn khai mạng (đoạn sau hai cổng):
 
   1. **Cổng vân tay giấy tờ — một giấy tờ, một PersonDID.** `DocumentFingerprintRequirement`
      quyết cờ `phoenixkey.knowme.require-document-fingerprint`: khai rõ thì theo khai; để trống
@@ -196,10 +198,13 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
      `application.yml` đặt mặc định `${PHOENIXKEY_GENESIS_KYC_GATE_MODE:off}`. Cổng này chỉ nằm
      trên đường genesis; `/identity/register` không gọi nó. Một hồ sơ KYC đã xác nhận dùng được
      cho bao nhiêu DID — tức cổng này có chặn số lượng hay chỉ chặn người chưa có hồ sơ:
-     `[NEEDS-EVIDENCE]` (phần trả lời nằm ở Knowme).
+     `[NEEDS-EVIDENCE]` (phần trả lời nằm ở Knowme). Ngoại lệ: vòng sáng lập
+     (`/identity/genesis/founder/pending`, admin duyệt) KHÔNG qua cổng này — chú thích trong
+     `GenesisService.buildFounder` ghi ba DID sáng lập là một trong hai ngoại lệ của đặc tả.
 
-  `MainnetRealPersonGenesisGuard` không cho máy chủ khởi động trên mainnet (hoặc khi thiếu nguồn
-  khai mạng) nếu cổng KYC khác `enforce` hoặc cờ vân tay không bật. Đường genesis còn có hạn mức
+  `MainnetRealPersonGenesisGuard` không bật cổng nào; nó ném `IllegalStateException` lúc khởi
+  động, tức máy chủ không chạy, khi mạng là mainnet — `CARDANO_NETWORK` trống cũng tính là
+  mainnet — mà cổng KYC khác `enforce` hoặc cờ vân tay không bật. Đường genesis còn có hạn mức
   DID mới theo ô geohash, tính từ toạ độ trong yêu cầu (`geohashQuota.checkAtBuild` trong
   `GenesisService`); vượt hạn mức thì chuyển sang chờ xác thực video, không chặn cứng. Hạn mức này
   mặc định TẮT: `application.yml` đặt `mode: ${PHOENIXKEY_GENESIS_GEOHASH_QUOTA_MODE:off}`. Khi
@@ -212,17 +217,20 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
 
   ⟹ Kết luận tách theo mạng:
   - **Mạng thử, khai tường minh** (`CARDANO_NETWORK` đặt là mạng thử, nên cả hai nguồn khai mạng
-    là mạng thử, không đặt biến nào khác): cả hai cổng TẮT. Không đặt `CARDANO_NETWORK` thì khác:
-    `application.yml` vẫn cho mạng hiệu lực là `preprod` (`network: ${CARDANO_NETWORK:preprod}`),
-    nhưng `DocumentFingerprintRequirement` đọc `CARDANO_NETWORK` không qua mặc định đó, thấy trống
-    và BẬT cổng vân tay. Tức khởi động không cấu hình gì thì cổng vân tay đang bật. **Một người có nhiều IP — hoặc chỉ cần đủ thời gian — tạo được
+    là mạng thử, không đặt biến nào khác): cả hai cổng TẮT. **Một người có nhiều IP — hoặc chỉ cần đủ thời gian — tạo được
     PersonDID hàng loạt bằng script thuần**, ở cả `/identity/register` lẫn
     `/identity/genesis/build`. "Không cần điện thoại" chỉ đứng trong phạm vi phép dò chứng thực
     thiết bị ở trên (bốn tệp, `service/identity`, `service/genesis`; filter và interceptor chỉ nằm
     trong phép quét theo tên API) — ngoài phạm vi ấy: `[NEEDS-EVIDENCE]`. Tổng số không bị chặn; tốc độ chỉ bị chặn theo IP, và với IPv6
     trần đó gần như không giữ được (đoạn trên).
+  - **Không đặt `CARDANO_NETWORK`**: `application.yml` vẫn cho mạng hiệu lực là `preprod`
+    (`network: ${CARDANO_NETWORK:preprod}`), nhưng `DocumentFingerprintRequirement` và
+    `MainnetRealPersonGenesisGuard` đọc `CARDANO_NETWORK` không qua mặc định đó và coi trống là
+    mainnet. Cổng KYC mặc định `off` ⟹ máy chủ **không khởi động**, trừ khi cổng KYC đặt
+    `enforce` và cờ vân tay bật — khi đó áp đúng gạch mainnet dưới đây.
   - **Mainnet** (máy chủ khởi động được): mỗi PersonDID phải kèm một vân tay giấy tờ chưa gắn ở
-    đâu. Đường genesis còn phải qua cổng KYC `enforce`. `/identity/register` thì **không** qua
+    đâu. Đường genesis còn phải qua cổng KYC `enforce`, trừ vòng sáng lập (admin duyệt, không qua
+    KYC). `/identity/register` thì **không** qua
     cổng KYC, và ở đó vân tay là lời tự khai. Trước khi băm chỉ có hai phép kiểm nội dung:
     `requireCccdCrossCheckConsistent` (O21) đối chiếu cấu trúc số CCCD với ngày sinh và giới tính
     cũng do người gọi khai — và chạy sau một cờ, mặc định bật, tức tắt được; còn luật dải giấy tờ
@@ -1139,6 +1147,9 @@ mã có rào của tệp là **0**, nên kết quả 0 ở trên không bị nhi
 ```
 git -C VeDataIO/Glint show 90152e2:Spec/Glint-Math.md | awk '/^[ \t]*(```|~~~)/{f=!f;next} f && /^#+ /{n++} END{print n+0}'
 ```
+Giới hạn của lệnh đếm: nó đảo cờ ở mọi dòng mở đầu bằng ``` hoặc ~~~ mà không phân biệt hai
+loại rào, nên một khối rào ``` có dòng ~~~ bên trong (hoặc ngược lại) làm lệch cờ. Tệp được đo
+không có trường hợp đó ở `90152e2`; tệp khác thì xem lại các dòng rào trước khi tin số.
 Khi lệnh chính trả dòng, mở dòng đó xem nó có nằm trong khối mã không trước khi kết luận.
 
 Vì sao không dò cả thân văn: mẫu cũ `'vẫn lộ|ranh giới lộ|leakage'` trên thân văn trả **2 dòng** @
@@ -1331,7 +1342,7 @@ không lấy từ sổ này. Thiết kế nào đặt trọng lượng an toàn 
 | **Hai thẩm quyền khác nhau** | "Quyền đăng ký" thực ra là hai: quyền gộp thay đổi vào repo này (bước 0) và khoá ký `registry_authority` on-chain (bước 2). Lộ trình nhiều chữ ký hiện chỉ nói tới cái thứ hai. | Cả hai đều phải siết trước mainnet. Một hồ sơ được gộp vào repo là bằng chứng xã hội "đã đăng ký vào hệ", dùng thuyết phục người dùng ngoài, dù chưa từng có beacon nào trên chuỗi. |
 | Tính duy nhất `platform_id` | Bảo đảm bằng **kỷ luật ký**, không bằng mật mã | Bên định tuyến phí phải tự kiểm trùng, không được tin sổ một cách mù quáng. |
 | Neo biên nhận thu phí | Chưa neo on-chain | Không được dùng số liệu thu phí tự khai để cấp uy tín hay quyền biểu quyết — xem hạng `EV-0` ở §3. |
-| Tính duy nhất một-người-một-DID | `did:phoenix` mới ép ở **mức chuỗi DID**. **Mức người và cả mức thiết bị đều chưa ép** — dẫn chứng ở §2.1. Ở `b815289e`, chỉ cổng vân tay giấy tờ chặn SỐ LƯỢNG DID: mainnet buộc nó ở cả ba cửa công khai tạo PersonDID đã đo (các đường khác ngoài phép đo, §2.1); trừ các nhóm miễn. Cổng KYC chỉ ở đường genesis và đòi xác nhận của Knowme; nó có chặn số lượng hay không là `[NEEDS-EVIDENCE]` (§2.1). `/identity/register` không qua KYC, và ở đó vân tay là lời tự khai. Mạng thử khai tường minh thì không chặn; không đặt `CARDANO_NETWORK` thì cổng vân tay BẬT — kết luận tách theo mạng ở §2.1. Vân tay giấy tờ chặn theo số số giấy tờ đúng khuôn khai được, không chứng minh một người một DID. Chủ dự án đã chốt "một người = một DID" là **yêu cầu cứng** (2026-08-06). Hình dạng tầng personhood: `PhoenixKey-Knowme-Math.md` §4.2 @ `ca13914` — một **tập mệnh đề** (`Attestation` có `kind` + `family`), không phải một thang số; cổng năng lực `can(d, c, τ)` hỏng-đóng, không nhánh mặc định. Hai bất biến ở đó quyết trực tiếp dòng này: **I-KNOW-17** — năng lực nhạy đòi mệnh đề từ **≥ 2 family**, đếm family chứ không đếm mệnh đề; và **I-KNOW-19** — tạo DID **không** đòi mệnh đề nào, năng lực mới bị khoá. Cũng ở đó (§4.2.4): mở khoá bằng sinh trắc trên máy thuộc family `PossessionDevice`, **không** phải bằng chứng thân thể, và mẫu sinh trắc **không so chéo máy**. Hệ quả cho dòng này: chưa family nào ở §4.2 phát biểu "một người chỉ có một DID trên toàn cầu", và §4.2.7 ghi rõ family `Embodiment` hôm nay **chưa nhà nào cấp được**. ⚠ Bản trước của ô này chép tập `{ did-chain, hardware-rooted-key, person-in-jurisdiction(…) }` từ một thư trao đổi 2026-08-14 — tập đó **đã bị §4.2 thay**, đừng chép lại. | Đừng dựng cơ chế chống Sybil dựa trên "hai DID phân biệt" — một máy ký chéo cho chính nó bằng script được. Rào kinh tế đỡ được **một phần**, không phải tất cả — đọc kỹ ranh giới này. Ràng buộc: phần thưởng phát ra mỗi epoch phải bị chặn trên bởi một phần **nhỏ hơn 1** của lượng MAGIC thực bị tiêu cùng epoch, phần dư về Treasury. Nó làm kẻ **tự tạo cầu giả** để farm luôn lỗ, kể cả khi tạo được vô hạn DID. Nhưng nó **im lặng** trước đường thứ hai: **không đốt gì cả, chỉ khai CUNG để lấy phần của lượng người khác đã đốt** — đường đó có lợi nhuận dương với mọi tỉ phần và mọi hệ số, và chỉ chặn được bằng biên nhận do bên **không hưởng lợi** ký, thách thức có phát hiện thật, và cổng DID cho node. Chứng minh và phản ví dụ: [`bench/DOI-CHIEU.md`](bench/DOI-CHIEU.md) §1. |
+| Tính duy nhất một-người-một-DID | `did:phoenix` mới ép ở **mức chuỗi DID**. **Mức người và cả mức thiết bị đều chưa ép** — dẫn chứng ở §2.1. Ở `b815289e`, cổng vân tay giấy tờ chặn SỐ LƯỢNG DID: mainnet buộc nó ở cả ba cửa công khai tạo PersonDID đã đo (các đường khác ngoài phép đo, §2.1); trừ các nhóm miễn. Cổng KYC chỉ ở đường genesis (trừ vòng sáng lập do admin duyệt) và đòi xác nhận của Knowme; nó có chặn số lượng hay không là `[NEEDS-EVIDENCE]` (§2.1). `/identity/register` không qua KYC, và ở đó vân tay là lời tự khai. Mạng thử khai tường minh thì không chặn; không đặt `CARDANO_NETWORK` thì máy chủ coi là mainnet và không khởi động nếu cổng KYC chưa `enforce` — kết luận tách theo mạng ở §2.1. Vân tay giấy tờ chặn theo số số giấy tờ đúng khuôn khai được, không chứng minh một người một DID. Chủ dự án đã chốt "một người = một DID" là **yêu cầu cứng** (2026-08-06). Hình dạng tầng personhood: `PhoenixKey-Knowme-Math.md` §4.2 @ `ca13914` — một **tập mệnh đề** (`Attestation` có `kind` + `family`), không phải một thang số; cổng năng lực `can(d, c, τ)` hỏng-đóng, không nhánh mặc định. Hai bất biến ở đó quyết trực tiếp dòng này: **I-KNOW-17** — năng lực nhạy đòi mệnh đề từ **≥ 2 family**, đếm family chứ không đếm mệnh đề; và **I-KNOW-19** — tạo DID **không** đòi mệnh đề nào, năng lực mới bị khoá. Cũng ở đó (§4.2.4): mở khoá bằng sinh trắc trên máy thuộc family `PossessionDevice`, **không** phải bằng chứng thân thể, và mẫu sinh trắc **không so chéo máy**. Hệ quả cho dòng này: chưa family nào ở §4.2 phát biểu "một người chỉ có một DID trên toàn cầu", và §4.2.7 ghi rõ family `Embodiment` hôm nay **chưa nhà nào cấp được**. ⚠ Bản trước của ô này chép tập `{ did-chain, hardware-rooted-key, person-in-jurisdiction(…) }` từ một thư trao đổi 2026-08-14 — tập đó **đã bị §4.2 thay**, đừng chép lại. | Đừng dựng cơ chế chống Sybil dựa trên "hai DID phân biệt" — một máy ký chéo cho chính nó bằng script được. Rào kinh tế đỡ được **một phần**, không phải tất cả — đọc kỹ ranh giới này. Ràng buộc: phần thưởng phát ra mỗi epoch phải bị chặn trên bởi một phần **nhỏ hơn 1** của lượng MAGIC thực bị tiêu cùng epoch, phần dư về Treasury. Nó làm kẻ **tự tạo cầu giả** để farm luôn lỗ, kể cả khi tạo được vô hạn DID. Nhưng nó **im lặng** trước đường thứ hai: **không đốt gì cả, chỉ khai CUNG để lấy phần của lượng người khác đã đốt** — đường đó có lợi nhuận dương với mọi tỉ phần và mọi hệ số, và chỉ chặn được bằng biên nhận do bên **không hưởng lợi** ký, thách thức có phát hiện thật, và cổng DID cho node. Chứng minh và phản ví dụ: [`bench/DOI-CHIEU.md`](bench/DOI-CHIEU.md) §1. |
 | **Xếp hạng khám phá** | Whitepaper §8 bước 3 hứa *"thứ hạng tính theo **số người thật độc lập đã dùng**"*. Mệnh đề đó **chưa hiện thực được** vì nó cần đúng tầng personhood ở dòng trên. | Đây là chỗ **tiền không thay được danh tính**: rào kinh tế làm kẻ farm lỗ tiền, nhưng không làm thứ hạng đúng. Một bên chịu lỗ vẫn mua được thứ hạng. Mọi thứ hạng công bố trước khi có personhood đều theo một trục khác với trục đã hứa. |
 | **Trần phần trăm đếm HỒ SƠ, không đếm NGƯỜI** | Mọi trần dạng *"mỗi bên tối đa X%"* trong hệ áp trên `platform_id`. Sổ này là nơi duy nhất biết có bao nhiêu định danh tồn tại, và tập từ chối ở §5 là tập **ĐÓNG ba mã** — không mã nào là "cùng chủ đã có hồ sơ". §5 còn nói rõ cạnh tranh với thành phần sẵn có **không** phải lý do từ chối, và hồ sơ khai đúng thì quyền đăng ký **buộc phải ký**. ⇒ Người duyệt hôm nay **không có quyền** dừng hồ sơ thứ năm của cùng một đội, chứ không phải không có ý chí. Trục tuỳ chọn `ownership` (§2.5) và phép gom cụm trong bộ chấm làm cụm ấy **hiện ra**, nhưng hiện ra không phải chặn lại. **Đã chốt cách xử**: không mở tập từ chối, không bắt buộc khai — khai được **trả bằng hạng `L3`**, tức đúng hạng cấp uy tín và quyền biểu quyết mà việc chẻ hồ sơ nhân lên được. Ai không muốn khai thì niêm yết tới `L2` như cũ. | Trần thực của một chủ có `k` hồ sơ là `min(100%, k · X%)` — với X = 30 thì **bốn hồ sơ là trần biến mất**. Nặng hơn: nếu cơ chế chia dùng trọng số lõm `V^r` (`r < 1`) — hình dạng dựng lên để chống độc chiếm — thì cùng một lượng hoạt động chẻ làm `k` phần cho `V^r · k^(1−r)`; với `r = 0,7` chẻ 4 được **1,52×**, chẻ 10 được **2,00×**, không bơm thêm gì. **Độ lớn — bản trước thiếu, và thiếu chỗ này là đọc sai kết luận:** lợi biên của hồ sơ thứ `k+1` luôn **dương** nhưng **giảm như `k^(−0,7)`** — bước từ 1 lên 2 được `+23,1%` trọng số, bước từ 10 lên 11 chỉ còn `+5,8%`, tức **một phần tư** bước đầu. Nên điểm dừng nội tại **có** tồn tại: nó ở chỗ lợi biên rơi xuống dưới chi phí mở thêm một hồ sơ. Điều đáng lo không phải "không có điểm dừng" mà là **điểm dừng nằm quá xa**: chi phí thật của một hồ sơ nữa (một tệp `.md`, một beacon, min-ADA) nhỏ hơn lợi biên ấy nhiều bậc. Chặn thật đang đến từ **sàn bụi** của bên chia thưởng, và sàn đó cấp giấy phép chẻ **theo cỡ**: với sàn `0,5%` một chủ nắm `0,5%` chẻ được `9` mảnh (`2,40%` → `4,54%`), chủ nắm `10%` chẻ được `90` mảnh (`17,7%` → `45,3%`), chủ nắm `30%` chẻ được `141` mảnh (`35,6%` → `70,9%`) — càng lớn càng chẻ được nhiều, đúng ngược chiều thứ một cái trần định làm. Và vì trần `30%` đếm theo `app_id`, `k` mảnh mỗi mảnh dưới `30%` thì trần **không chạm vào đâu cả**. Tài liệu nào nói trần 30% đang bảo vệ cái gì đó là **nói mạnh hơn thực tế**. (Số dựng lại được: `r = 0,7`, một chủ chiếm phần `s` chẻ đều `k` mảnh, phần còn lại của hệ gộp làm một.) ⚠ **Mọi số ở ô này là CẬN TRÊN, không phải giá trị đúng cho mọi cách chẻ** (nhà MAGIC nêu 2026-09-01): chúng dựng trên giả thiết chẻ **đều** — mỗi mảnh nhận đúng `V/k` — cộng dạng `W ∝ V^p · n^q`. Chẻ **không đều** thì bất đẳng thức vẫn cùng chiều nhưng hệ số **nhỏ hơn**. Nói ra vì nó cắt cả hai đường đọc sai: đừng trích các số này như mức lợi kẻ chẻ hồ sơ **sẽ** đạt (nó là mức tốt nhất họ **có thể** đạt), và cũng đừng đọc "cận trên" thành "phóng đại" — cận trên là thứ một cái trần phải chịu được. |
 | R-BIND kiểm được gì | R-BIND chỉ kiểm entry **tự nhất quán**: `seed_policy`, `instance_id`, `custody_hash` đều lấy từ chính hồ sơ khai. Kiểm bằng thực thi 2026-08-04: một kho tự dựng hoàn toàn vẫn qua được. | Cổng thật lúc đăng ký là chữ ký authority, không phải R-BIND. Bên định tuyến phí **bắt buộc** tự đối soát kho. |
