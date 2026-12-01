@@ -64,7 +64,7 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
 - **Một người = một DID** là *đích* của hệ danh tính, và là nền chống Sybil mà quyền biểu quyết,
   uy tín, phần thưởng hướng tới. **Mức bảo đảm thật hôm nay thấp hơn đích đó rất nhiều** — đọc §7
   trước khi thiết kế bất cứ cơ chế nào dựa vào nó. Đo trên mã của ngày đó (Phoenix agent 2026-08-04,
-  Join chuyển tiếp 2026-08-05; mã trên máy đang chạy hôm nay CHƯA ĐO, cuối mục này): `did:phoenix` mới ép được ở **mức chuỗi DID**, và chỉ trên đường đúc anchor (genesis) — không đúc trùng anchor cho cùng một chuỗi DID;
+  Join chuyển tiếp 2026-08-05; mã trên máy đang chạy hôm nay CHƯA ĐO, cuối mục này): `did:phoenix` mới ép được ở **mức chuỗi DID** trên đường đúc anchor (genesis) — không đúc trùng anchor cho cùng một chuỗi DID; `/identity/register` có ép điều đó hay không: `[NEEDS-EVIDENCE]`;
   số đo ấy chạy trên đường nào: `[NEEDS-EVIDENCE]`, bằng chứng chỉ hai chiều — số đo nói về đúc trùng anchor, mà `/identity/register` ở `b815289e` không đúc anchor (đoạn "Hai đường tạo DID" dưới đây); nhưng các neo của chính phép đo ấy (`IdentityServiceImpl.java:98`, `CardanoServiceImpl.java:77-81`, 1,2 ADA) trỏ vào mã của đường register. Số đo ấy chạy trên mạng nào:
   `[NEEDS-EVIDENCE]`. Suy từ mã ở `b815289e`, chưa đo trên mã ngày 2026-08-04: đường genesis chỉ ghi
   DID sau khi anchor đã xác nhận trên chuỗi (Javadoc `RegistrationOutboxHelper.precheckGenesis`),
@@ -151,7 +151,7 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
   Neo số dòng cũ đã trôi: `DidPhoenixGenerator.java:116-135`, `IdentityServiceImpl.java:98`,
   `CardanoServiceImpl.java:77-81`. Ở `b815289e`, đoạn ấy của `DidPhoenixGenerator.java` là enum
   `DidType`, dòng ấy của `IdentityServiceImpl.java` là chú thích của `recoveryFinalizeGraceMs`, đoạn
-  ấy của `CardanoServiceImpl.java` là đầu hàm `publishDocument`. Nên đoạn này neo theo tên hàm.
+  ấy của `CardanoServiceImpl.java` là đầu hàm `publishDocument`. Nên đoạn này neo theo tên hàm; số dòng chỉ dùng khi đi kèm sha của lần đo.
 
   **Trần đếm theo người hay theo thiết bị đã chứng thực thì không có. Có trần TỐC ĐỘ theo địa chỉ
   IP hoặc phiên (đoạn này); trên mainnet có thêm cổng vân tay giấy tờ chặn trùng giấy tờ (mỗi giấy tờ một DID nếu Knowme giữ luật đó — `[NEEDS-EVIDENCE]`, §2.1; không chặn tổng số; ở mainnet phép kiểm trùng chạy tại Knowme, đoạn sau),
@@ -187,7 +187,7 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
   Với IPv6, "nhiều IP" gần như không tốn gì: `GenesisBuildRateLimit.enforce` và rổ công khai của
   `RateLimitInterceptor.preHandle` lấy khoá từ `clientIpResolver.resolve`, tức địa chỉ thô, không
   gom về /64. Trên hai cửa tạo DID và trong `RateLimitInterceptor`, rổ gom về /64 qua
-  `ClientIpResolver.rateBucketKey` là trần khai vân tay (`enforceFingerprintClaimRateLimit`) và hai
+  `ClientIpResolver.rateBucketKey` là trần khai vân tay (`enforceFingerprintClaimRateLimit`, chỉ gọi từ `/identity/register`: `IdentityController.java:236` ở `b815289e`, nơi gọi duy nhất) và hai
   rổ riêng của `RateLimitInterceptor` (`samedevice-eligibility`, `pairverify`). `rateBucketKey` còn
   được gọi ở `AddLoginController`, `AnchorHistoryController`, `EidAccessController`,
   `KnowmeFingerprintController`, `GenesisFingerprintCheckService` (cửa tiền kiểm vân tay riêng),
@@ -203,7 +203,7 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
   giá trị lạ, vì `MainnetRealPersonGenesisGuard` chỉ miễn khi CẢ HAI nguồn là mạng thử — mà cổng KYC
   khác `enforce` hoặc cờ vân tay không bật (đoạn sau hai cổng):
 
-  1. **Cổng vân tay giấy tờ — một giấy tờ gắn một PersonDID (trạng thái chờ-gộp vẫn bị bác, chỉ đổi mã lỗi).** Ở `b815289e`, `RegistrationOutboxHelper.java:331-335` và `:579-582` vẫn ném `fingerprintBoundOrPendingMerge`; chờ-gộp chỉ đổi mã từ 2008 sang `DID_MERGE_PENDING_SAME_PERSON` 5295 (`ErrorCode.java:3583`). `DocumentFingerprintRequirement`
+  1. **Cổng vân tay giấy tờ — một giấy tờ gắn một PersonDID nếu Knowme giữ luật đó, §2.1 (trạng thái chờ-gộp vẫn bị bác, chỉ đổi mã lỗi).** Ở `b815289e`, `RegistrationOutboxHelper.java:331-335` và `:579-582` vẫn ném `fingerprintBoundOrPendingMerge`; chờ-gộp chỉ đổi mã từ 2008 sang `DID_MERGE_PENDING_SAME_PERSON` 5295 (`ErrorCode.java:3583`). `DocumentFingerprintRequirement`
      quyết cờ `phoenixkey.knowme.require-document-fingerprint`: khai rõ thì theo khai; để trống
      (mặc định trong `application.yml`) thì BẬT, trừ khi CẢ `CARDANO_NETWORK` lẫn
      `phoenixkey.cardano.network` đều là mạng thử — thiếu một nguồn khai mạng thì tính như mainnet.
@@ -246,7 +246,9 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
   mặc định. Không bộ
   đếm nào trong mã đã đọc đếm số DID theo một người hay một thiết bị đã chứng thực.
 
-  ⟹ Kết luận tách theo mạng:
+  ⟹ Kết luận tách theo mạng. Ca hai nguồn khai mạng lệch nhau hoặc mang giá trị lạ không thuộc ba gạch
+  dưới; phần đã biết của ca đó là đoạn hai cổng ở trên (`MainnetRealPersonGenesisGuard` không miễn),
+  phần còn lại: `[NEEDS-EVIDENCE]`.
   - **Mạng thử, khai tường minh** (`CARDANO_NETWORK` đặt là mạng thử, nên cả hai nguồn khai mạng
     là mạng thử, không đặt biến nào khác): cả hai cổng TẮT. **Một người có nhiều IP — hoặc chỉ cần đủ thời gian — tạo được
     PersonDID hàng loạt bằng script thuần**, ở cả `/identity/register` lẫn
@@ -444,7 +446,7 @@ hay không: `[NEEDS-EVIDENCE]` — kiểu khai báo ở SDK không chứng minh 
 ⟹ Một dịch vụ nhận DID của người dùng thì đồng thời nhận được **địa chỉ ví công khai và toàn bộ
 lịch sử giao dịch** của người đó — đó là lời của chính đặc tả `did:phoenix` ở trên. Nếu máy chủ
 trả chuỗi DID đầy đủ cho dịch vụ (tiền đề còn `[NEEDS-EVIDENCE]` ở đoạn trên), thì trong luồng
-đăng nhập qua SDK không có bước nào chặn, không có nút nào để người dùng từ chối. Tiền đề đó chưa
+đăng nhập qua SDK không có bước nào chặn, không có nút nào để người dùng từ chối (phép dò nút từ chối trong SDK: `[NEEDS-EVIDENCE]`). Tiền đề đó chưa
 đo thì câu này cũng chưa phải số đo.
 
 Định danh **theo từng bên** (pairwise / per-service) là cấu trúc vá được điều này. Nó **chưa có mã**:
@@ -1105,7 +1107,7 @@ chống liên kết giữa các verifier. Neo chính là dòng mã `kyc-unlinkab
 `Glint@90152e2` (v0.9.1, đo 2026-12-01): *"Hai verifier liên kết qua `holder_did` hoặc `C`; với
 `attest:v2`, thêm `issuer_did` và `pk` cố định của thiết bị"*, ràng buộc tạm *"Chấp nhận liên kết
 được"*, thuộc PhoenixKey, Glint. Dòng này giống hệt ở `e18f971` (so: `git -C VeDataIO/Glint show <commit>:Spec/Glint-Math.md |
-grep -F 'Hai verifier liên kết qua'` ở hai commit, `cmp` hai kết quả). Tức hai
+grep -F 'Hai verifier liên kết qua'` ở hai commit, `cmp` hai kết quả; đo 2026-12-01 ở `90152e2` và `e18f971`: mỗi bên một dòng, `cmp` mã thoát 0). Tức hai
 dịch vụ cùng nhận proof KYC của một người ghép được hồ sơ của người đó — với `attest:v2` còn ghép
 được qua bên cấp và khoá cố định của thiết bị — và Glint chấp nhận điều đó làm ràng buộc tạm. Dòng neo chỉ nói về bộ
 KYC; nó không phải lời chung cho mọi proof của Glint.
