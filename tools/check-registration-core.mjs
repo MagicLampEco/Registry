@@ -28,7 +28,8 @@ export const AXES = ['identity', 'token', 'custody', 'infra']
 // Vì sao phải tách khỏi `AXES` chứ không thêm vào đó: vòng chấm trục coi "chưa khai mã" là LỖI.
 // Đưa `ownership` vào `AXES` sẽ biến nó thành điều kiện thứ tư để được vào sổ — mà whitepaper §10
 // đóng tập điều kiện ở BA ("ba điều kiện duy nhất: tiêu MAGIC · dùng CARP · đăng ký" — chữ trích
-// giữ nguyên, token CARP nay tên RING). Thêm điều kiện thứ tư là phá một cam kết đã phát hành,
+// giữ nguyên, token CARP nay tên RING; nguồn là con trỏ chết, `[NEEDS-EVIDENCE]`: tệp
+// `Whitepaper-MagicLamp-Ecosystem-(Vi).md` không còn). Thêm điều kiện thứ tư là phá một cam kết đã phát hành,
 // không phải siết một tiêu chuẩn.
 //
 // Trục tuỳ chọn không khai thì lấy mã `mac_dinh` của nó trong `codes.json` — hồ sơ cũ viết trước

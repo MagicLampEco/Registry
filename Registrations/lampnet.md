@@ -108,12 +108,13 @@ bộ 4 đặc tả hạ tầng L1 đã rời repo Join về LampNet (quyết đ�
 | Trục | Mã | Vì sao | Con trỏ kiểm được | Thiếu gì để lên mã cao hơn |
 |---|---|---|---|---|
 | **2.1** Danh tính | `ID-0` | Ý đồ đã tuyên bố và có seam, nhưng **daemon chưa ép**: nhận `subject_did` là chuỗi thô, test dùng `did:cardano:…demo` | tuyên bố `Join/Join-Feat.md:9`; seam `resolvePersonDid()` `SuperApp/src/modules/join/joinService.ts:491`; hở `lampnet-hivemind/lampnet-join/src/join.rs:45,216` | Nối resolve + verify `did:phoenix` ở daemon ⇒ `ID-2`. Lên `ID-3` cần PhoenixKey phát hành `personhood_level` (bậc `did-chain` mã đã xong, **chưa deploy**) |
-| **2.2** Hệ token | `TK-1` | Không mint, không giữ token, không đốt LAMP, không mở đường đổi MAGIC ra ngoài. Chỉ phát `PoUWEvidence{node_did, period, evidence_cid}` | `Join/Join-Feat.md:57`; đơn vị thưởng là CARP ở settlement MagicLamp `_shared/CARP-Reward-Payout.md:5` | **Một lỗi đơn vị tiền đang mở, đội tự khai:** đường mobile lease trả bằng **µLAMP** chứ không phải CARP — `lampnet-mirage/src/mobile_settle.rs:27,60,69,546` @2e294b3. Không phải căn cứ từ chối (không phải token mới, không qua cổng nào), nhưng phải sửa: đổi đơn vị là **đặt lại giá**, không phải đổi nhãn trường |
-| **2.3** Kho giá trị | `CU-N` | Không thu asset ở tầng này. Thưởng trả bằng CARP ở lớp settlement, không cắt phí ở Join | mục (c) | `CU-N` là hạng **cao nhất** của trục này — không thu tiền không phải thiếu sót. Nhưng vẫn **bắt buộc khai `governance_ref`** (xem dưới) |
+| **2.2** Hệ token | `TK-1` | Không mint, không giữ token, không đốt LAMP, không mở đường đổi MAGIC ra ngoài. Chỉ phát `PoUWEvidence{node_did, period, evidence_cid}` | `Join/Join-Feat.md:57`; đơn vị thưởng là RING ở settlement MagicLamp `_shared/CARP-Reward-Payout.md:5` (tên tệp của đội, giữ nguyên) | **Một lỗi đơn vị tiền đang mở, đội tự khai:** đường mobile lease trả bằng **µLAMP** chứ không phải RING — `lampnet-mirage/src/mobile_settle.rs:27,60,69,546` @2e294b3. Không phải căn cứ từ chối (không phải token mới, không qua cổng nào), nhưng phải sửa: đổi đơn vị là **đặt lại giá**, không phải đổi nhãn trường |
+| **2.3** Kho giá trị | `CU-N` | Không thu asset ở tầng này. Thưởng trả bằng RING ở lớp settlement, không cắt phí ở Join | mục (c) | `CU-N` là hạng **cao nhất** của trục này — không thu tiền không phải thiếu sót. Nhưng vẫn **bắt buộc khai `governance_ref`** (xem dưới) |
 | **2.4** Hạ tầng ngoài | `IN-1` | Có phụ thuộc đóng **không thay thế được** cho chức năng cốt lõi — đội tự khai 2026-08-05 | bảng `danh_sach_phu_thuoc` ở khối trên | Dựng node thứ hai phục vụ `/v1/*` (gỡ điểm chết đơn) **và** có đường phân phối không qua cửa hàng ứng dụng cho phần đóng góp tài nguyên ⇒ `IN-2` |
 
-*Ghi chú Registry (2026-12-01): hồ sơ này giữ nguyên chữ của hai đội, nên mọi chữ `CARP` ở trên và
-trong khối khai (`thu_o_dau`) là chữ gốc của đội. Token đó nay tên RING (`RING@fb8e9e5`, 2026-11-13).
+*Ghi chú Registry (2026-12-01): bảng (b) do Registry viết (`fdfe522`, 2026-08-14) nên đã đổi sang RING, trừ
+tên tệp `_shared/CARP-Reward-Payout.md` của đội. Chữ `CARP` trong phần đội khai (khối khai, gồm
+`con_tro` và `thu_o_dau`) là chữ gốc của đội, giữ nguyên. Token đó nay tên RING (`RING@fb8e9e5`, 2026-11-13).
 Đội LampNet tự sửa chữ và đường `_shared/CARP-Reward-Payout.md` khi họ cập nhật hồ sơ.*
 
 **Cảnh báo do chính đội Join nêu, Registry giữ nguyên vì nó đúng tinh thần 2.4:** phụ thuộc cửa hàng ứng

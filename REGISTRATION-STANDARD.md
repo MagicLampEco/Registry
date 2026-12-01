@@ -31,18 +31,20 @@ token, và một cách kế toán giá trị. Không có sổ đăng ký thì ba
 ## 2. Điều kiện — một cổng cứng, ba lời khai có phân hạng, một ô tuỳ chọn, một ô lên chuỗi
 
 Đây là chỗ bản trước nói mạnh hơn nguồn của nó, và đã sửa. Whitepaper hệ sinh thái viết
-(`Launch/Whitepaper-MagicLamp-Ecosystem-(Vi).md:201`, §8 bước 2 — con trỏ chết, xem ⚠ dưới):
+(`Launch/Whitepaper-MagicLamp-Ecosystem-(Vi).md:201` — con trỏ chết, `[NEEDS-EVIDENCE]`, xem ⚠ dưới):
 
 > *"Ba điều kiện duy nhất: **tiêu MAGIC · dùng CARP · đăng ký**. Cổng **mở** — đủ điều kiện là
 > vào, không phải xin phép."*
 
-⚠ Các câu trích whitepaper §10 trong chuẩn này (câu trên, câu ở đoạn *"Ba mã trên KHÔNG gọi tên
-nhà cung cấp nào"*, và câu ở §2.5) giữ chữ `CARP` của nguồn. Token đó nay tên RING
-(`RING@fb8e9e5`, 2026-11-13). Nguồn của các câu trích là `[NEEDS-EVIDENCE]`. Đo 2026-12-01: không
+⚠ Chuẩn này nhắc whitepaper theo hai cách. **Câu trích nguyên văn** (câu trên, và các câu trong
+đoạn *"Ba mã trên KHÔNG gọi tên nhà cung cấp nào"*) giữ chữ `CARP` của nguồn. **Câu diễn đạt lại**
+(§2.5, `TK-1`, `codes.json`) ghi "CARP (nay RING)". Token đó nay tên RING
+(`RING@fb8e9e5`, 2026-11-13). Nguồn của cả hai loại là `[NEEDS-EVIDENCE]`. Đo 2026-12-01: không
 có `Whitepaper-MagicLamp-Ecosystem-(Vi).md` ở `AffiSo/Launch/`, và
 `LAMP/Papers/public/whitepaper/{vi.md, archive/*}` @ `LAMP@374fee2` không chứa các câu đó
 (`grep` "Ba điều kiện duy nhất" và "trừ hai ngoại lệ" ra rỗng; `vi.md` §9 quanh `:201` là mục
-*"Các phần và điều kiện của chúng"*). Hai con trỏ `:201` và `:241` ở đây là con trỏ chết.
+*"Các phần và điều kiện của chúng"*). Ba con trỏ `:120`, `:201` và `:241` ở đây là con trỏ chết. Nhãn số mục của whitepaper (§8, §10)
+không đo được, nên đoạn này chỉ giữ con trỏ dòng.
 
 Bản trước của chuẩn này ghi **bốn điều kiện bắt buộc, không có ngoại lệ** — tức nó tự thêm hai
 điều kiện vào một lời hứa công khai, và bỏ mất "tiêu MAGIC". Hệ quả thật: hồ sơ Join kẹt vĩnh
@@ -119,9 +121,9 @@ và danh tính **không** nằm trong đó:
 
 > `Whitepaper-MagicLamp-Ecosystem-(Vi).md:241` (con trỏ chết, `[NEEDS-EVIDENCE]`) — *"Không thành phần 'gốc' nào được đặc quyền độc
 > quyền — **trừ hai ngoại lệ có chủ đích** đã nêu ở §7 (phát hành CARP + cổng đăng ký)."*
-> `:120` — *"`did:tiger`, `did:elephant` do đội khác dựng vẫn vào hệ được, đấu sòng phẳng với
+> `:120` (con trỏ chết, `[NEEDS-EVIDENCE]`) — *"`did:tiger`, `did:elephant` do đội khác dựng vẫn vào hệ được, đấu sòng phẳng với
 > PhoenixKey. **Hệ không khoá người dùng vào một nhà cung cấp.**"*
-> `:201` — *"định danh qua PhoenixKey (**hoặc danh tính tương đương**)"*
+> `:201` (con trỏ chết, `[NEEDS-EVIDENCE]`) — *"định danh qua PhoenixKey (**hoặc danh tính tương đương**)"*
 
 Nên sàn ở đây đo **tính chất của chính dịch vụ** — ai giữ khoá riêng, có đọc chứng thực không —
 chứ không đo **tên hệ** nó dùng. Một sàn mà PhoenixKey đạt còn `did:tiger` không bao giờ đạt thì
