@@ -31,15 +31,18 @@ token, và một cách kế toán giá trị. Không có sổ đăng ký thì ba
 ## 2. Điều kiện — một cổng cứng, ba lời khai có phân hạng, một ô tuỳ chọn, một ô lên chuỗi
 
 Đây là chỗ bản trước nói mạnh hơn nguồn của nó, và đã sửa. Whitepaper hệ sinh thái viết
-(`Launch/Whitepaper-MagicLamp-Ecosystem-(Vi).md:201`, §8 bước 2):
+(`Launch/Whitepaper-MagicLamp-Ecosystem-(Vi).md:201`, §8 bước 2 — con trỏ chết, xem ⚠ dưới):
 
 > *"Ba điều kiện duy nhất: **tiêu MAGIC · dùng CARP · đăng ký**. Cổng **mở** — đủ điều kiện là
 > vào, không phải xin phép."*
 
-⚠ Hai câu trích về whitepaper (ở đây và ở đoạn *"Ba mã trên KHÔNG gọi tên nhà cung cấp nào"*) giữ **nguyên văn bản cũ**, còn chữ `CARP`
-— token này nay tên RING (đổi tên 2026-11-13). Đo 2026-12-01: tệp trích dẫn không còn ở
-`AffiSo/Launch/`, và `LAMP/Papers/public/whitepaper/{vi.md, archive/*}` @ `LAMP@374fee2` không chứa
-các câu đó ⟹ `[NEEDS-EVIDENCE]` cho nơi ở hiện tại của câu trích.
+⚠ Các câu trích whitepaper §10 trong chuẩn này (câu trên, câu ở đoạn *"Ba mã trên KHÔNG gọi tên
+nhà cung cấp nào"*, và câu ở §2.5) giữ chữ `CARP` của nguồn. Token đó nay tên RING
+(`RING@fb8e9e5`, 2026-11-13). Nguồn của các câu trích là `[NEEDS-EVIDENCE]`. Đo 2026-12-01: không
+có `Whitepaper-MagicLamp-Ecosystem-(Vi).md` ở `AffiSo/Launch/`, và
+`LAMP/Papers/public/whitepaper/{vi.md, archive/*}` @ `LAMP@374fee2` không chứa các câu đó
+(`grep` "Ba điều kiện duy nhất" và "trừ hai ngoại lệ" ra rỗng; `vi.md` §9 quanh `:201` là mục
+*"Các phần và điều kiện của chúng"*). Hai con trỏ `:201` và `:241` ở đây là con trỏ chết.
 
 Bản trước của chuẩn này ghi **bốn điều kiện bắt buộc, không có ngoại lệ** — tức nó tự thêm hai
 điều kiện vào một lời hứa công khai, và bỏ mất "tiêu MAGIC". Hệ quả thật: hồ sơ Join kẹt vĩnh
@@ -111,10 +114,10 @@ là **thôi giữ hộ khoá**, chuyển khoá riêng về thiết bị người
 nhất mở được `L2`; `ID-2` → `ID-3` là đọc tập chứng thực ở chỗ cấp uy tín/biểu quyết.
 
 **Ba mã trên KHÔNG gọi tên nhà cung cấp nào, và đó là ràng buộc chứ không phải phong cách.**
-Whitepaper §10 đóng tập độc quyền có chủ đích ở **HAI** — phát hành RING và cổng đăng ký —
+Whitepaper §10 đóng tập độc quyền có chủ đích ở **HAI** — phát hành CARP (nay RING) và cổng đăng ký —
 và danh tính **không** nằm trong đó:
 
-> `Whitepaper-MagicLamp-Ecosystem-(Vi).md:241` — *"Không thành phần 'gốc' nào được đặc quyền độc
+> `Whitepaper-MagicLamp-Ecosystem-(Vi).md:241` (con trỏ chết, `[NEEDS-EVIDENCE]`) — *"Không thành phần 'gốc' nào được đặc quyền độc
 > quyền — **trừ hai ngoại lệ có chủ đích** đã nêu ở §7 (phát hành CARP + cổng đăng ký)."*
 > `:120` — *"`did:tiger`, `did:elephant` do đội khác dựng vẫn vào hệ được, đấu sòng phẳng với
 > PhoenixKey. **Hệ không khoá người dùng vào một nhà cung cấp.**"*
@@ -234,13 +237,13 @@ tiếng nói — và ở riêng `L3` thì trục tuỳ chọn `ownership` (§2.5
 
 Ba chỗ dễ đọc nhầm ở bảng này:
 
-- **`TK-1` KHÔNG hỏi về RING**, dù vế "dùng RING" nằm trong ba điều kiện §10 trích ở đầu tài liệu.
+- **`TK-1` KHÔNG hỏi về RING**, dù vế "dùng CARP" (nay RING) nằm trong ba điều kiện §10 trích ở đầu tài liệu.
   Vế đó mô tả **hệ**, không mô tả việc một platform làm. Đo trên
   `MagicLampEco/MAGIC/Specs/MagicLamp-Tripletoken-Feat-(Vi).md` @ `4a08407e`: khối *"Ba dòng vào
   MAGIC + một dòng ra"* (`:89-92` tại sha đó) cho thấy **ba dòng vào**, và dòng thứ nhất là
   `LAMP → MAGIC` qua InstantGen/ScheduleGen — **không chạm RING**. §9 *"Hợp đồng tín dụng MAGIC
   đa-nguồn"* (`:702-707`) viết thẳng app *"chọn nguồn khoá"*; Nguồn A = nắm LAMP; Nguồn B = khoá
-  RING. (Neo theo tên mục: con trỏ cũ `MAGIC/SPEC/…:65-67`, `:376-379` chết hai lần cùng lúc — thư
+  CARP tại sha đó (nay RING). (Neo theo tên mục: con trỏ cũ `MAGIC/SPEC/…:65-67`, `:376-379` chết hai lần cùng lúc — thư
   mục đổi tên `SPEC/` → `Specs/`, và số dòng trôi hơn 20 dòng ở khối đầu, hơn 320 dòng ở §9.)
   ⟹ *"tiêu MAGIC thì đương nhiên dùng RING"* **sai** theo nghĩa chặt: app đi rail A tiêu được MAGIC
   mà không chạm RING lần nào. Chọn rail là quyết định **tài chính của chính đội** — hỏi nó là bắt
@@ -395,7 +398,7 @@ chạy**. Khai sai ở đây là `R3` như mọi lời khai khác (§5).
 ### 2.5 Chủ sở hữu đứng sau hồ sơ · trục `ownership` — **tuỳ chọn, KHÔNG phải điều kiện**
 
 Đọc kỹ dòng này trước đã: **không khai ô này thì hồ sơ vẫn hợp lệ, vẫn được tiếp nhận, vẫn niêm yết
-được.** Whitepaper §10 đóng tập điều kiện vào ở **ba** — tiêu MAGIC · dùng RING · đăng ký — nên
+được.** Whitepaper §10 đóng tập điều kiện vào ở **ba** — tiêu MAGIC · dùng CARP (nay RING) · đăng ký, `[NEEDS-EVIDENCE]` cho nguồn — nên
 chuẩn này không có quyền thêm điều kiện thứ tư. Trục `ownership` đổi được đúng một thứ: **hạng niêm
 yết**, và chỉ ở `L3`.
 
