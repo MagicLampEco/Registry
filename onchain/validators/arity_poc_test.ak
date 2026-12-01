@@ -18,6 +18,7 @@
 // lại hành vi THẬT của `aiken v1.1.21`, và sẽ đỏ nếu một bản Aiken sau đổi hành vi đó.
 // Đỏ ở đây có nghĩa: đọc lại kết luận trước khi tin nó.
 
+use cardano/address.{Credential, VerificationKey}
 use magiclamp/registry/platform.{Active, PlatformEntry, PlatformStatus}
 use magiclamp/registry/types.{AssetKey}
 
@@ -41,11 +42,12 @@ type PlatformEntryV3 {
   created_epoch: Int,
   status: PlatformStatus,
   substrate_flags: Int,
+  app_signer: Credential,
   display_name: ByteArray,
 }
 
 // Lược đồ giả định THIẾU một trường — chiều ngược lại, để biết phép kiểm chặt ở đâu.
-// (Thiếu ĐÚNG trường cuối của lược đồ hiện hành: `substrate_flags`.)
+// (Thiếu ĐÚNG trường cuối của lược đồ hiện hành: `app_signer`.)
 type PlatformEntryThieu {
   spec_version: Int,
   platform_id: ByteArray,
@@ -58,6 +60,7 @@ type PlatformEntryThieu {
   cut_bps: Int,
   created_epoch: Int,
   status: PlatformStatus,
+  substrate_flags: Int,
 }
 
 fn v3_mau() -> PlatformEntryV3 {
@@ -74,6 +77,7 @@ fn v3_mau() -> PlatformEntryV3 {
     created_epoch: 4000,
     status: Active,
     substrate_flags: 15,
+    app_signer: VerificationKey(hash28),
     display_name: #"5468752033",
   }
 }
@@ -92,6 +96,7 @@ fn entry_mau() -> PlatformEntry {
     created_epoch: 4000,
     status: Active,
     substrate_flags: 15,
+    app_signer: VerificationKey(hash28),
   }
 }
 
@@ -108,6 +113,7 @@ fn thieu_mau() -> PlatformEntryThieu {
     cut_bps: 250,
     created_epoch: 4000,
     status: Active,
+    substrate_flags: 15,
   }
 }
 

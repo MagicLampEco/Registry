@@ -36,6 +36,7 @@
 
 use aiken/collection/list
 use aiken/primitive/bytearray
+use cardano/address.{Credential, Script, VerificationKey}
 use cardano/assets.{Value}
 use magiclamp/registry/types.{AssetKey}
 
@@ -139,7 +140,7 @@ pub type PlatformEntry {
   status          : PlatformStatus,
   // LỜI KHAI "platform này dùng những NỀN nào của hệ" — cờ bit, ý nghĩa từng bit ở
   // `substrate_flags_max`. Nối vào ĐUÔI (Plutus Data đọc theo vị trí ⇒ chèn giữa phá mọi
-  // bên đọc); đây là trường thứ 12 và cửa sổ thêm trường đóng ở lần deploy ĐẦU
+  // bên đọc); đây là trường thứ 12 (trường thứ 13 `app_signer` nối tiếp sau nó) và cửa sổ thêm trường đóng ở lần deploy ĐẦU
   // (`validators/arity_poc_test.ak` đo: soft-cast của Aiken kiểm KHỚP ĐÚNG ARITY).
   //
   // VÌ SAO MỘT `Int` CHỨ KHÔNG BỐN `Bool`. Bốn `Bool` tiêu bốn ô arity và hết đường mở
@@ -153,6 +154,21 @@ pub type PlatformEntry {
   // có đúng sự thật không. Bắt buộc bốn nền là SÀN HẠNG ở tầng off-chain (chuẩn đăng ký),
   // không phải việc của validator. Đừng thêm `== 15` hay `>= 15` ở bất kỳ đâu.
   substrate_flags : Int,
+  // KHOÁ KÝ VẬN HÀNH CỦA APP — trường thứ 13, nối vào ĐUÔI sau `substrate_flags` (vị trí 12,
+  // đếm từ 0). `Credential` của `cardano/address`: `VerificationKey(hash)` | `Script(hash)`.
+  //
+  // NGHĨA: bên ngoài (validator MAGIC `MintEngage`) gắn mỗi lượt Engage vào một app qua
+  // reference input mang beacon Registry của app đó, rồi đòi CHỮ KÝ của khoá này:
+  //   · `VerificationKey(h)` ⇒ `h` có trong `extra_signatories` của giao dịch;
+  //   · `Script(h)`          ⇒ giao dịch có withdrawal từ `Script(h)`.
+  // REGISTRY KHÔNG TỰ KIỂM chữ ký này và không phán xử lời khai: nó chỉ GIỮ lời khai và
+  // ép HÌNH DẠNG (hash bên trong đúng `script_hash_len` byte — xem `mutable_fields_valid`).
+  //
+  // Bắt buộc cho CẢ hai hạng hồ sơ (có kho / không kho). Thuộc nhóm đồng thuận quản trị
+  // (`governed_fields_changed`) — xoay khoá = authority ký VÀ đồng thuận `governance_ref`;
+  // KHÔNG nằm trong `identity_preserved` (xoay khoá được, platform vẫn là nó). Không có
+  // trường DID chủ app: sổ đăng ký tài nguyên, DID là hệ quả của đăng ký, không phải trường.
+  app_signer      : Credential,
 }
 
 /// Redeemer minting policy registry_beacon.
@@ -284,7 +300,7 @@ pub fn identity_preserved(a: PlatformEntry, b: PlatformEntry) -> Bool {
 /// biểu diễn hai-bù) qua được vế trên nếu chỉ chặn một chiều — và một lời khai âm không
 /// có nghĩa nào trong hệ cờ bit.
 pub fn mutable_fields_valid(e: PlatformEntry) -> Bool {
-  bytearray.length(e.governance_ref) == script_hash_len && governance_ref_distinct(e) && list.length(
+  bytearray.length(e.governance_ref) == script_hash_len && app_signer_valid(e) && governance_ref_distinct(e) && list.length(
     e.accepted_assets,
   ) <= max_accepted_assets && e.substrate_flags >= 0 && e.substrate_flags <= substrate_flags_max && or {
     shape_custodial(e),
@@ -292,8 +308,18 @@ pub fn mutable_fields_valid(e: PlatformEntry) -> Bool {
   }
 }
 
+/// HÌNH DẠNG của `app_signer`: hash bên trong (của `VerificationKey` lẫn `Script`) đúng
+/// `script_hash_len` byte. Chỉ ép hình dạng — Registry không kiểm chữ ký, không kiểm hash
+/// có ứng với khoá/script có thật không.
+pub fn app_signer_valid(e: PlatformEntry) -> Bool {
+  when e.app_signer is {
+    VerificationKey(h) -> bytearray.length(h) == script_hash_len
+    Script(h) -> bytearray.length(h) == script_hash_len
+  }
+}
+
 /// Có đổi field nào thuộc nhóm "cần đồng thuận quản trị" không?
-/// Ba field đầu quyết định TIỀN đi đâu và ai gác chi của platform — đổi mà platform
+/// NĂM field. Ba field đầu quyết định TIỀN đi đâu và ai gác chi của platform — đổi mà platform
 /// không biết là tước quyền, nên không cho một mình authority quyết.
 ///
 /// `substrate_flags` vào nhóm này vì cùng một lý do, chỉ khác loại thiệt hại: nó là lời
@@ -302,7 +328,9 @@ pub fn mutable_fields_valid(e: PlatformEntry) -> Bool {
 /// khác — bật bit platform không dùng, hoặc tắt bit nó đang dùng và làm mọi validator
 /// đọc theo nó xử sai. Nhóm này đòi authority ký VÀ đồng thuận quản trị của chính
 /// platform, đúng mức cho một việc bên thứ ba dựa vào.
-/// ⚠ Trường này KHÔNG nằm trong `identity_preserved` — đổi được, có đồng thuận. Platform
+/// `app_signer` vào nhóm vì lý do cùng loại: validator ngoài (MAGIC `MintEngage`) đòi chữ ký
+/// của nó để gắn lượt Engage vào app; đổi khoá chỉ bằng authority là đổi người được ký thay app.
+/// ⚠ `substrate_flags` KHÔNG nằm trong `identity_preserved` — đổi được, có đồng thuận. Platform
 /// hôm nay chưa dùng VeData sang năm dùng thêm là tiến hoá hợp lệ, không phải platform khác.
 ///
 /// ⚠ ĐỌC KÈM GIẢ ĐỊNH TRIỂN KHAI — mấy dòng trên tuyên "authority ký VÀ đồng thuận quản
@@ -315,7 +343,7 @@ pub fn mutable_fields_valid(e: PlatformEntry) -> Bool {
 /// cách nói ra, để không ai đọc khối lý lẽ trên rồi tin nhóm này đang được gác bởi hai bên
 /// độc lập.
 pub fn governed_fields_changed(a: PlatformEntry, b: PlatformEntry) -> Bool {
-  a.governance_ref != b.governance_ref || a.accepted_assets != b.accepted_assets || a.cut_bps != b.cut_bps || a.substrate_flags != b.substrate_flags
+  a.governance_ref != b.governance_ref || a.accepted_assets != b.accepted_assets || a.cut_bps != b.cut_bps || a.substrate_flags != b.substrate_flags || a.app_signer != b.app_signer
 }
 
 /// Có đúng 1 token (policy, name) trong value (beacon NFT hiện diện).

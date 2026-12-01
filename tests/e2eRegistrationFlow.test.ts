@@ -96,6 +96,7 @@ function planFromDeclaration(declaration: Record<string, any>) {
     cutBps: BigInt(p.cut_bps),
     governanceRef: String(p.governance_ref),
     substrateFlags: 0n,
+    appSigner: { kind: "VerificationKey", hash: "ab".repeat(28) },
     msPerTimeBucket: MS_PER_TIME_BUCKET,
     reservedMinAda: 2_000_000n,
     registryAuthority: AUTHORITY,

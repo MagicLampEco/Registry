@@ -79,13 +79,17 @@ param-validator = bất biến đời instance; datum = DAO chỉnh):
 beacon_policy, created_epoch`) — khóa cứng on-chain ở CẢ `UpdateEntry` (U-ID) lẫn `MigrateEntry`
 (M-ID), `registry.ak`. Đổi một field này = một platform KHÁC, phải đăng ký mới.
 
-Sáu field còn lại KHÔNG cùng một hạng, và chỗ này từng bị đọc gộp:
+Bảy field còn lại KHÔNG cùng một hạng, và chỗ này từng bị đọc gộp:
 
 | field | đổi qua `UpdateEntry`? | cần gì |
 |---|---|---|
-| `governance_ref`, `accepted_assets`, `cut_bps`, `substrate_flags` | có | authority ký **và** đồng thuận quản trị (U-GOV — `governed_fields_changed` @ `platform.ak`) |
+| `governance_ref`, `accepted_assets`, `cut_bps`, `substrate_flags`, `app_signer` | có | authority ký **và** đồng thuận quản trị (U-GOV — `governed_fields_changed` @ `platform.ak`) |
 | `status` | có | authority ký; riêng `→ Retired` đòi thêm đồng thuận (không đảo ngược được) |
 | `spec_version` | **không** | U-VER khoá ở đường Update; chỉ đổi qua `MigrateEntry` (M-VER, chỉ tiến) |
+
+`app_signer` (trường thứ 13, thêm 2026-12-01) là khoá ký vận hành của app: validator ngoài (MAGIC
+`MintEngage`) đòi chữ ký của nó để gắn lượt Engage vào app. Registry chỉ giữ lời khai và ép hình
+dạng (hash 28 byte), không kiểm chữ ký. Không thuộc tập định danh — xoay khoá được, kèm đồng thuận.
 
 ⚠ Bản trước ghi *"Mutable 4 field… ba trong bốn field đòi thêm đồng thuận"* — đó là số của lược đồ
 v2, trước khi `substrate_flags` vào ngày 2026-09-02. Đếm lại từ mã chứ đừng chép số từ đây: tập đòi

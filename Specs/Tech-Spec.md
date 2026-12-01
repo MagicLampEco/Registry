@@ -32,7 +32,7 @@ platform là Treasury (`Treasury/TECH.md`) — TECH này CHỈ đặc tả tần
 ### Thuộc spec này (TECH)
 - 2 validator Registry: **`registry_beacon`** (minting — đăng ký platform) + **`registry`** (spend —
   cập nhật VÀ di trú hồ sơ). Param + redeemer + bất biến từng cái.
-- Datum **`PlatformEntry`** (12 trường + Constr order) + enum `PlatformStatus`.
+- Datum **`PlatformEntry`** (13 trường + Constr order) + enum `PlatformStatus`.
 - **Phá vòng** beacon↔registry theo chiều v2: `registry(authority)` biên dịch trước, `registry_beacon`
   nhận `registry_hash` (§5).
 - **Authority-gated** (R-SIG/U-SIG) — duy nhất `platform_id` + curated, KHÔNG state trung tâm.
@@ -106,7 +106,7 @@ Sơ đồ dưới đây là **v2.1**, đếm mã trực tiếp từ validator �
                                ┌────────────────────▼──────────────────────────┐
                                │  ô hồ sơ @ registry — địa chỉ ENTERPRISE      │
                                │  beacon NFT + min-ADA + datum PlatformEntry   │
-                               │  (12 trường, status = Active)  ── trỏ ──▶ kho (Treasury)
+                               │  (13 trường, status = Active)  ── trỏ ──▶ kho (Treasury)
                                └────────────────────┬──────────────────────────┘
    authority ký                                     │ chi tiêu: cập nhật HOẶC di trú
    UpdateEntry / MigrateEntry ─▶┌───────────────────▼──────────────────────────┐
@@ -155,7 +155,7 @@ pub type PlatformStatus {
   Retired      // 2
 }
 
-// PlatformEntry — Constr 0, 12 trường theo thứ tự (v2 — off-chain Data.Object phải khớp ĐÚNG thứ tự).
+// PlatformEntry — Constr 0, 13 trường theo thứ tự (v2 — off-chain Data.Object phải khớp ĐÚNG thứ tự).
 // Nguồn: `pub type PlatformEntry` @ onchain/lib/magiclamp/registry/platform.ak.
 //
 // ⚠ Bảng này là HỢP ĐỒNG LIÊN BÊN: bên ngoài dùng nó để giải mã Plutus Data theo VỊ TRÍ.
@@ -175,6 +175,7 @@ pub type PlatformEntry {
   created_epoch   : Int,              // 9  ô-thời-gian đăng ký (ô 5 ngày kể từ mốc Unix, KHÔNG phải epoch Cardano)
   status          : PlatformStatus,   // 10
   substrate_flags : Int,              // 11 cờ bit nền, 16 bit dùng được (0..65535)  ← THÊM 2026-09-02
+  app_signer      : Credential,       // 12 khoá ký vận hành của app: VerificationKey(hash) | Script(hash), hash 28 byte  ← THÊM 2026-12-01
 }
 ```
 
@@ -188,15 +189,24 @@ pub type PlatformEntry {
 ký lại. `spec_version` KHÔNG nằm trong nhóm này: nó bất biến ở nhánh Update (ép riêng U-VER) và **tăng**
 ở nhánh Migrate (M-VER) — `registry.ak` khối U-VER / M-VER.
 
-**Khả biến (5 trường):** `governance_ref`(6), `accepted_assets`(7), `cut_bps`(8), `status`(10),
-`substrate_flags`(11). Đổi qua `UpdateEntry`, authority ký.
+**Khả biến (6 trường):** `governance_ref`(6), `accepted_assets`(7), `cut_bps`(8), `status`(10),
+`substrate_flags`(11), `app_signer`(12). Đổi qua `UpdateEntry`, authority ký.
 
-⚠ **Đọc kỹ chỗ này — hai cấp quyền khác nhau, đừng gộp.** 12 − 6 = **6 trường** đổi được, nhưng
-`spec_version` bị U-VER khoá ở nhánh Update, nên đường Update còn đúng năm trường trên. Trong năm:
+**`app_signer` (12)** — khoá ký vận hành của app, kiểu `Credential` của `cardano/address`
+(`VerificationKey(hash)` = Constr 0, `Script(hash)` = Constr 1). Bên ngoài (validator MAGIC
+`MintEngage`) gắn mỗi lượt Engage vào một app qua reference input mang beacon Registry của app đó
+rồi đòi chữ ký của khoá này: `VerificationKey` ⇒ hash có trong `extra_signatories`; `Script` ⇒ giao
+dịch có withdrawal từ `Script(hash)`. **Registry KHÔNG kiểm chữ ký này** — chỉ giữ lời khai và ép
+hình dạng (hash đúng 28 byte, `mutable_fields_valid` @ `platform.ak`, phủ cả ba cửa R-WF / U-MUT /
+M-MUT). Bắt buộc cho cả hai hạng hồ sơ (có kho / không kho). Không nằm trong tập định danh (xoay
+khoá được); đổi nó thuộc nhóm đồng thuận quản trị, không thêm cơ chế trễ.
+
+⚠ **Đọc kỹ chỗ này — hai cấp quyền khác nhau, đừng gộp.** 13 − 6 = **7 trường** đổi được, nhưng
+`spec_version` bị U-VER khoá ở nhánh Update, nên đường Update còn đúng sáu trường trên. Trong sáu:
 
 | Trường | Đổi bằng gì |
 |---|---|
-| `governance_ref`, `accepted_assets`, `cut_bps`, `substrate_flags` | authority ký **VÀ** đồng thuận quản trị — `governed_fields_changed` khoá đúng bốn trường này (`governed_fields_changed` @ `platform.ak`) |
+| `governance_ref`, `accepted_assets`, `cut_bps`, `substrate_flags`, `app_signer` | authority ký **VÀ** đồng thuận quản trị — `governed_fields_changed` khoá đúng năm trường này (`governed_fields_changed` @ `platform.ak`) |
 | `status: → Retired` | authority ký **VÀ** đồng thuận quản trị (`registry.ak:248-251`) |
 | `status: Active → Paused` | **MỘT chữ ký authority là đủ** |
 
@@ -479,7 +489,7 @@ U-MUT     platform.mutable_fields_valid(entry_out)                       (`:211`
             (`platform.ak:242-249`)
           ⇒ ép ĐÚNG 28 byte, không chỉ "khác rỗng": một giá trị rác trỏ tới script không tồn tại làm
             `governance_consented` thành hằng False vĩnh viễn ⇒ hồ sơ không Retire được, không di trú
-            được, không đổi được bốn trường quản trị (`governed_fields_changed` @ `platform.ak`).
+            được, không đổi được năm trường quản trị (`governed_fields_changed` @ `platform.ak`).
           > ⚠ Hàm này KHÔNG đủ để chặn hồ sơ tự khoá — `own_hash` dài đúng 28 byte nên qua được nó
             (`platform.ak:229-232`). Việc chặn là của U-GOVSELF-OUT ngay dưới.
 
@@ -512,7 +522,7 @@ U-REVIVE  pure_revive = entry_in.status == Paused
             ∧ entry_out == PlatformEntry { ..entry_in, status: Active }        (hàm `spend`)
           ⇒ MỌI trường trừ `status` giữ nguyên, ép bằng MỘT phép so trên cả bản ghi. Bản
             trước liệt kê bốn trường bằng tay và bỏ sót `substrate_flags` khi lược đồ lên
-            12 trường; xem `Math-Spec.md` §D8-b.
+            12 trường (số LỊCH SỬ); xem `Math-Spec.md` §D8-b.
           ⇒ đây là VỊ TỪ, dùng làm ngoại lệ của U-SIG ngay dưới, không phải một phép kiểm độc lập.
           > Vì sao tách chiều (đặc tả gốc gộp một dòng `Active ↔ Paused` — đó là LỖI ĐẶC TẢ,
             `registry.ak:29-36`): nếu cả hai chiều đều chỉ cần authority thì authority đặt Paused rồi
@@ -540,8 +550,8 @@ U-GOV     việc KHÔNG ĐẢO NGƯỢC ĐƯỢC đòi đồng thuận quản tr
             needs_consent = (entry_out.status == Retired)
                           ∨ governed_fields_changed(entry_in, entry_out)
             !needs_consent  ∨  governance_consented(tx, entry_in.governance_ref)
-          với `governed_fields_changed` khoá ĐÚNG BỐN trường — `governance_ref`, `accepted_assets`,
-            `cut_bps`, `substrate_flags` (`governed_fields_changed` @ `platform.ak`).
+          với `governed_fields_changed` khoá ĐÚNG NĂM trường — `governance_ref`, `accepted_assets`,
+            `cut_bps`, `substrate_flags`, `app_signer` (`governed_fields_changed` @ `platform.ak`).
           ⇒ dùng `governance_ref` CŨ: bên đương nhiệm phải đồng ý cả khi bị thay.
 
 U-GOV2    ĐỔI governance_ref = BÀN GIAO HAI CHIỀU:                       (`:262-265`)
@@ -553,7 +563,7 @@ U-GOV2    ĐỔI governance_ref = BÀN GIAO HAI CHIỀU:                       (
             trước bản vá). Không đổi ref thì không phát sinh nghĩa vụ nào thêm.
 ```
 
-**Cổng quản trị KHÔNG phủ hết phần khả biến** — U-GOV khoá bốn trường, còn `Active → Paused` chỉ cần một
+**Cổng quản trị KHÔNG phủ hết phần khả biến** — U-GOV khoá năm trường, còn `Active → Paused` chỉ cần một
 chữ ký authority. Bảng đếm đầy đủ ở §2 ("hai cấp quyền khác nhau"); đây là chỗ nó được ép.
 
 > **`status` KHÔNG nằm trong `mutable_fields_valid`** — vì mọi giá trị `PlatformStatus` đều hợp lệ về
@@ -776,7 +786,7 @@ ES modules, Lucid Evolution (gương `Treasury/offchain`). Bốn nhóm hàm:
   governance_ref)`; custody là chuẩn (PK7) → cảnh báo nếu entry lệch.
 
 `decodePlatformEntry` / `encodePlatformEntry` — schema `Data.Object`/`Data.Enum` **khớp ĐÚNG** Constr
-order §2 (**12 trường**, status enum 0/1/2 — `decodePlatformEntry` / `encodePlatformEntry` @
+order §2 (**13 trường**, status enum 0/1/2 — `decodePlatformEntry` / `encodePlatformEntry` @
 `offchain/src/registryDatum.ts`). Lệch thứ tự phá decode (cùng quy tắc Treasury datum). Redeemer
 spend cũng đã có nhánh `MigrateEntry = Constr(1, [bytes, int])` (`encodeSpendRedeemer` @
 `offchain/src/registryDatum.ts`) và hàm dựng tương ứng `planMigrateEntry` @

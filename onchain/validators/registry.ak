@@ -39,7 +39,7 @@
 //             qua đúng ràng buộc vừa dựng. Bản trước liệt kê từng trường bằng tay và đã
 //             bỏ sót thật: `substrate_flags` thêm 2026-09-02, danh sách không theo kịp,
 //             hồi sinh thành cửa sau để khai lại nền mà không cần authority — xem 30i
-//             trong registry_test.ak. Phép so cả bản ghi làm trường thứ 13 nào cũng tự
+//             trong registry_test.ak. Phép so cả bản ghi làm trường thứ 14 nào cũng tự
 //             động nằm trong luật, thay vì phải nhớ quét lại một chỗ.
 //   U-SINGLE  ĐÚNG 1 entry input + 1 entry output theo SCRIPT HASH (chống double-sat).
 //             ⚠ GIỚI HẠN ĐÃ BIẾT, CỐ Ý KHÔNG VÁ: đếm theo PAYMENT credential, KHÔNG so
@@ -246,7 +246,10 @@ validator registry(registry_authority: ByteArray) {
         // sót ⇒ platform tự khai lại nền của chính nó khi hồi sinh, chỉ bằng đồng thuận
         // quản trị của chính nó. Cùng một trường, hai đường đi, hai luật.
         //
-        // Nay so CẢ BẢN GHI, chừa đúng `status`. Trường thứ 13 nào thêm vào sau này tự
+        // Nay so CẢ BẢN GHI, chừa đúng `status`. `app_signer` (trường thứ 13, thêm
+        // 2026-12-01) vì thế nằm trong luật ngay từ đầu: hồi sinh KÈM đổi khoá ký app KHÔNG
+        // còn là hồi sinh thuần, phải có authority ký (xem 31 trong registry_test.ak). Trường
+        // thứ 14 nào thêm vào sau này tự
         // động nằm trong phép so, không phải nhớ quét lại chỗ này — và nếu ai muốn cho
         // một trường mới đổi được khi hồi sinh thì phải viết ngoại lệ ra bằng chữ, tức
         // quyết định ấy hiện lên trong diff thay vì trốn trong một dòng bị bỏ quên.
@@ -345,10 +348,10 @@ validator registry(registry_authority: ByteArray) {
         // ⚠ KHÔNG có mã riêng cho `substrate_flags` ở nhánh này, và không cần — nhưng
         // phải đọc đúng lý do, vì lý do sai dẫn tới bản sau "vá" nhầm chỗ. Ở nhánh Update,
         // `governed_fields_changed` tồn tại để BẬT đồng thuận theo điều kiện: cập nhật
-        // thường chỉ cần authority, chỉ khi chạm bốn trường quản trị mới phải gọi thêm
+        // thường chỉ cần authority, chỉ khi chạm năm trường quản trị mới phải gọi thêm
         // platform. Nhánh này không có ca "chỉ cần authority": M-SIG đòi authority VÀ
         // M-GOV đòi đồng thuận, cả hai VÔ ĐIỀU KIỆN. Nên mọi trường khả biến — kể cả
-        // `substrate_flags` — đã đi qua đúng cặp cổng mà nhóm quản trị đòi, và một phép
+        // `substrate_flags` và `app_signer` — đã đi qua đúng cặp cổng mà nhóm quản trị đòi, và một phép
         // kiểm theo trường ở đây sẽ trùng lặp chứ không siết thêm.
         //
         // ⚠ Hệ quả CÓ THẬT và cố ý giữ: hồ sơ đã `Retired` vẫn ghi lại được năm trường

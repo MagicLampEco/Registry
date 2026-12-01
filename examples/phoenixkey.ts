@@ -115,6 +115,9 @@ export function phoenixKeyConfig(opts: {
     // Để `0n` trong ví dụ CÓ CHỦ Ý: đây là lời khai của chính đội sở hữu, không ai khai hộ
     // được. Đội thật điền theo REGISTRATION-STANDARD.md §2.6 trước khi dựng giao dịch.
     substrateFlags: 0n,
+    // Khoá ký vận hành của app — GIỮ CHỖ trong ví dụ (28 byte không); đội thật điền khoá/script
+    // của chính mình (REGISTRATION-STANDARD.md §2.7). Registry không kiểm chữ ký này.
+    appSigner: { kind: "VerificationKey", hash: "00".repeat(28) },
     ...(opts.seedPolicy !== undefined ? { seedPolicy: opts.seedPolicy } : {}),
     msPerEpoch: opts.msPerEpoch,
     reservedMinAda: opts.reservedMinAda,

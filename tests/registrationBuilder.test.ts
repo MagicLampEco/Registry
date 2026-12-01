@@ -56,6 +56,7 @@ const baseConfig = (over: Partial<PlatformConfig> = {}): PlatformConfig => ({
   registryAuthority: AUTHORITY,
   genesisRef: { transaction_id: "ff".repeat(32), output_index: 0n },
   substrateFlags: 0n,
+  appSigner: { kind: "VerificationKey", hash: "ab".repeat(28) },
   ...over,
 });
 

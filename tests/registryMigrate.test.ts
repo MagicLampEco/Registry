@@ -40,6 +40,7 @@ const cfg = (): PlatformConfig => ({
   cutBps: 300n,
   governanceRef: GOV_REF,
   substrateFlags: 0n,
+  appSigner: { kind: "VerificationKey", hash: "ab".repeat(28) },
   msPerTimeBucket: MS_PER_TIME_BUCKET,
   reservedMinAda: 2_000_000n,
   registryAuthority: AUTHORITY,
