@@ -38,13 +38,16 @@ token, và một cách kế toán giá trị. Không có sổ đăng ký thì ba
 
 ⚠ Chuẩn này nhắc whitepaper theo hai cách. **Câu trích nguyên văn** (câu trên, và các câu trong
 đoạn *"Ba mã trên KHÔNG gọi tên nhà cung cấp nào"*) giữ chữ `CARP` của nguồn. **Câu diễn đạt lại**
-(§2.5, `TK-1`, `codes.json`) ghi "CARP (nay RING)". Token đó nay tên RING
+(§2.1, §2.5, `TK-1`, `codes.json`) ghi "CARP (nay RING)". Token đó nay tên RING
 (`RING@fb8e9e5`, 2026-11-13). Nguồn của cả hai loại là `[NEEDS-EVIDENCE]`. Đo 2026-12-01: không
 có `Whitepaper-MagicLamp-Ecosystem-(Vi).md` ở `AffiSo/Launch/`, và
 `LAMP/Papers/public/whitepaper/{vi.md, archive/*}` @ `LAMP@374fee2` không chứa các câu đó
 (`grep` "Ba điều kiện duy nhất" và "trừ hai ngoại lệ" ra rỗng; `vi.md` §9 quanh `:201` là mục
-*"Các phần và điều kiện của chúng"*). Ba con trỏ `:120`, `:201` và `:241` ở đây là con trỏ chết. Nhãn số mục của whitepaper (§8, §10)
-không đo được, nên đoạn này chỉ giữ con trỏ dòng.
+*"Các phần và điều kiện của chúng"*). Ba con trỏ `:120`, `:201` và `:241` ở đây là con trỏ chết. **Mọi** con trỏ khác tới tệp whitepaper
+này trong kho cũng chết theo, kể cả các nhãn "Whitepaper §8/§10" còn lại trong chuẩn này, §5,
+`Specs/Tech-Spec.md`, `Specs/Resource-Dictionary.md` và chú thích validator; PR này chỉ dán nhãn
+những chỗ nó đổi chữ CARP. Các lập luận dựa trên câu trích (ví dụ "ba điều kiện duy nhất") giữ
+nguyên hiệu lực như quy tắc của chuẩn này, nhưng nguồn công khai của chúng chưa truy lại được.
 
 Bản trước của chuẩn này ghi **bốn điều kiện bắt buộc, không có ngoại lệ** — tức nó tự thêm hai
 điều kiện vào một lời hứa công khai, và bỏ mất "tiêu MAGIC". Hệ quả thật: hồ sơ Join kẹt vĩnh
