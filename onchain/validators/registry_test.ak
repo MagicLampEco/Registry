@@ -16,7 +16,7 @@
 // authority vkh đặt trong extra_signatories.
 
 use aiken/collection/list
-use cardano/address.{Script}
+use cardano/address.{Script, VerificationKey}
 use cardano/assets
 use cardano/transaction.{Input, Output, OutputReference, Transaction, placeholder}
 use magiclamp/registry/platform.{Active, MigrateEntry, Paused, PlatformEntry,
@@ -63,6 +63,13 @@ const gov_27: ByteArray = #"9999999999999999999999999999999999999999999999999999
 const gov_29: ByteArray =
   #"9999999999999999999999999999999999999999999999999999999999"
 
+// Khoá ký vận hành của app (`app_signer`): 28 byte = đúng hình dạng; 27 byte = sai.
+const app_signer_hash: ByteArray = #"abababababababababababababababababababababababababababab"
+
+const app_signer_hash_27: ByteArray = #"ababababababababababababababababababababababababababab"
+
+const app_signer_script_hash: ByteArray = #"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+
 // Lời khai NỀN: bit 0 PhoenixKey · bit 1 MAGIC · bit 2 LampNet · bit 3 VeData.
 // 15 = bốn nền đủ; 7 = thiếu VeData (một lời khai KHÁC, vẫn hợp hình dạng).
 const substrate_all_four: Int = 15
@@ -89,6 +96,7 @@ fn entry_in() -> PlatformEntry {
     status: Active,
     // Khai đủ BỐN nền (bit 0..3): PhoenixKey · MAGIC · LampNet · VeData.
     substrate_flags: substrate_all_four,
+    app_signer: VerificationKey(app_signer_hash),
   }
 }
 
@@ -1794,6 +1802,129 @@ test revive_changes_substrate_flags_without_authority_rejected() fail {
       [reg_output(platform_id, e_out)],
       assets.zero,
       [],
+    )
+  run(e_in, tx)
+}
+
+// ═════════════════════════════════════════════════
+// 31. `app_signer` — KHOÁ KÝ VẬN HÀNH CỦA APP (trường thứ 13, vị trí 12).
+//     Registry chỉ GIỮ lời khai và ép HÌNH DẠNG; chữ ký do validator ngoài (MAGIC
+//     `MintEngage`) đòi. Đổi nó thuộc nhóm đồng thuận quản trị (`governed_fields_changed`).
+// ═════════════════════════════════════════════════
+
+// 31a. Hash 27 byte ở cửa Update (fail) — hình dạng sai bị chặn ở `mutable_fields_valid`
+//      (đáy chung của R-WF, U-MUT, M-MUT), dù đủ authority + đồng thuận.
+test update_app_signer_wrong_length_rejected() fail {
+  let e_out =
+    PlatformEntry {
+      ..entry_in(),
+      app_signer: VerificationKey(app_signer_hash_27),
+    }
+  let tx =
+    upd_tx(
+      [reg_input(own_ref(), platform_id, entry_in()), gov_input()],
+      [reg_output(platform_id, e_out)],
+      assets.zero,
+      [authority],
+    )
+  run(entry_in(), tx)
+}
+
+// 31b. Đổi sang `Script` credential 28 byte, đủ authority + đồng thuận (pass) — cả hai
+//      biến thể của `Credential` đều hợp lệ.
+test update_app_signer_script_credential_ok() {
+  let e_out =
+    PlatformEntry {
+      ..entry_in(),
+      app_signer: Script(app_signer_script_hash),
+    }
+  let tx =
+    upd_tx(
+      [reg_input(own_ref(), platform_id, entry_in()), gov_input()],
+      [reg_output(platform_id, e_out)],
+      assets.zero,
+      [authority],
+    )
+  run(entry_in(), tx)
+}
+
+// 31c. Đổi `app_signer` mà CHỈ có chữ ký authority (fail) — thuộc nhóm đồng thuận.
+test update_app_signer_authority_only_rejected() fail {
+  let e_out =
+    PlatformEntry {
+      ..entry_in(),
+      app_signer: Script(app_signer_script_hash),
+    }
+  let tx =
+    upd_tx(
+      [reg_input(own_ref(), platform_id, entry_in())],
+      [reg_output(platform_id, e_out)],
+      assets.zero,
+      [authority],
+    )
+  run(entry_in(), tx)
+}
+
+// 31d. Đổi `app_signer` có authority + đồng thuận (pass) — xoay khoá phải đi được.
+test update_app_signer_with_consent_ok() {
+  let e_out =
+    PlatformEntry {
+      ..entry_in(),
+      app_signer: VerificationKey(app_signer_script_hash),
+    }
+  let tx =
+    upd_tx(
+      [reg_input(own_ref(), platform_id, entry_in()), gov_input()],
+      [reg_output(platform_id, e_out)],
+      assets.zero,
+      [authority],
+    )
+  run(entry_in(), tx)
+}
+
+// 31e. `app_signer` KHÔNG nằm trong tập ĐỊNH DANH (xoay khoá được, vẫn là platform đó).
+test app_signer_not_in_identity() {
+  let a = entry_in()
+  let b = PlatformEntry { ..a, app_signer: Script(app_signer_script_hash) }
+  platform.identity_preserved(a, b) && platform.identity_preserved(b, a)
+}
+
+// 31f. Hồi sinh KÈM đổi `app_signer`, không có authority (fail) — không còn là hồi sinh
+//      thuần: `pure_revive` so cả bản ghi nên trường này tự nằm trong luật.
+test revive_changes_app_signer_without_authority_rejected() fail {
+  let e_in = PlatformEntry { ..entry_in(), status: Paused }
+  let e_out =
+    PlatformEntry {
+      ..entry_in(),
+      status: Active,
+      app_signer: Script(app_signer_script_hash),
+    }
+  let tx =
+    upd_tx(
+      [reg_input(own_ref(), platform_id, e_in), gov_input()],
+      [reg_output(platform_id, e_out)],
+      assets.zero,
+      [],
+    )
+  run(e_in, tx)
+}
+
+// 31g. Đối chứng của 31f: hồi sinh KÈM đổi `app_signer` có authority + đồng thuận (pass).
+//      Khoá cả hai vế: bài 31f đỏ vì thiếu authority, không phải vì hồi sinh bị cấm hẳn.
+test revive_changes_app_signer_with_authority_ok() {
+  let e_in = PlatformEntry { ..entry_in(), status: Paused }
+  let e_out =
+    PlatformEntry {
+      ..entry_in(),
+      status: Active,
+      app_signer: Script(app_signer_script_hash),
+    }
+  let tx =
+    upd_tx(
+      [reg_input(own_ref(), platform_id, e_in), gov_input()],
+      [reg_output(platform_id, e_out)],
+      assets.zero,
+      [authority],
     )
   run(e_in, tx)
 }

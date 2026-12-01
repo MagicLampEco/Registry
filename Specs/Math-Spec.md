@@ -452,7 +452,7 @@ có KHÔNG phải lý do từ chối**.
 
 | Tham số | Giá trị | Vì sao |
 |---|---|---|
-| `spec_version_v2` | 2 | v1 là lược đồ 9 trường không có trường phiên bản; đánh số 2 cho bản 12 trường |
+| `spec_version_v2` | 2 | v1 là lược đồ 9 trường không có trường phiên bản; đánh số 2 cho bản 13 trường hiện hành (12 trước 2026-12-01) |
 | dải `cut_bps` | [0, 10000] | điểm cơ bản, khớp Treasury |
 | ngưỡng multisig `A` | M-of-N, **chưa chốt** | phải chốt trước mainnet (§14 L2) |
 | cửa sổ epoch của R-EPOCH | theo `validity_range` của chính giao dịch | quy ước epoch chép từ Treasury `util.ak` — hai sổ phải cùng quy ước, lệch là hỏng đối soát |
@@ -925,15 +925,24 @@ chết theo chốt này. Đọc chốt thành "hồ sơ không cần thêm gì n
 30%/app" đóng **ở riêng đường instance của SuperApp**: hàng nghìn instance ra đời thì sổ vẫn thấy
 đúng một hồ sơ. Trục ấy còn nguyên với các đường vào khác, và chốt này không tuyên gì về chúng.
 
-#### D8 — hai ứng viên bị BÁC, và cửa thứ hai mà D6 chưa kê. Lược đồ hôm nay: 12 trường
+#### D8 — hai ứng viên bị BÁC, và cửa thứ hai mà D6 chưa kê. Lược đồ hôm nay: 13 trường
 
 Hội đồng đã chạy trên ba ứng viên còn lại của cửa sổ D6 — `payee_did`, bản đồ `thread → operator`,
 và không-thêm-gì. **Chốt (2026-08-30): bác cả hai ứng viên.**
 
 ⚠ **Chốt này bác HAI ỨNG VIÊN CỤ THỂ, nó KHÔNG đóng lược đồ.** Bản trước của mục này viết *"không
 thêm trường nào — lược đồ đứng ở 11 trường"*, và câu ấy đã hết đúng ba ngày sau: `substrate_flags`
-vào lược đồ ngày 2026-09-02, nâng lên **12 trường**. Sửa ở đây chứ không đính chính bên cạnh, vì
+vào lược đồ ngày 2026-09-02, nâng lên **12 trường** (số LỊCH SỬ). Sửa ở đây chứ không đính chính bên cạnh, vì
 hai bản cùng đứng thì bản cũ vẫn ngang quyền với bản mới trong mắt người đọc sau.
+
+**12 → 13 (2026-12-01): `app_signer`, nối vào đuôi sau `substrate_flags`.** Kiểu `Credential`
+(`VerificationKey` | `Script`), bắt buộc cho cả hai hạng hồ sơ. Đây là lời khai về KHOÁ KÝ VẬN HÀNH của
+app mà validator ngoài (MAGIC `MintEngage`) đòi chữ ký theo; Registry không kiểm chữ ký, chỉ giữ lời
+khai và ép hình dạng (hash 28 byte). Qua phép thử ngay dưới: trường vào `governed_fields_changed`
+cùng lần chốt (đổi khoá = authority ký **và** đồng thuận quản trị, không thêm cơ chế trễ), không
+vào `identity_preserved` (xoay khoá được), và nhánh hồi sinh tự phủ nhờ phép so cả bản ghi (D8-b).
+Không phải trường DID chủ app: sổ này đăng ký tài nguyên, DID là hệ quả của đăng ký, không phải
+một trường. Lược đồ chưa deploy mạng nào nên `spec_version` giữ 2 và không có di trú.
 
 **Vì sao `substrate_flags` không rơi vào cùng nhóm với hai ứng viên bị bác** — cả hai lý lẽ bác ở
 dưới đều không bắt được nó, và đó là phép thử để dùng lại cho ứng viên thứ tư:
@@ -986,9 +995,9 @@ tách sẵn hai thứ đó ("kiểm được ≠ không sửa được"); chỗ 
 - thay bản đồ: quy gán bằng **biên nhận do bên không hưởng lợi ký**, neo ở metadata giao dịch chứ
   không ở datum — đúng khuôn D5 đã dùng khi bác `display_name`.
 
-**Cái mà chốt này giữ được, và chưa tài liệu nào ghi:** 12 trường hôm nay chia hết thành 1
+**Cái mà chốt này giữ được, và chưa tài liệu nào ghi:** 13 trường hôm nay chia hết thành 1
 `spec_version` (đóng băng ở Update — khối U-VER @ `registry.ak`) + 6 trường định danh
-(`identity_preserved` @ `platform.ak`) + 4 trường quản trị + `status`. **Không trường nào để một
+(`identity_preserved` @ `platform.ak`) + 5 trường quản trị + `status`. **Không trường nào để một
 khoá đơn ghi byte do nó tự chọn.** Đó là tính chất mạnh nhất của lược đồ hiện tại; cả `payee_did`
 lẫn bản đồ đều phá nó, còn `substrate_flags` thì giữ được nó nhờ nằm trong nhóm quản trị.
 
@@ -1016,13 +1025,14 @@ chừa đúng `status`:
 entry_in.status == Paused && entry_out == PlatformEntry { ..entry_in, status: Active }
 ```
 
-Tương đương với bản cũ tại chỗ nó đứng, và điều đó kiểm được bằng cách đếm: 12 trường = `status`
-(chừa ra, ép `Active`) + `spec_version` (U-VER ép ngay trên) + sáu trường định danh (U-ID qua
-`identity_preserved`) + bốn trường quản trị (danh sách cũ). Không trường nào ở ngoài. Đo bằng đột
+Tương đương với bản cũ tại chỗ nó đứng, và điều đó kiểm được bằng cách đếm. Số LỊCH SỬ ở lần vá
+2026-09-05 (lược đồ 12 trường, LỊCH SỬ): `status` (chừa ra, ép `Active`) + `spec_version` (U-VER ép ngay
+trên) + sáu trường định danh (U-ID qua `identity_preserved`) + bốn trường quản trị (danh sách cũ).
+Hôm nay lược đồ 13 trường, thêm `app_signer` vào nhóm quản trị: năm. Không trường nào ở ngoài. Đo bằng đột
 biến: gỡ vế so cả bản ghi ⇒ **3 bài đỏ**; khôi phục ⇒ 138/138.
 
 ⇒ **Điều kiện của D6 nay chỉ còn một vế**: trường mới phải vào `governed_fields_changed`. Vế
-`pure_revive` không còn là một chỗ phải nhớ — trường thứ 13 nào cũng tự nằm trong phép so, và ai muốn
+`pure_revive` không còn là một chỗ phải nhớ — trường thứ 14 nào cũng tự nằm trong phép so, và ai muốn
 cho một trường mới đổi được khi hồi sinh thì phải viết ngoại lệ ra bằng chữ, tức quyết định ấy hiện
 lên trong diff thay vì trốn trong một dòng bị bỏ quên.
 

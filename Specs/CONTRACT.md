@@ -6,7 +6,7 @@
 | Tầng phạm vi | `L1` (hạ tầng / nền tảng) |
 | Người viết | LAMP agent 2026-06-15; Registry agent cập nhật 2026-08-13 |
 | Người duyệt | **chưa ai duyệt** |
-| Cập nhật cuối | 2026-08-13 |
+| Cập nhật cuối | 2026-12-01 |
 
 > **Tên cũ của lớp này là "PlatformKit"** (khi nó còn sống trong repo LAMP). Tên hiện hành:
 > **Registry**. Chỗ nào dưới đây còn chữ PlatformKit là đang nói về **đường dẫn lịch sử ở repo LAMP**,
@@ -79,13 +79,19 @@ param-validator = bất biến đời instance; datum = DAO chỉnh):
 beacon_policy, created_epoch`) — khóa cứng on-chain ở CẢ `UpdateEntry` (U-ID) lẫn `MigrateEntry`
 (M-ID), `registry.ak`. Đổi một field này = một platform KHÁC, phải đăng ký mới.
 
-Sáu field còn lại KHÔNG cùng một hạng, và chỗ này từng bị đọc gộp:
+Bảy field còn lại KHÔNG cùng một hạng, và chỗ này từng bị đọc gộp:
 
 | field | đổi qua `UpdateEntry`? | cần gì |
 |---|---|---|
-| `governance_ref`, `accepted_assets`, `cut_bps`, `substrate_flags` | có | authority ký **và** đồng thuận quản trị (U-GOV — `governed_fields_changed` @ `platform.ak`) |
+| `governance_ref`, `accepted_assets`, `cut_bps`, `substrate_flags`, `app_signer` | có | authority ký **và** đồng thuận quản trị (U-GOV — `governed_fields_changed` @ `platform.ak`) |
 | `status` | có | authority ký; riêng `→ Retired` đòi thêm đồng thuận (không đảo ngược được) |
 | `spec_version` | **không** | U-VER khoá ở đường Update; chỉ đổi qua `MigrateEntry` (M-VER, chỉ tiến) |
+
+`app_signer` (trường thứ 13, thêm 2026-12-01) là khoá ký vận hành của app: validator ngoài (MAGIC
+`MintEngage`, dự kiến — phía MAGIC chưa có mã đọc trường này) sẽ đòi chữ ký của nó để gắn lượt Engage vào app. Registry chỉ giữ lời khai và ép hình
+dạng (hash 28 byte), không kiểm chữ ký. Không thuộc tập định danh — xoay khoá được, kèm đồng thuận.
+Giá trị ĐẦU do authority đặt một mình lúc đúc beacon (cửa đúc chỉ đòi chữ ký authority), cùng
+mô hình tin cậy với `governance_ref` lúc đúc; đồng thuận chỉ gác việc ĐỔI về sau.
 
 ⚠ Bản trước ghi *"Mutable 4 field… ba trong bốn field đòi thêm đồng thuận"* — đó là số của lược đồ
 v2, trước khi `substrate_flags` vào ngày 2026-09-02. Đếm lại từ mã chứ đừng chép số từ đây: tập đòi

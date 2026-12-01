@@ -6,13 +6,13 @@ import { describe, it, expect } from "vitest";
 import { Constr, Data } from "@lucid-evolution/lucid";
 import {
   platformEntryToCbor, platformEntryFromCbor,
-  encodePlatformEntry, decodePlatformEntry,
+  encodePlatformEntry, decodePlatformEntry, encodeAppSigner, decodeAppSigner,
   encodePlatformStatus, decodePlatformStatus,
   encodeRegisterPlatformRedeemer, encodeUpdateEntryRedeemer, encodeMigrateEntryRedeemer,
   registryRedeemerToCbor, registryRedeemerFromCbor, decodeRegistryRedeemer,
   PLATFORM_STATUS, REGISTRY_REDEEMER, PLATFORM_ENTRY_FIELDS,
 } from "../offchain/src/registryDatum.js";
-import type { PlatformEntry } from "../offchain/src/types.js";
+import type { AppSigner, PlatformEntry } from "../offchain/src/types.js";
 import { SPEC_VERSION_V2 } from "../offchain/src/types.js";
 import { asciiToHex } from "../offchain/src/encoding.js";
 
@@ -35,6 +35,7 @@ const sampleEntry = (): PlatformEntry => ({
   // Lấy 15n làm mẫu thì mọi bài vòng-tròn chạy trên một giá trị mà bit nào cũng bật —
   // hoán vị bit sai vẫn cho cùng kết quả.
   substrate_flags: 5n,   // bit 0 (PhoenixKey) + bit 2 (LampNet)
+  app_signer:     { kind: "VerificationKey", hash: "ee".repeat(28) },
 });
 
 describe("PlatformEntry v2 — mã hoá/giải mã", () => {
@@ -47,12 +48,13 @@ describe("PlatformEntry v2 — mã hoá/giải mã", () => {
   // Vì sao ghim con số bằng CHỮ bên cạnh một hằng đã có: `toBe(PLATFORM_ENTRY_FIELDS)` một
   // mình luôn xanh — nó so hằng với chính nó. Số viết tay là nửa thứ hai của phép kiểm kép,
   // và nó buộc mỗi lần đổi arity phải là một lần SỬA CÓ Ý THỨC. Đã làm đúng việc của nó
-  // 2026-09-02: đổi 11 → 12 (`substrate_flags`) và bài này đỏ ngay, một mình.
-  it("là Constr(0) đúng 12 trường, ĐÚNG THỨ TỰ (spec_version đầu, beacon_policy sau seed_policy)", () => {
+  // 2026-09-02: đổi 11 → 12 (`substrate_flags`) và bài này đỏ ngay, một mình; 2026-12-01: 12 → 13
+  // (`app_signer`), cùng cách.
+  it("là Constr(0) đúng 13 trường, ĐÚNG THỨ TỰ (spec_version đầu, beacon_policy sau seed_policy)", () => {
     const c = encodePlatformEntry(sampleEntry());
     expect(c.index).toBe(0);
     expect(c.fields.length).toBe(PLATFORM_ENTRY_FIELDS);
-    expect(PLATFORM_ENTRY_FIELDS).toBe(12);
+    expect(PLATFORM_ENTRY_FIELDS).toBe(13);
     expect(c.fields[0]).toBe(2n);                          // spec_version
     expect(c.fields[1]).toBe(asciiToHex("PhoenixKey"));    // platform_id
     expect(c.fields[2]).toBe(asciiToHex("phoenixkey-custody-v1"));
@@ -64,7 +66,40 @@ describe("PlatformEntry v2 — mã hoá/giải mã", () => {
     expect(c.fields[8]).toBe(500n);                        // cut_bps
     expect(c.fields[9]).toBe(42n);                         // created_epoch
     expect(c.fields[10]).toBeInstanceOf(Constr);           // status
-    expect(c.fields[11]).toBe(5n);                         // substrate_flags — CUỐI đuôi
+    expect(c.fields[11]).toBe(5n);                         // substrate_flags
+    // app_signer — CUỐI đuôi, vị trí 12: VerificationKey = Constr(0,[hash])
+    const signer = c.fields[12] as Constr<Data>;
+    expect(signer).toBeInstanceOf(Constr);
+    expect(signer.index).toBe(0);
+    expect(signer.fields).toEqual(["ee".repeat(28)]);
+  });
+
+  it("app_signer: VerificationKey = Constr 0, Script = Constr 1, vòng tròn bảo toàn kind + hash", () => {
+    const vk = encodeAppSigner({ kind: "VerificationKey", hash: "AB".repeat(28) });
+    expect(vk.index).toBe(0);
+    expect(vk.fields).toEqual(["ab".repeat(28)]);
+    const sc = encodeAppSigner({ kind: "Script", hash: "cd".repeat(28) });
+    expect(sc.index).toBe(1);
+    expect(sc.fields).toEqual(["cd".repeat(28)]);
+    for (const kind of ["VerificationKey", "Script"] as const) {
+      const e = { ...sampleEntry(), app_signer: { kind, hash: "12".repeat(28) } };
+      expect(platformEntryFromCbor(platformEntryToCbor(e)).app_signer).toEqual({ kind, hash: "12".repeat(28) });
+    }
+  });
+
+  it("app_signer hình dạng lạ → NÉM, không nuốt (Constr index 2 · số trường ≠ 1 · hash không phải bytes)", () => {
+    expect(() => decodeAppSigner(new Constr(2, ["ee".repeat(28)]))).toThrow(/RDATUM-042/);
+    expect(() => decodeAppSigner(new Constr(0, []))).toThrow(/RDATUM-041/);
+    expect(() => decodeAppSigner(new Constr(0, ["ee", "ff"]))).toThrow(/RDATUM-041/);
+    expect(() => decodeAppSigner(new Constr(1, [5n]))).toThrow(/RDATUM-001/);
+    expect(() => decodeAppSigner(5n)).toThrow(/RDATUM-000/);
+    expect(() => encodeAppSigner({ kind: "Other", hash: "ee" } as unknown as AppSigner)).toThrow(/RDATUM-040/);
+  });
+
+  it("datum 12 trường (lược đồ trước 2026-12-01) bị TỪ CHỐI — thiếu app_signer", () => {
+    const c = encodePlatformEntry(sampleEntry());
+    const twelve = new Constr(0, c.fields.slice(0, 12));
+    expect(() => decodePlatformEntry(twelve)).toThrow(/RDATUM-021/);
   });
 
   it("giải mã lấy đúng trường theo vị trí (không lẫn seed_policy với beacon_policy)", () => {

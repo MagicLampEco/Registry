@@ -93,10 +93,10 @@ Nguồn: `onchain/lib/magiclamp/registry/platform.ak`. Kiểm bằng
 ### Thứ tự trường `PlatformEntry` — đóng băng theo vị trí
 
 `spec_version, platform_id, instance_id, custody_hash, seed_policy, beacon_policy, governance_ref,
-accepted_assets, cut_bps, created_epoch, status, substrate_flags`
+accepted_assets, cut_bps, created_epoch, status, substrate_flags, app_signer`
 
 Plutus Data mã hoá **theo vị trí**, không theo tên. Chèn giữa = mọi bên đang giải mã hỏng im lặng.
-Kiểm: `grep -n 'pub type PlatformEntry' -A14 onchain/lib/magiclamp/registry/platform.ak`.
+Kiểm: `grep -n 'pub type PlatformEntry' -A40 onchain/lib/magiclamp/registry/platform.ak`.
 
 🔴 **Nối vào cuối cũng KHÔNG mở được — đo 2026-08-27, và đây là cửa sổ đóng một lần.** Bản trước của
 mục này viết "trường mới **chỉ được nối vào cuối**, kèm tăng `spec_version` cộng một đường di trú".
@@ -106,8 +106,8 @@ phiên bản sau. Đo bằng bài thực thi (`onchain/validators/arity_poc_test
 
 | Datum đích | Ép về `PlatformEntry` |
 |---|---|
-| khớp đúng 12 trường (chứng dương) | **qua** |
-| 12 trường + 1 trường thừa **ở cuối** | **bị từ chối** |
+| khớp đúng 13 trường (chứng dương) | **qua** |
+| 13 trường + 1 trường thừa **ở cuối** | **bị từ chối** |
 | thiếu 1 trường ở cuối | **bị từ chối** |
 
 Hai chiều cùng bị chặn ⇒ phép ép kiểu mềm của Aiken kiểm **khớp đúng arity**, không phải "đủ tối

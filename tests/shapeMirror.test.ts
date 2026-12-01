@@ -21,7 +21,8 @@
 import { describe, it, expect } from "vitest";
 import {
   planRegister, planUpdateEntry, planMigrateEntry,
-  entryWellFormed, mutableFieldsValid, isScriptHash28, changesRequireGovernance,
+  entryWellFormed, mutableFieldsValid, isScriptHash28, changesRequireGovernance, appSignerValid,
+  identityPreserved,
   shapeCustodial, shapeNonCustodial, entryShapeValid, governanceRefNotSelf,
   timeBucketOf, txValidityForTimeBucket, validityFitsOneBucket, timeBucketInWindow,
   type EntryChanges, type UpdateOptions, type MigrateParams,
@@ -82,6 +83,7 @@ const custodialConfig = (over: Partial<PlatformConfig> = {}): PlatformConfig => 
   registryAuthority: AUTHORITY,
   genesisRef: { transaction_id: "ff".repeat(32), output_index: 0n },
   substrateFlags: 0n,
+  appSigner: { kind: "VerificationKey", hash: "ab".repeat(28) },
   ...over,
 });
 
@@ -118,6 +120,7 @@ const nonCustodialConfig = (over: Partial<PlatformConfig> = {}): PlatformConfig 
   registryAuthority: AUTHORITY,
   genesisRef: { transaction_id: "ff".repeat(32), output_index: 0n },
   substrateFlags: 0n,
+  appSigner: { kind: "VerificationKey", hash: "ab".repeat(28) },
   ...over,
 });
 
@@ -130,6 +133,7 @@ const nonCustodialParams = (over: Record<string, unknown> = {}) => ({
   timeBucketWindow: WINDOW_10,
   governanceProof: GOV_PROOF,
   substrateFlags: 0n,
+  appSigner: { kind: "VerificationKey", hash: "ab".repeat(28) },
   ...over,
 });
 
@@ -645,7 +649,7 @@ describe("substrate_flags — gương off-chain của trường thứ 12", () =>
 
   it("pureRevive so CẢ BẢN GHI — mọi trường khác status đều làm nó thành false", () => {
     // Bản trước liệt kê từng trường bằng tay; nay dựng bản ghi ĐÍCH rồi so mọi khoá. Bài này
-    // quét TỪNG trường khả biến để một trường thứ 13 thêm sau vẫn nằm trong luật mà không ai
+    // quét TỪNG trường khả biến để một trường thứ 14 thêm sau vẫn nằm trong luật mà không ai
     // phải nhớ — thêm trường thì `changes` không compile được nếu quên, còn phép so thì tự phủ.
     const paused: PlatformEntry = { ...custodialEntry(), status: "Paused" };
     const gov = { governanceProof: { spends: [{ scriptHash: GOV_REF }] } };
@@ -655,6 +659,7 @@ describe("substrate_flags — gương off-chain của trường thứ 12", () =>
                                                                 { policy: "ee".repeat(28), name: "01" }] }],
       ["substrate_flags", { status: "Active", substrate_flags: paused.substrate_flags + 2n }],
       ["governance_ref",  { status: "Active", governance_ref: "dd".repeat(28) }],
+      ["app_signer",      { status: "Active", app_signer: { kind: "Script", hash: "ee".repeat(28) } }],
     ];
     for (const [ten, changes] of kemThem) {
       const plan = upd(paused, changes, {
@@ -667,22 +672,22 @@ describe("substrate_flags — gương off-chain của trường thứ 12", () =>
     }
   });
 
-  it("pureRevive QUÉT KHOÁ chứ không đọc một danh sách — mô phỏng trường thứ 13", () => {
+  it("pureRevive QUÉT KHOÁ chứ không đọc một danh sách — mô phỏng trường thứ 14", () => {
     // ⚠ ĐỌC KỸ BÀI NÀY LÀM GÌ, vì bốn ca ngay trên KHÔNG phân biệt được hai bản.
     //
     // Bản cũ liệt kê tay đúng sáu trường (status · spec_version · governance_ref ·
-    // accepted_assets · cut_bps · substrate_flags). Với lược đồ 12 trường HÔM NAY, bản cũ và
+    // accepted_assets · cut_bps · substrate_flags). Với lược đồ 13 trường HÔM NAY, bản cũ và
     // bản mới cho kết quả GIỐNG HỆT nhau ở mọi đầu vào hợp lệ — sáu trường còn lại là định
     // danh, mà U-ID ném trước khi tới đây. Nên bốn ca trên xanh ở CẢ HAI bản: chúng không đo
     // được cái đang sửa.
     //
     // Cái đang sửa là CƠ CHẾ: phép so nay quét `Object.keys` của cả hai bản ghi thay vì đọc
     // một danh sách cứng. Ca này đo đúng cơ chế đó bằng cách gắn một trường KHÔNG có trong
-    // danh sách cũ vào bản ghi vào — đứng thay cho trường thứ 13 mà ai đó sẽ thêm. Bản quét
+    // danh sách cũ vào bản ghi vào — đứng thay cho trường thứ 14 mà ai đó sẽ thêm. Bản quét
     // khoá thấy nó và trả `false` (sai về phía ĐÓNG: đòi chữ ký authority). Bản danh sách
     // cứng không thấy gì và trả `true` — tức mở một đường hồi sinh không cần chữ ký, kèm một
     // thay đổi mà không ai kiểm.
-    const paused = { ...custodialEntry(), status: "Paused" as const, truong_thu_13: 7n };
+    const paused = { ...custodialEntry(), status: "Paused" as const, extra_field_14: 7n };
     const plan = upd(paused as PlatformEntry, { status: "Active" });
     expect(plan.pureRevive).toBe(false);
 
@@ -690,6 +695,84 @@ describe("substrate_flags — gương off-chain của trường thứ 12", () =>
     // xanh cả khi ai đó làm `pureRevive` thành hằng `false`.
     const sach = upd({ ...custodialEntry(), status: "Paused" }, { status: "Active" });
     expect(sach.pureRevive).toBe(true);
+  });
+});
+
+// ── `app_signer`: gương off-chain của trường thứ 13, mỗi vế một bài ─────────────────────
+//
+// Khoá ký vận hành của app. On-chain nhận nó ở: `mutable_fields_valid` (hình dạng, phủ ba cửa),
+// `governed_fields_changed` (đồng thuận quản trị) và phép so cả bản ghi của `pure_revive`.
+// Mỗi chỗ có gương riêng ở đây; gỡ vế `app_signer` khỏi hàm tương ứng thì đúng bài tương ứng đỏ.
+describe("app_signer — gương off-chain của trường thứ 13", () => {
+  const vk = (hash: string) => ({ kind: "VerificationKey" as const, hash });
+  const sc = (hash: string) => ({ kind: "Script" as const, hash });
+
+  it("appSignerValid + mutableFieldsValid ép hash đúng 28 byte, cả hai biến thể", () => {
+    const e = custodialEntry();
+    expect(mutableFieldsValid({ ...e, app_signer: vk("ab".repeat(28)) })).toBe(true);
+    expect(mutableFieldsValid({ ...e, app_signer: sc("cd".repeat(28)) })).toBe(true);
+    expect(mutableFieldsValid({ ...e, app_signer: vk("ab".repeat(27)) })).toBe(false);
+    expect(mutableFieldsValid({ ...e, app_signer: sc("cd".repeat(29)) })).toBe(false);
+    expect(mutableFieldsValid({ ...e, app_signer: vk("") })).toBe(false);
+    expect(appSignerValid({ kind: "Other", hash: "ab".repeat(28) } as never)).toBe(false);
+    // Cửa đúc thừa hưởng qua `entryWellFormed`.
+    expect(entryWellFormed({ ...e, app_signer: vk("ab".repeat(27)) })).toBe(false);
+  });
+
+  it("bắt buộc cho CẢ hai hạng hồ sơ — hồ sơ không kho cũng bị ép", () => {
+    const e = custodialEntry();
+    const nonCustodial: PlatformEntry = {
+      ...e, instance_id: "", custody_hash: "", seed_policy: "", accepted_assets: [], cut_bps: 0n,
+    };
+    expect(mutableFieldsValid(nonCustodial)).toBe(true);
+    expect(mutableFieldsValid({ ...nonCustodial, app_signer: vk("ab".repeat(27)) })).toBe(false);
+  });
+
+  it("đổi app_signer ĐÒI đồng thuận quản trị — nó là trường thứ năm của nhóm", () => {
+    const a = custodialEntry();
+    expect(changesRequireGovernance(a, { ...a, app_signer: sc("cd".repeat(28)) })).toBe(true);
+    // Cùng kind, khác hash cũng là đổi.
+    expect(changesRequireGovernance(a, { ...a, app_signer: vk("12".repeat(28)) })).toBe(true);
+    // Đối chứng: một bản sao sâu (object khác, giá trị bằng nhau, hoa/thường khác) KHÔNG đòi.
+    expect(changesRequireGovernance(a, {
+      ...a, app_signer: { kind: a.app_signer.kind, hash: a.app_signer.hash.toUpperCase() },
+    })).toBe(false);
+  });
+
+  it("planUpdateEntry: đổi app_signer KHÔNG được đi lọt bằng chữ ký authority", () => {
+    const a: PlatformEntry = { ...custodialEntry(), status: "Active" };
+    const plan = upd(
+      a, { app_signer: sc("cd".repeat(28)) },
+      { governanceProof: { spends: [{ scriptHash: GOV_REF }] } },
+    );
+    expect(plan.needsGovernanceConsent).toBe(true);
+    expect(plan.governanceConsentRefs).toContain(GOV_REF);
+    expect(plan.entryOut.app_signer).toEqual(sc("cd".repeat(28)));
+  });
+
+  it("planUpdateEntry: app_signer sai hình dạng bị chặn ở U-MUT", () => {
+    const a: PlatformEntry = { ...custodialEntry(), status: "Active" };
+    expect(() => upd(
+      a, { app_signer: vk("ab".repeat(27)) },
+      { governanceProof: { spends: [{ scriptHash: GOV_REF }] } },
+    )).toThrow();
+  });
+
+  it("app_signer KHÔNG nằm trong tập định danh — xoay khoá được", () => {
+    const a = custodialEntry();
+    expect(identityPreserved(a, { ...a, app_signer: sc("cd".repeat(28)) })).toBe(true);
+  });
+
+  it("hồi sinh KÈM đổi app_signer KHÔNG còn là hồi sinh THUẦN TUÝ; không đổi thì vẫn thuần", () => {
+    const paused: PlatformEntry = { ...custodialEntry(), status: "Paused" };
+    const kem = upd(
+      paused, { status: "Active", app_signer: sc("cd".repeat(28)) },
+      { governanceProof: { spends: [{ scriptHash: GOV_REF }] } },
+    );
+    expect(kem.pureRevive).toBe(false);
+    // Đối chứng — thiếu vế này thì bài trên xanh cả khi `sameEntry` luôn coi object là khác
+    // nhau (so `!==` trên object): hồi sinh thuần sẽ bị đọc nhầm thành không thuần.
+    expect(upd(paused, { status: "Active" }).pureRevive).toBe(true);
   });
 });
 

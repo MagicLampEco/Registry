@@ -10,6 +10,7 @@ import { asciiToHex } from "../offchain/src/encoding.js";
 import { MS_PER_TIME_BUCKET } from "../offchain/src/types.js";
 
 const opts = {
+  appSigner: { kind: "VerificationKey" as const, hash: "ab".repeat(28) },
   lampPolicy: "ab".repeat(28),
   magicPolicy: "cd".repeat(28),
   registryAuthority: "ef".repeat(28),

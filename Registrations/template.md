@@ -51,6 +51,8 @@
 
     "nen_su_dung": [],
 
+    "app_signer": { "kind": "<VerificationKey | Script>", "hash": "<56 ký tự hex = 28 byte>" },
+
     "nguoi_tiep_nhan_khi_ngung": ""
   },
 
@@ -123,6 +125,7 @@ Mỗi dòng: vì sao chọn mã đó, con trỏ kiểm được, và nếu chưa
 | Bucket kế toán | | — | id + nhãn từng khoang; không mã nào đòi, khai để người đọc hiểu dòng tiền |
 | `genesis_ref` | | — | UTxO tiêu khi dựng kho (một lần); không mã nào đòi |
 | `created_epoch` | | — | do giao dịch đăng ký ép, không tự khai được |
+| `app_signer` | | **mọi hồ sơ** | khoá ký vận hành của app: `kind` = `VerificationKey` hoặc `Script`, `hash` = 56 hex (28 byte). Lên chuỗi thành trường `app_signer`; Registry không kiểm chữ ký — xem `../REGISTRATION-STANDARD.md` §2.7 |
 | `nen_su_dung` | | **mọi hồ sơ** | tên nền hệ đang dùng (`phoenixkey` · `magic` · `lampnet` · `vedata`). Lên chuỗi thành `substrate_flags`; `[]` là lời khai hợp lệ nhưng **phải điền** — xem `../REGISTRATION-STANDARD.md` §2.6 |
 
 ## (d) Lời khẳng định và hạng chứng thực

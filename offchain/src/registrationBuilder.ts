@@ -47,7 +47,7 @@
 //     cả hai đều do bên gọi cấp, nên gương được — và nay là bắt buộc.)
 
 import type {
-  AssetKey, PlatformConfig, PlatformEntry, PlatformStatus, RegistryScripts,
+  AppSigner, AssetKey, PlatformConfig, PlatformEntry, PlatformStatus, RegistryScripts,
 } from "./types.js";
 import { SPEC_VERSION_V2, SCRIPT_HASH_HEX_LEN, MS_PER_TIME_BUCKET } from "./types.js";
 import {
@@ -280,7 +280,7 @@ export function identityPreserved(a: PlatformEntry, b: PlatformEntry): boolean {
 //
 // Ép ĐÚNG 28 byte cho `governance_ref` (không chỉ "khác rỗng"): giá trị rác trỏ tới một
 // script KHÔNG TỒN TẠI làm `governance_consented` thành hằng False vĩnh viễn ⇒ hồ sơ không
-// Retire được, không di trú tiếp được, không đổi được bốn trường quản trị.
+// Retire được, không di trú tiếp được, không đổi được năm trường quản trị.
 // Và dùng lại `shape_*` để hồ sơ sau cập nhật vẫn thuộc đúng MỘT hạng — cấm nửa vời.
 
 /** R-CAP: trần số phần tử `accepted_assets` — gương `platform.max_accepted_assets` (`platform.ak:90`). */
@@ -314,8 +314,27 @@ export function governanceRefDistinct(e: PlatformEntry): boolean {
     && g !== normHex(e.beacon_policy);
 }
 
+/**
+ * Gương `platform.app_signer_valid`: `app_signer` là `VerificationKey` hoặc `Script`, hash bên
+ * trong đúng 28 byte. Chỉ ép HÌNH DẠNG — Registry không kiểm chữ ký. Kind lạ ⇒ `false`
+ * (on-chain không có biến thể thứ ba, nên không có gì để khớp).
+ */
+export function appSignerValid(a: AppSigner): boolean {
+  return (a.kind === "VerificationKey" || a.kind === "Script") && isScriptHash28(a.hash);
+}
+
+/** So hai `AppSigner` theo giá trị (kind + hash chuẩn hoá hex). */
+export function sameAppSigner(a: AppSigner, b: AppSigner): boolean {
+  return a.kind === b.kind && normHex(a.hash) === normHex(b.hash);
+}
+
+function normAppSigner(a: AppSigner): AppSigner {
+  return { kind: a.kind, hash: normHex(a.hash) };
+}
+
 export function mutableFieldsValid(e: PlatformEntry): boolean {
   return isScriptHash28(e.governance_ref)
+    && appSignerValid(e.app_signer)
     && governanceRefDistinct(e)
     && e.accepted_assets.length <= MAX_ACCEPTED_ASSETS
     // Gương vế `substrate_flags` của `platform.mutable_fields_valid`. Đặt ĐÚNG ở đây, không ở
@@ -554,6 +573,19 @@ export function planRegister(params: RegisterParams): RegisterPlan {
   const beaconPol = normHex(beaconPolicy);
   const nftUnit = beaconPol + nftName;
 
+  // REG-SIGNER: `appSigner` là lời khai bắt buộc của chính platform (REGISTRATION-STANDARD §2.7).
+  // Vắng ⟹ ném có mã, không để `normAppSigner(undefined)` nổ TypeError không nói thiếu ô nào.
+  // Hash toàn số không ⟹ từ chối: đó là giá trị giữ chỗ của ví dụ, không ai giữ khoá ấy, và
+  // on-chain nhận nó (đúng 28 byte) nên lỗi chỉ lộ ra khi bên ngoài đòi chữ ký — sửa thì tốn
+  // một giao dịch có đồng thuận. Chặn ở đây, không ở `appSignerValid`, vì hàm kia là GƯƠNG
+  // on-chain và phải nhận đúng tập on-chain nhận.
+  if (config.appSigner === undefined || config.appSigner === null) {
+    throw new Error("REG-SIGNER: config.appSigner chưa khai — bắt buộc cho mọi hồ sơ (REGISTRATION-STANDARD §2.7)");
+  }
+  if (/^(00)+$/.test(normHex(config.appSigner.hash))) {
+    throw new Error("REG-SIGNER: config.appSigner.hash toàn số không — giá trị giữ chỗ, không ai giữ khoá này");
+  }
+
   // Đăng ký LUÔN khởi tạo status Active (R-WF ép status == Active) và spec_version = 2 (R-VER).
   const entry: PlatformEntry = {
     spec_version:    SPEC_VERSION_V2,
@@ -571,6 +603,9 @@ export function planRegister(params: RegisterParams): RegisterPlan {
     // bên thứ ba đọc. Một giá trị đệm ở đây không dừng lại chỗ được đệm — nó đi tiếp vào
     // quyết định của cổng đọc bit, và ở đó nó không còn tự khai được là chưa ai chọn.
     substrate_flags: config.substrateFlags,
+    // KHÔNG đệm mặc định, cùng lý do `substrate_flags`: lời khai của bên khác, validator ngoài
+    // đọc nó để đòi chữ ký — đệm ở đây là cấp quyền ký cho một khoá chưa ai chọn.
+    app_signer: normAppSigner(config.appSigner),
   };
 
   // R-NAME: entry.platform_id == NFT name.
@@ -710,6 +745,9 @@ export interface EntryChanges {
   /** Lời khai nền. Nằm trong `governed_fields_changed` ⇒ đổi nó đòi authority ký VÀ đồng
    *  thuận quản trị của chính platform, y như `cut_bps`/`governance_ref`. */
   substrate_flags?: bigint;
+  /** Khoá ký vận hành của app. Nằm trong `governed_fields_changed` ⇒ đổi nó đòi authority ký VÀ
+   *  đồng thuận quản trị của chính platform (xoay khoá), không thêm cơ chế trễ. */
+  app_signer?: AppSigner;
 }
 
 export interface UpdateOptions {
@@ -772,7 +810,7 @@ export interface UpdatePlan {
  * Thay đổi này có đòi đồng thuận quản trị không? (§4.2 — nguyên tắc cắt quyền)
  *   - `Active ↔ Paused` : KHÔNG (gỡ niêm yết đảo ngược được → authority tự quyết).
  *   - `→ Retired`       : CÓ (không đảo ngược được).
- *   - governance_ref / accepted_assets / cut_bps / substrate_flags đổi : CÓ.
+ *   - governance_ref / accepted_assets / cut_bps / substrate_flags / app_signer đổi : CÓ.
  */
 export function changesRequireGovernance(entryIn: PlatformEntry, entryOut: PlatformEntry): boolean {
   if (entryOut.status === "Retired" && entryIn.status !== "Retired") return true;
@@ -788,6 +826,10 @@ export function changesRequireGovernance(entryIn: PlatformEntry, entryOut: Platf
   // xin. Một vòng phối hợp giữa hai tổ chức bị bỏ vì SDK bảo là không cần, rồi tx trượt ở
   // U-GOV mà không ai hiểu vì sao.
   if (entryIn.substrate_flags !== entryOut.substrate_flags) return true;
+  // Trường thứ năm của nhóm — gương `platform.governed_fields_changed`: validator ngoài đòi
+  // chữ ký của khoá này để gắn lượt Engage vào app, nên đổi khoá một mình authority là đổi
+  // người được ký thay app.
+  if (!sameAppSigner(entryIn.app_signer, entryOut.app_signer)) return true;
   return false;
 }
 
@@ -818,6 +860,7 @@ function normEntry(e: PlatformEntry): PlatformEntry {
     beacon_policy:   normHex(e.beacon_policy),
     governance_ref:  normHex(e.governance_ref),
     accepted_assets: e.accepted_assets.map(normAssetKey),
+    app_signer:      normAppSigner(e.app_signer),
   };
 }
 
@@ -827,13 +870,19 @@ function normEntry(e: PlatformEntry): PlatformEntry {
  *
  * Quét khoá bằng `Object.keys` của CẢ HAI bên, nên một trường thêm vào `PlatformEntry` tự động
  * đi vào phép so. `accepted_assets` là trường duy nhất không so được bằng `!==` (mảng object),
- * nên nó có nhánh riêng — nhánh đó khớp CẢ thứ tự, y như phép so bản ghi của Aiken.
+ * nên nó có nhánh riêng (và `app_signer`, cũng là object) — nhánh đó khớp CẢ thứ tự, y như phép so bản ghi của Aiken.
  */
 function sameEntry(a: PlatformEntry, b: PlatformEntry): boolean {
   const keys = new Set<string>([...Object.keys(a), ...Object.keys(b)]);
   for (const k of keys) {
     if (k === "accepted_assets") {
       if (!sameAssetList(a.accepted_assets, b.accepted_assets)) return false;
+      continue;
+    }
+    if (k === "app_signer") {
+      // Object, không so được bằng `!==`; nếu rơi vào nhánh chung, hai bản ghi GIỐNG NHAU vẫn
+      // bị coi là khác (hồi sinh thuần bị đọc nhầm thành không thuần).
+      if (!sameAppSigner(a.app_signer, b.app_signer)) return false;
       continue;
     }
     const x = (a as unknown as Record<string, unknown>)[k];
@@ -916,6 +965,7 @@ export function planUpdateEntry(
     cut_bps:         changes.cut_bps ?? entryIn.cut_bps,
     status:          changes.status ?? entryIn.status,
     substrate_flags: changes.substrate_flags ?? entryIn.substrate_flags,
+    app_signer:      normAppSigner(changes.app_signer ?? entryIn.app_signer),
   };
 
   // U-ID: định danh bất biến giữa vào & ra.
@@ -1003,7 +1053,7 @@ export function planUpdateEntry(
   // không cần chữ ký authority. On-chain đã ăn đúng lỗi này một lần rồi vá bằng phép so CẢ BẢN
   // GHI: `entry_out == PlatformEntry { ..entry_in, status: Active }` (registry.ak:252-256).
   // Bản off-chain nay gương đúng hình dạng đó — dựng bản ghi ĐÍCH rồi so mọi khoá, nên trường
-  // thứ 13 thêm sau này TỰ ĐỘNG vào luật, không ai phải nhớ.
+  // thứ 14 thêm sau này TỰ ĐỘNG vào luật, không ai phải nhớ.
   const reviveTarget: PlatformEntry = { ...normEntry(entryIn), status: "Active" };
   const pureRevive = entryIn.status === "Paused" && sameEntry(entryOut, reviveTarget);
 
@@ -1184,6 +1234,7 @@ export function planMigrateEntry(params: MigrateParams): MigratePlan {
     // M-ID KHÔNG khoá governance_ref ⇒ di trú ĐỔI ref được, và đó là đường bàn giao hợp lệ.
     governance_ref:  normHex(params.newGovernanceRef ?? entryIn.governance_ref),
     accepted_assets: entryIn.accepted_assets.map(normAssetKey),
+    app_signer:      normAppSigner(entryIn.app_signer),
     status:          entryIn.status,     // M-STATUS: giữ nguyên.
   };
 

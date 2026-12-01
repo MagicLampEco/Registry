@@ -500,6 +500,39 @@ export function checkOne(path) {
     }
   }
 
+  // ── Khoá ký vận hành của app — ô `app_signer`, gương off-chain của trường on-chain cùng tên ──
+  //
+  // Lên chuỗi thành trường thứ 13 của `PlatformEntry`: `Credential` của `cardano/address`
+  // (`VerificationKey` | `Script`), hash đúng 28 byte = 56 hex. Validator ngoài (MAGIC
+  // `MintEngage`, dự kiến) sẽ đòi chữ ký của nó; Registry không kiểm chữ ký, chỉ ép hình dạng — nên máy
+  // này cũng chỉ ép hình dạng. Ô vắng thì NÊU, không chặn: ô này không đổi hạng niêm yết, nhưng
+  // bộ dựng giao dịch ném lỗi khi thiếu (không đệm), nên hồ sơ không lên chuỗi được nếu chưa khai.
+  const appSigner = data.pointers?.app_signer
+  if (appSigner === undefined || appSigner === null) {
+    canh.push(
+      'pointers.app_signer chưa khai — bắt buộc cho MỌI hồ sơ (có kho lẫn không kho) trước khi ' +
+      'dựng giao dịch đăng ký: bộ dựng ném lỗi khi thiếu, không đệm giá trị mặc định ' +
+      '(REGISTRATION-STANDARD.md §2.7).'
+    )
+  } else if (typeof appSigner !== 'object' || Array.isArray(appSigner)) {
+    loi.push('pointers.app_signer phải là đối tượng {"kind":"VerificationKey"|"Script","hash":"<56 hex>"}')
+    saiKhuon = true
+  } else {
+    if (appSigner.kind !== 'VerificationKey' && appSigner.kind !== 'Script') {
+      loi.push(
+        `pointers.app_signer.kind: "${appSigner.kind}" không hợp lệ — nhận: VerificationKey · Script`
+      )
+      saiKhuon = true
+    }
+    if (typeof appSigner.hash !== 'string' || !/^[0-9a-f]{56}$/i.test(appSigner.hash)) {
+      loi.push(
+        'pointers.app_signer.hash phải là 56 ký tự hex (đúng 28 byte) — on-chain từ chối độ dài khác ' +
+        '(REGISTRATION-STANDARD.md §2.7)'
+      )
+      saiKhuon = true
+    }
+  }
+
   // Kiểm chéo với §2.2 — cổng CỨNG duy nhất của chuẩn.
   //
   // `TK-1`/`TK-2` nghĩa là "dịch vụ tiêu MAGIC". Bit MAGIC trong lời khai nền nói đúng cùng một

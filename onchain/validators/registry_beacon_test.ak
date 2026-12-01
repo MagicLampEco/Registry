@@ -11,7 +11,7 @@
 
 use aiken/collection/list
 use aiken/interval.{Finite, Interval, IntervalBound}
-use cardano/address.{Script}
+use cardano/address.{Script, VerificationKey}
 use cardano/assets
 use cardano/transaction.{Input, Output, Transaction, ValidityRange, placeholder}
 use magiclamp/registry/platform.{Active, Paused, PlatformEntry, RegisterPlatform}
@@ -56,6 +56,13 @@ const lamp_name: ByteArray = #"4c414d50"
 // (Tên trường datum vẫn là `created_epoch`, nhưng đơn vị là ô 5 ngày kể từ mốc Unix.)
 const reg_epoch: Int = 5
 
+// Khoá ký vận hành của app (`app_signer`): 28 byte = đúng hình dạng; 27 byte = sai.
+const app_signer_hash: ByteArray = #"abababababababababababababababababababababababababababab"
+
+const app_signer_hash_27: ByteArray = #"ababababababababababababababababababababababababababab"
+
+const app_signer_script_hash: ByteArray = #"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+
 // governance_ref dài SAI (27 và 29 byte) — script hash Cardano luôn 28.
 const gov_27: ByteArray = #"999999999999999999999999999999999999999999999999999999"
 
@@ -87,6 +94,7 @@ fn entry() -> PlatformEntry {
     status: Active,
     // Khai đủ BỐN nền (bit 0..3): PhoenixKey · MAGIC · LampNet · VeData.
     substrate_flags: substrate_all_four,
+    app_signer: VerificationKey(app_signer_hash),
   }
 }
 
@@ -1060,6 +1068,51 @@ test register_substrate_flags_over_max_rejected() fail {
 //      `<= max` thì −1 lọt, và một lời khai âm không có nghĩa nào trong hệ cờ bit.
 test register_substrate_flags_negative_rejected() fail {
   let e = PlatformEntry { ..entry(), substrate_flags: -1 }
+  let tx =
+    reg_tx(
+      beacon_mint(platform_id, 1),
+      [entry_output(platform_id, e)],
+      [custody_ref_ok()],
+      [authority],
+    )
+  run(tx)
+}
+
+// ═════════════════════════════════════════════════
+// 18. `app_signer` — KHOÁ KÝ VẬN HÀNH CỦA APP, kiểm HÌNH DẠNG ở cửa đúc (R-WF →
+//     `entry_well_formed` → `mutable_fields_valid`). Bắt buộc cho cả hai hạng hồ sơ.
+// ═════════════════════════════════════════════════
+
+// 18a. `VerificationKey` hash 27 byte (fail) — đăng ký bị từ chối.
+test register_app_signer_vk_27_bytes_rejected() fail {
+  let e =
+    PlatformEntry { ..entry(), app_signer: VerificationKey(app_signer_hash_27) }
+  let tx =
+    reg_tx(
+      beacon_mint(platform_id, 1),
+      [entry_output(platform_id, e)],
+      [custody_ref_ok()],
+      [authority],
+    )
+  run(tx)
+}
+
+// 18a'. `Script` hash 27 byte (fail) — hai biến thể của `Credential` cùng bị ép độ dài.
+test register_app_signer_script_27_bytes_rejected() fail {
+  let e = PlatformEntry { ..entry(), app_signer: Script(app_signer_hash_27) }
+  let tx =
+    reg_tx(
+      beacon_mint(platform_id, 1),
+      [entry_output(platform_id, e)],
+      [custody_ref_ok()],
+      [authority],
+    )
+  run(tx)
+}
+
+// 18b. `Script` credential 28 byte (pass).
+test register_app_signer_script_28_bytes_ok() {
+  let e = PlatformEntry { ..entry(), app_signer: Script(app_signer_script_hash) }
   let tx =
     reg_tx(
       beacon_mint(platform_id, 1),

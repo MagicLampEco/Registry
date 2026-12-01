@@ -123,6 +123,20 @@ kiem_khong tools/fixtures/nen-lech-truc-token.md \
      "SAI HÌNH DẠNG" \
      "lệch giữa hai ô KHÔNG bị đọc thành sai hình dạng — máy không biết bên nào đúng"
 
+# Ô `app_signer` (chuẩn §2.7) cũng LÊN CHUỖI: hash khác 28 byte bị validator từ chối ở cả ba cửa,
+# nên bộ chấm phải bắt sớm — và bắt như SAI HÌNH DẠNG, không phải một dòng cảnh báo.
+kiem tools/fixtures/app-signer-wrong-shape.md \
+     "pointers.app_signer.hash phải là 56 ký tự hex" \
+     "app_signer có hash 27 byte bị bắt, kèm lý do đọc được"
+
+kiem tools/fixtures/app-signer-wrong-shape.md \
+     "SAI HÌNH DẠNG" \
+     "app_signer sai hình dạng làm hồ sơ SAI HÌNH DẠNG, không phải cảnh báo"
+
+kiem tools/fixtures/nen-lech-truc-token.md \
+     "pointers.app_signer chưa khai" \
+     "hồ sơ chưa khai app_signer được NÊU là chưa khai (bắt buộc trước khi dựng giao dịch)"
+
 # Lỗ R-05: R2 là căn cứ TỪ CHỐI theo chuẩn §5, không phải một dòng cảnh báo. Nhưng máy chỉ đọc
 # được VẾ 1 của R2 (ô json trống); vế 2 nằm trong văn xuôi mục (e). Nên hai khẳng định, không một:
 # máy phải NÊU vế 1 như một lỗi, và phải nói rõ nó CHƯA kết luận R2.

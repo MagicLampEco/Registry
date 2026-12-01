@@ -7,9 +7,10 @@
 //     spec_version:int, platform_id:bytes, instance_id:bytes, custody_hash:bytes,
 //     seed_policy:bytes, beacon_policy:bytes, governance_ref:bytes,
 //     accepted_assets:List<AssetKey>, cut_bps:int, created_epoch:int, status:PlatformStatus,
-//     substrate_flags:int ])
+//     substrate_flags:int, app_signer:Credential ])
 // PlatformStatus : Active=Constr(0,[]), Paused=Constr(1,[]), Retired=Constr(2,[])
 // AssetKey       = Constr(0, [policy:bytes, name:bytes])
+// Credential     : VerificationKey(hash)=Constr(0,[bytes]), Script(hash)=Constr(1,[bytes])  (cardano/address)
 // RegistryBeaconRedeemer : RegisterPlatform = Constr(0,[])
 // RegistryRedeemer       : UpdateEntry = Constr(0,[])
 //                          MigrateEntry{new_registry_hash, new_spec_version} = Constr(1,[bytes,int])
@@ -53,6 +54,13 @@ export const MS_PER_TIME_BUCKET = 432_000_000n;
 /** Vòng đời một platform trong sổ — Constr theo thứ tự khai báo platform.ak. */
 export type PlatformStatus = "Active" | "Paused" | "Retired";
 
+/** Gương `Credential` của `cardano/address` — `VerificationKey(hash)` = Constr 0,
+ *  `Script(hash)` = Constr 1. `hash` là HEX trần; on-chain ép đúng 28 byte. */
+export interface AppSigner {
+  kind : "VerificationKey" | "Script";
+  hash : string;
+}
+
 /** Một hồ sơ trong sổ — trỏ platform_id → kho (Treasury custody instance) của platform.
  *  Mọi bytes là HEX trần (lowercase) để khớp Plutus bytes. */
 export interface PlatformEntry {
@@ -73,6 +81,12 @@ export interface PlatformEntry {
    *  QUYỀN ĐỔI (authority + đồng thuận quản trị). Nó KHÔNG kiểm lời khai có đúng sự thật,
    *  và KHÔNG kiểm "đã khai đủ bốn nền" — đừng viết `== 15` hay `>= 15` ở bất cứ đâu. */
   substrate_flags : bigint;
+  /** KHOÁ KÝ VẬN HÀNH của app (trường thứ 13, vị trí 12). Bên ngoài (validator MAGIC
+   *  `MintEngage`) đòi chữ ký của nó: `VerificationKey` ⇒ hash có trong `extra_signatories`;
+   *  `Script` ⇒ có withdrawal từ `Script(hash)`. ⚠ Registry KHÔNG kiểm chữ ký này — chỉ giữ
+   *  lời khai và ép HÌNH DẠNG (hash đúng 28 byte). Thuộc nhóm đồng thuận quản trị; KHÔNG
+   *  thuộc tập định danh (xoay khoá được). */
+  app_signer      : AppSigner;
 }
 
 /**
@@ -162,6 +176,14 @@ export interface PlatformConfig {
    * lúc đăng ký giá 0.
    */
   substrateFlags: bigint;
+
+  /**
+   * KHOÁ KÝ VẬN HÀNH của app — lên chuỗi thành trường `app_signer` (trường thứ 13). BẮT BUỘC
+   * cho cả hai hạng hồ sơ (có kho / không kho), không có giá trị mặc định: đây là lời khai mà
+   * validator ngoài (MAGIC `MintEngage`) đòi chữ ký theo, nên không được sinh ra từ một giá
+   * trị đệm chưa ai chọn. Hash đúng 28 byte (hex). Registry KHÔNG kiểm chữ ký này.
+   */
+  appSigner: AppSigner;
 
   /**
    * Độ dài một Ô THỜI GIAN theo ms — gương `util.ms_per_time_bucket` (HẰNG 432_000_000,

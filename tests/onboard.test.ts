@@ -17,6 +17,7 @@ import { MS_PER_TIME_BUCKET } from "../offchain/src/types.js";
 const seedPolicy = "56".repeat(28);
 
 const cfg = phoenixKeyConfig({
+  appSigner: { kind: "VerificationKey" as const, hash: "ab".repeat(28) },
   lampPolicy: "ab".repeat(28),
   magicPolicy: "cd".repeat(28),
   registryAuthority: "ef".repeat(28),
@@ -146,6 +147,7 @@ describe("onboardPlatform — 2 bước", () => {
 
   it("OriLife onboard cũng dựng plan hợp lệ", () => {
     const ori = oriLifeConfig({
+      appSigner: { kind: "VerificationKey" as const, hash: "ab".repeat(28) },
       lampPolicy: "ab".repeat(28),
       registryAuthority: "ef".repeat(28),
       msPerEpoch: MS_PER_TIME_BUCKET,
@@ -166,6 +168,7 @@ describe("onboardPlatform — 2 bước", () => {
   // + dựng plan hợp lệ qua đúng SDK thật, để team có mốc chạy được.
   it("_template: exampleConfig dựng plan hợp lệ + PriceFn sinh CollectItem", () => {
     const tpl = exampleConfig({
+      appSigner: { kind: "VerificationKey" as const, hash: "ab".repeat(28) },
       registryAuthority: "ef".repeat(28),
       msPerEpoch: MS_PER_TIME_BUCKET,
       reservedMinAda: 2_000_000n,

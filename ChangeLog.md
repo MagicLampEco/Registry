@@ -11,6 +11,21 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
 
 ---
 
+## 2026-12-01 — thêm `app_signer` vào `PlatformEntry` (trường thứ 13, vị trí 12)
+
+- **Đổi gì.** `PlatformEntry` có thêm trường `app_signer : Credential` (`cardano/address`: `VerificationKey(hash)` = Constr 0 | `Script(hash)` = Constr 1), nối vào ĐUÔI sau `substrate_flags`, vị trí 12 (đếm từ 0). Lược đồ từ 12 lên 13 trường (12 → 13).
+  - Nghĩa: khoá ký vận hành của app. Bên ngoài đòi chữ ký của nó: `VerificationKey` ⇒ hash có trong `extra_signatories`; `Script` ⇒ có withdrawal từ `Script(hash)`. Registry KHÔNG kiểm chữ ký này; chỉ giữ lời khai và ép hình dạng.
+  - Ràng buộc: bắt buộc cho cả hai hạng hồ sơ (có kho / không kho); hash bên trong đúng 28 byte (`script_hash_len`), đặt trong `mutable_fields_valid` ⇒ phủ cả ba cửa R-WF, U-MUT, M-MUT.
+  - Quyền đổi: vào `governed_fields_changed` (nhóm nay NĂM trường) ⇒ đổi khoá = authority ký VÀ đồng thuận `governance_ref`, không thêm cơ chế trễ. Nhánh hồi sinh phủ sẵn nhờ phép so cả bản ghi của `pure_revive`; hồi sinh kèm đổi `app_signer` không còn là hồi sinh thuần. KHÔNG nằm trong `identity_preserved` (xoay khoá được).
+  - Off-chain: `AppSigner` (`{ kind: "VerificationKey" | "Script"; hash }`), `PlatformConfig.appSigner` bắt buộc, `EntryChanges.app_signer`, `appSignerValid` / `sameAppSigner`, `PLATFORM_ENTRY_FIELDS` = 13; bộ giải mã NÉM khi hình dạng lạ (`RDATUM-040/041/042`).
+  - `spec_version` giữ 2: chưa deploy mạng nào nên đổi script hash không phải di trú.
+- **Vì sao.** Bên MAGIC yêu cầu: validator `MintEngage` dự kiến gắn mỗi lượt Engage vào một app qua reference input mang beacon Registry của app đó, và đòi chữ ký của khoá ký app. Phía MAGIC chưa có mã đọc trường này; hình dạng chữ ký là đề xuất của Registry, chờ bên MAGIC chốt. Khoá đó phải nằm ở sổ để bên đọc lấy được từ chính hồ sơ. Không thêm trường DID chủ app: sổ này đăng ký tài nguyên, DID là hệ quả của đăng ký, không phải một trường.
+- **Cái gì gãy.**
+  - Bên nào giải mã `PlatformEntry` theo 12 trường sẽ bị từ chối: phép ép kiểu mềm của Aiken kiểm khớp đúng arity, nên datum 12 trường và 13 trường không đọc chéo được.
+  - Script hash của `registry` và `registry_beacon` đổi (kiểu datum nằm trong mã). Chưa deploy mạng nào nên không hồ sơ nào bị kẹt.
+  - Bên nào dựng `PlatformConfig` bằng tay phải thêm `appSigner`; thiếu là lỗi kiểu, không có giá trị mặc định.
+  - Bên nào đọc `governed_fields_changed` theo bốn trường phải đếm lại: nay năm.
+
 ## 2026-12-01 — đổi tên token CARP → RING trong chuẩn đăng ký, hồ sơ mẫu và `codes.json`
 
 - **Đổi gì.** Token tên CARP đổi thành RING ở phần chữ do Registry tự viết:

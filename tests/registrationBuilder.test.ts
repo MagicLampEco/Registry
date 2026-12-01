@@ -56,6 +56,7 @@ const baseConfig = (over: Partial<PlatformConfig> = {}): PlatformConfig => ({
   registryAuthority: AUTHORITY,
   genesisRef: { transaction_id: "ff".repeat(32), output_index: 0n },
   substrateFlags: 0n,
+  appSigner: { kind: "VerificationKey", hash: "ab".repeat(28) },
   ...over,
 });
 
@@ -130,6 +131,16 @@ describe("planRegister — R-WF từ chối", () => {
   });
   it("platform_id rỗng → REG-WF", () => {
     expect(() => planRegister(regParams(baseConfig({ platformId: "" })))).toThrow(/REG-WF/);
+  });
+
+  it("REG-SIGNER: thiếu appSigner ⟹ ném có mã, không TypeError trơn", () => {
+    const cfg = baseConfig();
+    delete (cfg as Partial<PlatformConfig>).appSigner;
+    expect(() => planRegister(regParams(cfg))).toThrow(/REG-SIGNER/);
+  });
+
+  it("REG-SIGNER: hash toàn số không (giá trị giữ chỗ của ví dụ) ⟹ từ chối", () => {
+    expect(() => planRegister(regParams(baseConfig({ appSigner: { kind: "VerificationKey", hash: "00".repeat(28) } })))).toThrow(/REG-SIGNER/);
   });
   it("seed_policy rỗng → REG-WF", () => {
     expect(() => planRegister({ ...regParams(baseConfig()), seedPolicy: "" })).toThrow(/REG-WF/);

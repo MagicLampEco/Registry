@@ -740,6 +740,38 @@ không thể cùng đúng.
 kiểm **quyền đổi**. Nó không kiểm lời khai có đúng không, và **không** đòi khai đủ bốn nền — đừng
 đọc trường này thành một điểm số.
 
+### 2.7 Khoá ký vận hành của app · ô `app_signer` — **bắt buộc, lên chuỗi**
+
+Giống §2.6, ô này đi thẳng lên chuỗi thành một trường của hồ sơ (`app_signer`, trường thứ 13 của
+`PlatformEntry`) và **bắt buộc cho mọi hồ sơ**, có kho lẫn không kho. Nó là khoá ký vận hành của
+app: bên ngoài (validator MAGIC `MintEngage`) sẽ gắn mỗi lượt Engage vào một app qua beacon Registry
+của app đó, rồi đòi chữ ký của khoá này. Đây là thiết kế **dự kiến**: phía MAGIC chưa có mã đọc trường
+này, và hình dạng chữ ký ở bảng dưới là đề xuất, chờ bên MAGIC chốt.
+
+```json
+"app_signer": { "kind": "VerificationKey", "hash": "<56 ký tự hex>" }
+```
+
+| `kind` | Bên ngoài đòi gì |
+|---|---|
+| `VerificationKey` | `hash` có trong danh sách người ký (`extra_signatories`) của giao dịch |
+| `Script` | giao dịch có withdrawal từ script có `hash` đó |
+
+`hash` đúng 28 byte (56 hex); độ dài khác bị on-chain từ chối ở cả ba cửa (đăng ký, cập nhật, di
+trú). **Registry không kiểm chữ ký này** — nó chỉ giữ lời khai và ép hình dạng. Không khai thì bộ
+dựng giao dịch ném lỗi `REG-SIGNER`, không đệm mặc định; hash toàn số không cũng bị bộ dựng từ
+chối (giá trị giữ chỗ chép từ ví dụ — không ai giữ khoá đó). Bộ chấm hồ sơ (`tools/check-registration.mjs`)
+chỉ **nêu** ô vắng chứ không chặn: hồ sơ đã có từ trước trường này được khai bổ sung dần, còn cửa
+chặn thật là bộ dựng giao dịch.
+
+Giá trị đầu do quyền đăng ký đặt một mình lúc đúc beacon, cùng mô hình tin cậy với `governance_ref`;
+đồng thuận quản trị chỉ gác việc **đổi** về sau.
+
+**Đổi khoá = xoay khoá, và đắt như `substrate_flags`:** `app_signer` nằm trong nhóm trường quản trị
+(§6), nên mỗi lần đổi tốn một giao dịch authority ký **kèm đồng thuận quản trị của chính dịch vụ**;
+không có cơ chế trễ. Khoá không thuộc tập định danh — đổi khoá vẫn là cùng một dịch vụ. Sổ này
+đăng ký tài nguyên, không đăng ký người tham gia, nên không có trường nào cho DID chủ app.
+
 ---
 
 ## 3. Hồ sơ đăng ký — khai bằng **mã**, không viết văn xuôi
@@ -1336,8 +1368,8 @@ mã từ chối (R1/R2/R3), ngày, và câu giải thích đã trả cho bên n�
 
 - **Sáu trường định danh là bất biến**: `platform_id`, `instance_id`, `custody_hash`, `seed_policy`,
   **`beacon_policy`**, `created_epoch`. Đổi bất kỳ trường nào = một platform khác, phải đăng ký mới.
-- **Năm trường còn lại đổi được**: `status`, `governance_ref`, `accepted_assets`, `cut_bps`,
-  `substrate_flags`.
+- **Sáu trường còn lại đổi được**: `status`, `governance_ref`, `accepted_assets`, `cut_bps`,
+  `substrate_flags`, `app_signer`.
 - **Vòng đời một chiều**: `Active ⇄ Paused → Retired`. `Retired` là trạng thái cuối, không hồi sinh.
   Entry không bao giờ bị xoá — lịch sử luôn tra được.
 - ⚠️ **Trạng thái là nhãn niêm yết, không phải van khoá tiền.** Đặt `Paused` hay `Retired` **không**
@@ -1365,6 +1397,7 @@ bên cùng ký.**
 | `→ Retired` (gỡ-cứng) | quyền đăng ký **và** đồng thuận quản trị của platform | không đảo ngược được — ngưỡng phải cao hơn kết nạp |
 | `governance_ref`, `accepted_assets`, `cut_bps` | quyền đăng ký **và** đồng thuận quản trị | đây là mô tả về kho của chính platform; sổ không được nói khác chủ |
 | `substrate_flags` | quyền đăng ký **và** đồng thuận quản trị | đây là **lời khai** mà bên thứ ba dựa vào để tin platform; để ngoài nhóm thì một chữ ký sửa được lời khai của người khác |
+| `app_signer` | quyền đăng ký **và** đồng thuận quản trị | khoá mà validator ngoài đòi chữ ký theo để gắn lượt Engage vào app; để ngoài nhóm thì một chữ ký sửa được người được ký thay app |
 | di trú sang bản registry mới | quyền đăng ký **và** đồng thuận quản trị | di trú là đưa hồ sơ ra khỏi quyền tài phán của validator hiện tại |
 
 **Đồng thuận quản trị** thể hiện on-chain bằng một trong hai cách, nhận cả hai để không ép platform

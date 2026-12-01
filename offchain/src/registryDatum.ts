@@ -5,10 +5,11 @@
 // hợp đồng — Plutus Data theo vị trí, lệch một chỗ là giải mã ra giá trị của trường khác.
 //
 //   PlatformStatus: Active=Constr(0,[]), Paused=Constr(1,[]), Retired=Constr(2,[])
-//   PlatformEntry (v2, 12 trường) = Constr(0, [
+//   PlatformEntry (v2, 13 trường) = Constr(0, [
 //       spec_version:int, platform_id:bytes, instance_id:bytes, custody_hash:bytes,
 //       seed_policy:bytes, beacon_policy:bytes, governance_ref:bytes,
-//       accepted_assets:List<AssetKey>, cut_bps:int, created_epoch:int, status ])
+//       accepted_assets:List<AssetKey>, cut_bps:int, created_epoch:int, status,
+//       substrate_flags:int, app_signer:Credential ])
 //   RegisterPlatform = Constr(0, [])                                  (RegistryBeaconRedeemer)
 //   UpdateEntry      = Constr(0, [])                                  (RegistryRedeemer)
 //   MigrateEntry     = Constr(1, [new_registry_hash:bytes, new_spec_version:int])
@@ -22,7 +23,7 @@
 
 import { Constr, Data } from "@lucid-evolution/lucid";
 import type {
-  AssetKey, PlatformEntry, PlatformStatus, RegistryRedeemer,
+  AppSigner, AssetKey, PlatformEntry, PlatformStatus, RegistryRedeemer,
 } from "./types.js";
 import { SPEC_VERSION_V2 } from "./types.js";
 // SPEC_VERSION_V2 phát ra từ ./types.js (một nguồn duy nhất) — không xuất lại ở đây để
@@ -71,9 +72,10 @@ const STATUS_BY_INDEX: PlatformStatus[] = ["Active", "Paused", "Retired"];
  * ⚠ Soft-cast của Aiken kiểm KHỚP ĐÚNG ARITY, không kiểm "đủ trường cần dùng". Nên lệch
  * một trường giữa đây và `platform.ak` KHÔNG hiện ra dưới dạng lỗi kiểu hay lỗi giải mã —
  * nó hiện ra dưới dạng validator từ chối MỌI tx dựng từ off-chain, ở tất cả các đường,
- * cùng lúc. 11 → 12 ngày 2026-09-02 khi `substrate_flags` được nối vào đuôi.
+ * cùng lúc. 11 → 12 ngày 2026-09-02 khi `substrate_flags` được nối vào đuôi; 12 → 13 ngày 2026-12-01 khi
+ * `app_signer` nối tiếp sau nó.
  */
-export const PLATFORM_ENTRY_FIELDS = 12;
+export const PLATFORM_ENTRY_FIELDS = 13;
 
 // ── helpers (duck-type Constr) ─────────────────────────────────────────────
 
@@ -127,7 +129,26 @@ export function decodePlatformStatus(d: Data): PlatformStatus {
   return s;
 }
 
-// ── PlatformEntry (v2 — 12 trường, thứ tự là hợp đồng) ─────────────────────
+// ── Credential (khoá ký app) ───────────────────────────────────────────────
+
+export function encodeAppSigner(a: AppSigner): Constr<Data> {
+  if (a.kind === "VerificationKey") return new Constr(0, [normHex(a.hash)]);
+  if (a.kind === "Script") return new Constr(1, [normHex(a.hash)]);
+  throw new Error(`RDATUM-040: app_signer kind lạ: ${String((a as { kind?: unknown }).kind)}`);
+}
+
+export function decodeAppSigner(d: Data): AppSigner {
+  const c = asConstr(d, "PlatformEntry.app_signer");
+  if (c.fields.length !== 1) {
+    throw new Error(`RDATUM-041: Credential expects 1 field, got ${c.fields.length}`);
+  }
+  const hash = asBytes(c.fields[0]!, "PlatformEntry.app_signer.hash");
+  if (c.index === 0) return { kind: "VerificationKey", hash };
+  if (c.index === 1) return { kind: "Script", hash };
+  throw new Error(`RDATUM-042: Credential unknown Constr ${c.index}`);
+}
+
+// ── PlatformEntry (v2 — 13 trường, thứ tự là hợp đồng) ─────────────────────
 
 export function encodePlatformEntry(e: PlatformEntry): Constr<Data> {
   return new Constr(0, [
@@ -145,6 +166,7 @@ export function encodePlatformEntry(e: PlatformEntry): Constr<Data> {
     // Nối vào ĐUÔI, khớp `platform.ak` — Plutus Data đọc theo vị trí, chèn giữa phá mọi
     // datum đã ghi.
     e.substrate_flags,
+    encodeAppSigner(e.app_signer),
   ]);
 }
 
@@ -171,6 +193,7 @@ export function decodePlatformEntry(d: Data): PlatformEntry {
     created_epoch:   asInt(c.fields[9]!, "PlatformEntry.created_epoch"),
     status:          decodePlatformStatus(c.fields[10]!),
     substrate_flags: asInt(c.fields[11]!, "PlatformEntry.substrate_flags"),
+    app_signer:      decodeAppSigner(c.fields[12]!),
   };
 }
 
