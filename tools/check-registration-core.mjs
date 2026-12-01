@@ -504,7 +504,7 @@ export function checkOne(path) {
   //
   // Lên chuỗi thành trường thứ 13 của `PlatformEntry`: `Credential` của `cardano/address`
   // (`VerificationKey` | `Script`), hash đúng 28 byte = 56 hex. Validator ngoài (MAGIC
-  // `MintEngage`) đòi chữ ký của nó; Registry không kiểm chữ ký, chỉ ép hình dạng — nên máy
+  // `MintEngage`, dự kiến) sẽ đòi chữ ký của nó; Registry không kiểm chữ ký, chỉ ép hình dạng — nên máy
   // này cũng chỉ ép hình dạng. Ô vắng thì NÊU, không chặn: ô này không đổi hạng niêm yết, nhưng
   // bộ dựng giao dịch ném lỗi khi thiếu (không đệm), nên hồ sơ không lên chuỗi được nếu chưa khai.
   const appSigner = data.pointers?.app_signer

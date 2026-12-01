@@ -354,7 +354,7 @@ validator registry(registry_authority: ByteArray) {
         // `substrate_flags` và `app_signer` — đã đi qua đúng cặp cổng mà nhóm quản trị đòi, và một phép
         // kiểm theo trường ở đây sẽ trùng lặp chứ không siết thêm.
         //
-        // ⚠ Hệ quả CÓ THẬT và cố ý giữ: hồ sơ đã `Retired` vẫn ghi lại được năm trường
+        // ⚠ Hệ quả CÓ THẬT và cố ý giữ: hồ sơ đã `Retired` vẫn ghi lại được sáu trường
         // khả biến qua đường này. Không đọc thành lỗ, vì `status` là NHÃN NIÊM YẾT chứ
         // không phải van khoá tiền (`Specs/CONTRACT.md` PK10) — kho của platform vẫn thu
         // và chi sau khi hồ sơ rời sổ, nên `governance_ref` của một hồ sơ `Retired` vẫn

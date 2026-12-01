@@ -157,7 +157,8 @@ pub type PlatformEntry {
   // KHOÁ KÝ VẬN HÀNH CỦA APP — trường thứ 13, nối vào ĐUÔI sau `substrate_flags` (vị trí 12,
   // đếm từ 0). `Credential` của `cardano/address`: `VerificationKey(hash)` | `Script(hash)`.
   //
-  // NGHĨA: bên ngoài (validator MAGIC `MintEngage`) gắn mỗi lượt Engage vào một app qua
+  // NGHĨA (DỰ KIẾN — phía MAGIC chưa có mã đọc trường này, hình dạng chữ ký chờ MAGIC chốt):
+  // bên ngoài (validator MAGIC `MintEngage`) gắn mỗi lượt Engage vào một app qua
   // reference input mang beacon Registry của app đó, rồi đòi CHỮ KÝ của khoá này:
   //   · `VerificationKey(h)` ⇒ `h` có trong `extra_signatories` của giao dịch;
   //   · `Script(h)`          ⇒ giao dịch có withdrawal từ `Script(h)`.
@@ -328,7 +329,7 @@ pub fn app_signer_valid(e: PlatformEntry) -> Bool {
 /// khác — bật bit platform không dùng, hoặc tắt bit nó đang dùng và làm mọi validator
 /// đọc theo nó xử sai. Nhóm này đòi authority ký VÀ đồng thuận quản trị của chính
 /// platform, đúng mức cho một việc bên thứ ba dựa vào.
-/// `app_signer` vào nhóm vì lý do cùng loại: validator ngoài (MAGIC `MintEngage`) đòi chữ ký
+/// `app_signer` vào nhóm vì lý do cùng loại: validator ngoài (MAGIC `MintEngage`, dự kiến) đòi chữ ký
 /// của nó để gắn lượt Engage vào app; đổi khoá chỉ bằng authority là đổi người được ký thay app.
 /// ⚠ `substrate_flags` KHÔNG nằm trong `identity_preserved` — đổi được, có đồng thuận. Platform
 /// hôm nay chưa dùng VeData sang năm dùng thêm là tiến hoá hợp lệ, không phải platform khác.

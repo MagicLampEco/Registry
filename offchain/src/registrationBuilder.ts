@@ -573,6 +573,19 @@ export function planRegister(params: RegisterParams): RegisterPlan {
   const beaconPol = normHex(beaconPolicy);
   const nftUnit = beaconPol + nftName;
 
+  // REG-SIGNER: `appSigner` là lời khai bắt buộc của chính platform (REGISTRATION-STANDARD §2.7).
+  // Vắng ⟹ ném có mã, không để `normAppSigner(undefined)` nổ TypeError không nói thiếu ô nào.
+  // Hash toàn số không ⟹ từ chối: đó là giá trị giữ chỗ của ví dụ, không ai giữ khoá ấy, và
+  // on-chain nhận nó (đúng 28 byte) nên lỗi chỉ lộ ra khi bên ngoài đòi chữ ký — sửa thì tốn
+  // một giao dịch có đồng thuận. Chặn ở đây, không ở `appSignerValid`, vì hàm kia là GƯƠNG
+  // on-chain và phải nhận đúng tập on-chain nhận.
+  if (config.appSigner === undefined || config.appSigner === null) {
+    throw new Error("REG-SIGNER: config.appSigner chưa khai — bắt buộc cho mọi hồ sơ (REGISTRATION-STANDARD §2.7)");
+  }
+  if (/^(00)+$/.test(normHex(config.appSigner.hash))) {
+    throw new Error("REG-SIGNER: config.appSigner.hash toàn số không — giá trị giữ chỗ, không ai giữ khoá này");
+  }
+
   // Đăng ký LUÔN khởi tạo status Active (R-WF ép status == Active) và spec_version = 2 (R-VER).
   const entry: PlatformEntry = {
     spec_version:    SPEC_VERSION_V2,
@@ -1040,7 +1053,7 @@ export function planUpdateEntry(
   // không cần chữ ký authority. On-chain đã ăn đúng lỗi này một lần rồi vá bằng phép so CẢ BẢN
   // GHI: `entry_out == PlatformEntry { ..entry_in, status: Active }` (registry.ak:252-256).
   // Bản off-chain nay gương đúng hình dạng đó — dựng bản ghi ĐÍCH rồi so mọi khoá, nên trường
-  // thứ 13 thêm sau này TỰ ĐỘNG vào luật, không ai phải nhớ.
+  // thứ 14 thêm sau này TỰ ĐỘNG vào luật, không ai phải nhớ.
   const reviveTarget: PlatformEntry = { ...normEntry(entryIn), status: "Active" };
   const pureRevive = entryIn.status === "Paused" && sameEntry(entryOut, reviveTarget);
 

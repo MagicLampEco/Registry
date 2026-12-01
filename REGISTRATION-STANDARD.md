@@ -744,8 +744,9 @@ kiểm **quyền đổi**. Nó không kiểm lời khai có đúng không, và *
 
 Giống §2.6, ô này đi thẳng lên chuỗi thành một trường của hồ sơ (`app_signer`, trường thứ 13 của
 `PlatformEntry`) và **bắt buộc cho mọi hồ sơ**, có kho lẫn không kho. Nó là khoá ký vận hành của
-app: bên ngoài (validator MAGIC `MintEngage`) gắn mỗi lượt Engage vào một app qua beacon Registry
-của app đó, rồi đòi chữ ký của khoá này.
+app: bên ngoài (validator MAGIC `MintEngage`) sẽ gắn mỗi lượt Engage vào một app qua beacon Registry
+của app đó, rồi đòi chữ ký của khoá này. Đây là thiết kế **dự kiến**: phía MAGIC chưa có mã đọc trường
+này, và hình dạng chữ ký ở bảng dưới là đề xuất, chờ bên MAGIC chốt.
 
 ```json
 "app_signer": { "kind": "VerificationKey", "hash": "<56 ký tự hex>" }
@@ -758,7 +759,13 @@ của app đó, rồi đòi chữ ký của khoá này.
 
 `hash` đúng 28 byte (56 hex); độ dài khác bị on-chain từ chối ở cả ba cửa (đăng ký, cập nhật, di
 trú). **Registry không kiểm chữ ký này** — nó chỉ giữ lời khai và ép hình dạng. Không khai thì bộ
-dựng giao dịch ném lỗi, không đệm mặc định.
+dựng giao dịch ném lỗi `REG-SIGNER`, không đệm mặc định; hash toàn số không cũng bị bộ dựng từ
+chối (giá trị giữ chỗ chép từ ví dụ — không ai giữ khoá đó). Bộ chấm hồ sơ (`tools/check-registration.mjs`)
+chỉ **nêu** ô vắng chứ không chặn: hồ sơ đã có từ trước trường này được khai bổ sung dần, còn cửa
+chặn thật là bộ dựng giao dịch.
+
+Giá trị đầu do quyền đăng ký đặt một mình lúc đúc beacon, cùng mô hình tin cậy với `governance_ref`;
+đồng thuận quản trị chỉ gác việc **đổi** về sau.
 
 **Đổi khoá = xoay khoá, và đắt như `substrate_flags`:** `app_signer` nằm trong nhóm trường quản trị
 (§6), nên mỗi lần đổi tốn một giao dịch authority ký **kèm đồng thuận quản trị của chính dịch vụ**;

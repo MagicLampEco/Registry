@@ -187,6 +187,9 @@ export function oriLifeConfig(opts: {
   genesisRef: { transaction_id: string; output_index: bigint };
   seedPolicy?: string;
   governanceRef?: string;
+  // Khoá ký vận hành của app (REGISTRATION-STANDARD.md §2.7). Vắng ⟹ chỗ giữ toàn số không,
+  // và bộ dựng từ chối nó (REG-SIGNER) — ví dụ không dựng được giao dịch khi chưa khai khoá thật.
+  appSigner?: { kind: "VerificationKey" | "Script"; hash: string };
 }): PlatformConfig {
   return {
     platformId: asciiToHex("OriLife"),
@@ -208,7 +211,7 @@ export function oriLifeConfig(opts: {
     substrateFlags: 0n,
     // Khoá ký vận hành của app — GIỮ CHỖ trong ví dụ (28 byte không); đội thật điền khoá/script
     // của chính mình (REGISTRATION-STANDARD.md §2.7). Registry không kiểm chữ ký này.
-    appSigner: { kind: "VerificationKey", hash: "00".repeat(28) },
+    appSigner: opts.appSigner ?? { kind: "VerificationKey", hash: "00".repeat(28) },
     ...(opts.seedPolicy !== undefined ? { seedPolicy: opts.seedPolicy } : {}),
     msPerEpoch: opts.msPerEpoch,
     reservedMinAda: opts.reservedMinAda,
