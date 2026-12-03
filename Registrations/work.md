@@ -4,7 +4,7 @@
 |---|---|
 | **Trạng thái hồ sơ** | Nháp — Registry mở sẵn khung, chờ đội dịch vụ điền |
 | **Ngày nộp** | (chưa nộp) |
-| **Ngày cập nhật gần nhất** | 2026-07-29 |
+| **Ngày cập nhật gần nhất** | 2026-12-03 |
 
 ## (a) Nhận dạng dịch vụ
 
@@ -34,7 +34,17 @@ Phần chưa đạt — ghi rõ còn thiếu gì và mốc dự kiến:
 
 ## (c) Tham số kỹ thuật
 
-CHỜ NỘP — xem mẫu bảng trường ở [`template.md`](template.md) mục (c).
+Phần còn lại CHỜ NỘP — xem mẫu bảng trường ở [`template.md`](template.md) mục (c).
+
+### Khoá ký vận hành của app (`app_signer`, chuẩn §2.7)
+
+```json
+"app_signer": { "kind": "VerificationKey", "hash": "df786f5f2c49495ea57fc9b25b9c176237c31c92c0fe5dd087fca7ad" }
+```
+
+- Khoá ed25519 riêng của app, tạo 2026-12-03, chỉ dùng để ký vận hành. Không trùng khoá xác thực DID PhoenixKey của người dùng (P-256, không ký được giao dịch Cardano).
+- `hash` = blake2b-224 của khoá công khai ed25519 32 byte, đúng dạng phần tử của `extra_signatories`.
+- Khoá riêng nằm ở kho khoá vận hành của đội, không ra khỏi đó. Đổi khoá theo §2.7 (giao dịch authority kèm đồng thuận quản trị).
 
 ## (d) Cam kết vận hành
 
@@ -45,3 +55,4 @@ CHỜ NỘP.
 | Ngày | Việc | Kết quả |
 |---|---|---|
 | 2026-07-29 | Mở hồ sơ, rà sơ bộ dấu vết tích hợp trong repo | Có lớp nối PhoenixKey và LampNet ở tầng mã nguồn; **chưa xác minh** kho on-chain và trạng thái MAGIC. |
+| 2026-12-03 | Khai `app_signer` (§2.7) | Khoá ed25519 riêng của app; các mục khác vẫn chờ nộp. |
