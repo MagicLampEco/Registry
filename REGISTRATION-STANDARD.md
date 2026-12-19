@@ -183,17 +183,25 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
   `git -C PhoenixKeyDID/PhoenixKey-Database rev-parse --short b815289e^1`), thứ tự gọi trong
   `IdentityServiceImpl.register` giống `b815289e`. Đo 2026-12-19:
   `git -C PhoenixKeyDID/PhoenixKey-Database diff --stat b815289e^1 b815289e -- src/main/java/com/magiclamp/phoenixkey_db/service/identity`
-  không ra dòng nào; cả lần gộp chỉ đổi `CardanoServiceImpl.java` và thêm `PublishDocumentTxBuildTest.java`.
+  không ra dòng nào; cả lần gộp chỉ đổi `CardanoServiceImpl.java` và thêm `PublishDocumentTxBuildTest.java`
+  (`git -C PhoenixKeyDID/PhoenixKey-Database diff --stat b815289e^1 b815289e` → 2 tệp). Đường đăng hỏng ở
+  `^1` thì chưa đọc riêng: `CardanoServiceImpl` là tệp đổi trong lần gộp đó.
   Hai điều kiện còn lại của hệ quả trên, đo cùng ngày ở `b815289e`. Tx1 commit riêng: `registerPending` mang
-  `@Transactional`, còn `IdentityServiceImpl.register` và `IdentityController` không mang (`git grep -n @Transactional`
-  trên hai tệp đó không ra dòng nào ở phương thức này). Không gì dọn dòng đó: `git grep -n -i 'userRepository.delete\|deleteStale\|purgePending\|expirePending' b815289e -- src/main/java`
+  `@Transactional` và nằm ở bean riêng `RegistrationOutboxHelper`, gọi qua proxy
+  (`registrationOutboxHelper.registerPending` trong `IdentityServiceImpl.register`), nên giao dịch của nó commit khi hàm
+  trả. `IdentityServiceImpl` không có `@Transactional` mức lớp và không dùng `TransactionTemplate`
+  (`git grep -n -E '@Transactional|TransactionTemplate'` trên tệp: khai lớp đứng trước mọi dòng khớp, các dòng khớp
+  đều là mức phương thức và không ở `register`); `IdentityController` không có `@Transactional` nào. Không gì dọn dòng đó: `git grep -n -i 'userRepository.delete\|deleteStale\|purgePending\|expirePending' b815289e -- src/main/java`
   ra 0 dòng — đó chỉ là phép tìm theo bốn tên ấy, không chứng minh không có đường dọn nào khác.
   Vậy, suy từ mã (chưa chạy thật), mỗi lượt `/identity/register` hỏng ở `b815289e` và `b815289e^1` để lại một dòng user `PENDING` không có
   giao dịch trên chuỗi, trừ khi có đường dọn ngoài bốn tên đã tìm. Các bản cũ hơn `b815289e^1`: chưa đo.
   Worker không đăng lại lượt `FAILED`: `CardanoOutboxWorker.retryStalePending` gọi `CardanoOutboxRepository.findStalePending`,
   truy vấn chỉ chọn `status = PENDING`; `PENDING` chỉ là giá trị mặc định của thực thể (`CardanoOutboxEvent`, `status = Status.PENDING`) và giá trị lúc tạo
-  dòng (`CardanoOutboxService`, `.status(CardanoOutboxEvent.Status.PENDING)`); `git grep -n 'setStatus(CardanoOutboxEvent.Status.PENDING' b815289e -- src/main/java`
-  ra 0 dòng, nên không đường nào trong mã đó đưa `FAILED` về `PENDING`.
+  dòng (`CardanoOutboxService`, `.status(CardanoOutboxEvent.Status.PENDING)`). Phép tìm
+  `git grep -n -E 'Status\.PENDING|status *= *.PENDING|SET status' b815289e -- src/main/java src/main/resources`
+  với outbox chỉ ra hai chỗ ghi ấy cộng các chỗ ĐỌC (truy vấn của `CardanoOutboxRepository`,
+  `CardanoOutboxService.isActive`). Phép tìm lọt dạng ghi qua tham số hoá hay builder khác tên, nên kết luận
+  đúng mức là: trong vùng đã quét không thấy đường nào đưa `FAILED` về `PENDING`.
 
   Neo số dòng cũ đã trôi: `DidPhoenixGenerator.java:116-135`, `IdentityServiceImpl.java:98`,
   `CardanoServiceImpl.java:77-81`. Ở `b815289e`, đoạn ấy của `DidPhoenixGenerator.java` là enum
@@ -201,7 +209,7 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
   ấy của `CardanoServiceImpl.java` là đầu hàm `publishDocument`. Nên đoạn này neo theo tên hàm; số dòng chỉ dùng khi đi kèm sha của lần đo.
 
   **Trần đếm theo người hay theo thiết bị đã chứng thực thì không có. Có trần TỐC ĐỘ theo địa chỉ
-  IP hoặc phiên (đoạn này); trên mainnet có thêm cổng vân tay giấy tờ chặn trùng giấy tờ (mỗi giấy tờ một DID nếu bên kiểm trùng giữ luật đó; Knowme có giữ không: `[NEEDS-EVIDENCE]` — bên kiểm trùng là Knowme khi cờ `phoenixkey.knowme.remote.enabled` bật, sổ vân tay trong kho (`hasBinding`, cộng khoá chính ở tầng DB: cột `fp` của bảng `document_fingerprints` khai `VARCHAR(44) PRIMARY KEY` ở `src/main/resources/db/migration/V35__document_fingerprints.sql` @ `PhoenixKeyDID/PhoenixKey-Database@b815289e`; không migration nào sau đó bỏ khoá ấy — phép tìm `DROP CONSTRAINT` và `_pkey` trên bảng này ra 0 dòng xoá khoá, đo 2026-12-19) khi cờ đó tắt; mainnet buộc bật cờ, gạch 1 "Cổng vân tay giấy tờ" dưới; không chặn tổng số; ở mainnet phép kiểm trùng chạy tại Knowme, đoạn sau),
+  IP hoặc phiên (đoạn này); trên mainnet có thêm cổng vân tay giấy tờ chặn trùng giấy tờ (mỗi giấy tờ một DID nếu bên kiểm trùng giữ luật đó; Knowme có giữ không: `[NEEDS-EVIDENCE]` — bên kiểm trùng là Knowme khi cờ `phoenixkey.knowme.remote.enabled` bật, sổ vân tay trong kho (`hasBinding`, cộng khoá chính ở tầng DB: cột `fp` của bảng `document_fingerprints` khai `VARCHAR(44) PRIMARY KEY` ở `src/main/resources/db/migration/V35__document_fingerprints.sql` @ `PhoenixKeyDID/PhoenixKey-Database@b815289e`; không thấy migration nào sau đó bỏ khoá ấy — phép tìm `DROP CONSTRAINT` và `_pkey` trên bảng này ra 0 dòng xoá khoá, và `V90__fingerprint_one_live_row_per_did.sql` (đầu tệp) vẫn dựa vào `fp` là khoá chính; phép tìm lọt dạng `DROP TABLE` rồi tạo lại, đo 2026-12-19) khi cờ đó tắt; mainnet buộc bật cờ, gạch 1 "Cổng vân tay giấy tờ" dưới; không chặn tổng số; ở mainnet phép kiểm trùng chạy tại Knowme, đoạn sau),
   và cổng KYC genesis đòi xác nhận của Knowme (đoạn sau).** Ở `b815289e`: `WebConfig.addInterceptors` gắn `rateLimitInterceptor` cho
   `/**`; `RateLimitInterceptor.preHandle` đếm theo phút, theo `user_did` của phiên
   (`RateLimitProperties.sessionPerMinute`, mặc định 30) hoặc theo IP khi không có phiên
@@ -305,7 +313,7 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
     `/identity/genesis/build`. "Không cần điện thoại" chỉ đứng trong phạm vi phép dò chứng thực
     thiết bị ở trên (bốn tệp, `service/identity`, `service/genesis`; filter và interceptor chỉ nằm
     trong phép quét theo tên API) — ngoài phạm vi ấy: `[NEEDS-EVIDENCE]`. Trong mã đã đọc không có trần tổng số (số dư ví phí là trần ngầm, đoạn chi phí
-    dưới đây; trên đường genesis còn trần chi 24 giờ của dịch vụ tài trợ phí: Feecover có luật L7/L8 áp cho mục đích `genesis_anchor` (đoạn chi phí ngay dưới). `FeecoverGenesisClient.DAILY_CAP_REASON_CODES` — `REPIN_24H_CAP`, `SPONSOR_CLAIM_24H_CAP` — là mã trần đếm lượt của luật L23 và L42, và nhánh ánh xạ chúng chỉ chạy khi mục đích không phải genesis (`!isGenesis(purpose) && isDailyCap(parsed)`, `PhoenixKeyDID/PhoenixKey-Database@b815289e`); lời bác 422 ở đường genesis ra `GENESIS_FEECOVER_REJECTED`. Nên "hàng loạt" ở `/identity/genesis/build` đứng dưới trần lovelace của Feecover chứ không dưới hai mã ấy); tốc độ bị chặn bởi rổ theo phút của `RateLimitInterceptor` —
+    dưới đây; trên đường genesis còn trần chi 24 giờ của dịch vụ tài trợ phí: Feecover có L7 (tổng chi 24 giờ của ví) và L8 (chi 24 giờ của ứng dụng sở hữu mục đích), khai ở chú thích đầu `offchain/src/check_tx.ts` @ `PhoenixKeyDID/Feecover@f21cd7a` (đoạn chi phí ngay dưới); đường gọi từ mục đích `genesis_anchor` tới hai luật đó chưa dò: `[NEEDS-EVIDENCE]`. `FeecoverGenesisClient.DAILY_CAP_REASON_CODES` — `REPIN_24H_CAP`, `SPONSOR_CLAIM_24H_CAP` — là mã trần đếm lượt của luật L23 và L42, và nhánh ánh xạ chúng chỉ chạy khi mục đích không phải genesis (`!isGenesis(purpose) && isDailyCap(parsed)`, `PhoenixKeyDID/PhoenixKey-Database@b815289e`); lời bác 422 ở đường genesis ra `GENESIS_FEECOVER_REJECTED`. Nên "hàng loạt" ở `/identity/genesis/build` đứng dưới trần lovelace của Feecover chứ không dưới hai mã ấy — phía Feecover, `REPIN_24H_CAP` chỉ trả khi mục đích là `wakeme_repin` (L23) và `SPONSOR_CLAIM_24H_CAP` chỉ khi là `sponsor_claim` (L42), xem hàm trả mã trần trong `check_tx.ts` cùng sha); tốc độ bị chặn bởi rổ theo phút của `RateLimitInterceptor` —
     theo IP khi không kèm Bearer, theo DID khi kèm Bearer của một DID đã có (với hai điều kiện
     `[NEEDS-EVIDENCE]` ở đoạn rổ theo phút) — và riêng cửa dựng genesis còn qua
     `GenesisBuildRateLimit.enforce`, 20 lượt/giờ theo IP thô, chạy trên mọi mạng (hàm không đọc
@@ -514,6 +522,10 @@ nên đọc kỹ chỗ này trước khi khai `ID-1` trở lên — nghĩa vụ 
 vụ, sổ không gánh hộ.
 
 ### 2.2 Dùng chung hệ token LAMP · MAGIC · RING · trục `token` — **cổng cứng**
+
+Tên trục giữ chữ `token` cho gọn, nhưng chỉ LAMP và RING là token. MAGIC **không phải token**: nó là
+quyền tiêu dịch vụ, một số kế toán trong datum vault, không chuyển nhượng (bảng ba thành phần ở
+`README.md` của kho `MagicLampEco/MAGIC`). Chữ "token" ở các dòng dưới nói về MAGIC thì đọc theo nghĩa đó.
 
 | Token | Vai trò | Ràng buộc với bên đăng ký |
 |---|---|---|
@@ -813,7 +825,9 @@ Giá trị đầu do quyền đăng ký đặt một mình lúc đúc beacon, c�
 không có cơ chế trễ. Khoá không thuộc tập định danh — đổi khoá vẫn là cùng một dịch vụ. Sổ này
 đăng ký tài nguyên, không đăng ký người tham gia, nên không có trường nào cho DID chủ app.
 Dịch vụ chọn `Script` nên dùng script có hash bất biến theo tổ chức, vì đổi script thì hash đổi và
-hồ sơ phải được cập nhật theo.
+hồ sơ phải được cập nhật theo. Phép thử: tổ chức nâng đời mã on-chain của mình thì hash này có đổi
+không. Script native multisig của các khoá tổ chức thì không đổi; validator nhận tham số theo phiên
+bản, hay nằm trong gói mã sẽ nâng đời, thì đổi.
 
 ---
 
