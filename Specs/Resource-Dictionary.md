@@ -368,8 +368,8 @@ chữ mà ra hai con số khác nghĩa.
 | | anchor theo tier | `orilife-fee/src/tasks.ts` (`defaultAnchorTier`) | Khớp mã **2** |
 | **AladinWork** | token LLM, **tách 4 loại** + USD thật | `Core/budget.js:470-472` | Khớp mã **15–18** |
 | | phí job (nullifier chống thu 2 lần) | `Core/fee-snapshot.js` | Là **service**, §4 |
-| **TigerAgent** | token LLM, **cộng gộp 4 loại thành 1** | `Runtime/crates/tiger-console/src/main.rs:1150-1153` | **Lệch** — §3.2 |
-| | số phiên chạy đồng thời | `.../main.rs:775-798` | Không phải tài nguyên tính phí: là trần bảo vệ hạ tầng |
+| **TigerAgent** | token LLM, **cộng gộp 4 loại thành 1** | `start_run` (đoạn đọc `usage` rồi gọi `accounts.add_usage`) trong `Runtime/crates/tiger-console/src/main.rs` @ `TigerAgent/Runtime@03aca73` | **Lệch** — §3.2 |
+| | số phiên chạy đồng thời | trần `MAX_CONCURRENT` / `MAX_CONCURRENT_USER` (`runslots::RunSlots`) trong `.../main.rs` @ `03aca73` | Không phải tài nguyên tính phí: là trần bảo vệ hạ tầng |
 
 ### 3.2 Xung đột 1 — token LLM: một hệ tách, một hệ gộp
 
@@ -377,7 +377,8 @@ Hai hệ đọc **cùng một khung `result`** của **cùng một CLI**, ra hai
 
 - `AladinWork/Core/budget.js:470-472` giữ riêng bốn trường: `inputTokens`, `outputTokens`,
   `cacheCreationTokens`, `cacheReadTokens`, kèm `costUsd`.
-- `TigerAgent/Runtime/crates/tiger-console/src/main.rs:1150-1153` cộng thẳng cả bốn:
+- `start_run` trong `TigerAgent/Runtime/crates/tiger-console/src/main.rs` @ `TigerAgent/Runtime@03aca73` cộng thẳng cả bốn
+  trước khi gọi `accounts.add_usage`:
   `g("input_tokens") + g("output_tokens") + g("cache_creation_input_tokens") + g("cache_read_input_tokens")`.
 
 Bốn loại token này **không cùng giá** — token đọc-cache rẻ hơn token đầu vào mới nhiều lần
