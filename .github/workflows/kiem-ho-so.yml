@@ -23,6 +23,10 @@ permissions:
 
 jobs:
   kiem:
+    # Hỏng-ĐÓNG với PR từ fork: job chạy trên runner TỰ HOST, và với `pull_request` thì mã của PR
+    # chạy lệnh tuỳ ý trên máy đó (bước `npm ci`, `node tools/…`, `npm test` đều chạy mã trong PR).
+    # PR từ fork không chạy ở đây; `push` vào `main` và PR cùng kho vẫn chạy như cũ.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # Runner tự host trên máy Tiger. Runner GitHub-hosted của org không nhận job (đo 2026-10-26 ở
     # MagicLampEco/MagicSwap: job `ubuntu-latest` kết thúc failure với 0 bước). LAMP và MAGIC đã chạy
     # xanh trên runner Tiger với cùng bộ nhãn này.
