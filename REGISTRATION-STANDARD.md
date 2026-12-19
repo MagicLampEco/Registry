@@ -758,7 +758,10 @@ này, và hình dạng chữ ký ở bảng dưới là đề xuất, chờ bên
 | `Script` | giao dịch có withdrawal từ script có `hash` đó |
 
 `hash` đúng 28 byte (56 hex); độ dài khác bị on-chain từ chối ở cả ba cửa (đăng ký, cập nhật, di
-trú). **Registry không kiểm chữ ký này** — nó chỉ giữ lời khai và ép hình dạng. Không khai thì bộ
+trú). Với `kind` = `Script`, `hash` không được là script của chính hồ sơ hay của Registry —
+`beacon_policy`, `custody_hash`, `seed_policy` của hồ sơ, hoặc script hash của validator `registry`:
+các script đó không có nhánh withdraw nên khoá ký ấy không bao giờ ký được. On-chain từ chối ở cả
+ba cửa; bộ dựng ném `REG-WF` (ba hash của hồ sơ) hoặc `REG-SIGNSELF` (hash của `registry`). **Registry không kiểm chữ ký này** — nó chỉ giữ lời khai và ép hình dạng. Không khai thì bộ
 dựng giao dịch ném lỗi `REG-SIGNER`, không đệm mặc định; hash toàn số không cũng bị bộ dựng từ
 chối (giá trị giữ chỗ chép từ ví dụ — không ai giữ khoá đó). Bộ chấm hồ sơ (`tools/check-registration.mjs`)
 chỉ **nêu** ô vắng chứ không chặn: hồ sơ đã có từ trước trường này được khai bổ sung dần, còn cửa

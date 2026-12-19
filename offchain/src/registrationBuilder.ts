@@ -319,8 +319,9 @@ export function governanceRefDistinct(e: PlatformEntry): boolean {
  * trong đúng 28 byte. Chỉ ép HÌNH DẠNG — Registry không kiểm chữ ký. Kind lạ ⇒ `false`
  * (on-chain không có biến thể thứ ba, nên không có gì để khớp).
  *
- * Nhận CẢ hồ sơ (như on-chain) vì có một loại trừ (#48): `Script(h)` với `h == beacon_policy`
- * ⇒ `false`. Minting policy của Registry không có nhánh withdraw ⇒ app không bao giờ ký được.
+ * Nhận CẢ hồ sơ (như on-chain) vì có loại trừ (#48): `Script(h)` với `h` là `beacon_policy`,
+ * `custody_hash` hoặc `seed_policy` của hồ sơ ⇒ `false`. Ba script đó không có nhánh withdraw
+ * ⇒ app không bao giờ ký được.
  * `VerificationKey` cùng byte thì qua (không gian băm khác). Hash của chính registry: xem
  * `appSignerNotScript`, gọi ở ba builder.
  */
@@ -328,7 +329,11 @@ export function appSignerValid(e: PlatformEntry): boolean {
   const a = e.app_signer;
   if (a.kind === "VerificationKey") return isScriptHash28(a.hash);
   if (a.kind === "Script") {
-    return isScriptHash28(a.hash) && normHex(a.hash) !== normHex(e.beacon_policy);
+    const h = normHex(a.hash);
+    return isScriptHash28(a.hash)
+      && h !== normHex(e.beacon_policy)
+      && h !== normHex(e.custody_hash)
+      && h !== normHex(e.seed_policy);
   }
   return false;
 }

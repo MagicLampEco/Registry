@@ -2001,6 +2001,32 @@ test migrate_app_signer_script_is_beacon_policy_rejected() fail {
   mig_app_signer(Script(beacon_policy))
 }
 
+// 32h. Update ghi `Script(custody_hash)` / `Script(seed_policy)` (fail) — U-MUT qua
+//      `app_signer_valid`. Hai bài tách riêng để mỗi vế đỏ một mình.
+test update_app_signer_script_is_custody_rejected() fail {
+  upd_app_signer(Script(custody_hash))
+}
+
+test update_app_signer_script_is_seed_policy_rejected() fail {
+  upd_app_signer(Script(seed_policy))
+}
+
+// 32i. Di trú ghi `Script(custody_hash)` / `Script(seed_policy)` (fail) — M-MUT.
+test migrate_app_signer_script_is_custody_rejected() fail {
+  mig_app_signer(Script(custody_hash))
+}
+
+test migrate_app_signer_script_is_seed_policy_rejected() fail {
+  mig_app_signer(Script(seed_policy))
+}
+
+// 32j. Đối chứng của 32h/32i: cùng byte nhưng `VerificationKey` (pass) ở cả hai cửa.
+test app_signer_vk_same_bytes_as_custody_ok() {
+  upd_app_signer(VerificationKey(custody_hash)) && upd_app_signer(
+    VerificationKey(seed_policy),
+  ) && mig_app_signer(VerificationKey(custody_hash))
+}
+
 // ═════════════════════════════════════════════════
 // 33. Đột biến nhánh hồi sinh (#48 mục 5a): hồi sinh thuần tuý bằng đồng thuận, KHÔNG
 //     authority, đổi `app_signer` sang khoá KHÁC (VerificationKey → VerificationKey, để

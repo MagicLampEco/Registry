@@ -1157,3 +1157,20 @@ test register_app_signer_external_or_vk_ok() {
     VerificationKey(reg_sh),
   ) && reg_with_app_signer(VerificationKey(beacon_policy))
 }
+
+// 19d. `Script(custody_hash)` (fail) — R-WF: `custody` chỉ có `spend`, không nhánh withdraw.
+test register_app_signer_script_is_custody_rejected() fail {
+  reg_with_app_signer(Script(custody_hash))
+}
+
+// 19e. `Script(seed_policy)` (fail) — R-WF: `custody_seed` chỉ có `mint`.
+test register_app_signer_script_is_seed_policy_rejected() fail {
+  reg_with_app_signer(Script(seed_policy))
+}
+
+// 19f. Đối chứng của 19d/19e: cùng byte nhưng `VerificationKey` (pass).
+test register_app_signer_vk_same_bytes_as_custody_ok() {
+  reg_with_app_signer(VerificationKey(custody_hash)) && reg_with_app_signer(
+    VerificationKey(seed_policy),
+  )
+}

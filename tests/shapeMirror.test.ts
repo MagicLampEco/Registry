@@ -809,6 +809,31 @@ describe("app_signer trỏ script nội bộ — gương on-chain #48", () => {
     expect(entryWellFormed({ ...e, app_signer: sc(BEACON_POLICY) })).toBe(false);
   });
 
+  it("appSignerValid: Script(custody_hash) / Script(seed_policy) ⟹ false; VerificationKey cùng byte ⟹ true", () => {
+    const e = custodialEntry();
+    expect(appSignerValid({ ...e, app_signer: sc(e.custody_hash) })).toBe(false);
+    expect(appSignerValid({ ...e, app_signer: sc(e.seed_policy.toUpperCase()) })).toBe(false);
+    expect(appSignerValid({ ...e, app_signer: vk(e.custody_hash) })).toBe(true);
+    expect(appSignerValid({ ...e, app_signer: vk(e.seed_policy) })).toBe(true);
+    expect(mutableFieldsValid({ ...e, app_signer: sc(e.custody_hash) })).toBe(false);
+  });
+
+  it("planRegister: Script(custody_hash) / Script(seed_policy) ⟹ REG-WF", () => {
+    const reg = (appSigner: { kind: "VerificationKey" | "Script"; hash: string }) => planRegister({
+      config: custodialConfig({ appSigner }),
+      scripts: SCRIPTS,
+      custodyHash: CUSTODY_HASH,
+      seedPolicy: SEED_POLICY,
+      createdEpoch: 10n,
+      timeBucketWindow: WINDOW_10,
+      custodyUtxo: okCustody(custodialConfig({ appSigner })),
+      governanceProof: GOV_PROOF,
+    });
+    expect(() => reg(sc(CUSTODY_HASH))).toThrow(/REG-WF/);
+    expect(() => reg(sc(SEED_POLICY))).toThrow(/REG-WF/);
+    expect(reg(vk(CUSTODY_HASH)).entry.app_signer).toEqual(vk(CUSTODY_HASH));
+  });
+
   it("planRegister: Script(beacon_policy) ⟹ REG-WF; Script(registry_hash) ⟹ REG-SIGNSELF; VK cùng byte qua", () => {
     const reg = (appSigner: { kind: "VerificationKey" | "Script"; hash: string }) => planRegister({
       config: custodialConfig({ appSigner }),
