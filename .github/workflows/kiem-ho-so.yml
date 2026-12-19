@@ -23,6 +23,16 @@ permissions:
 
 jobs:
   kiem:
+    # PR từ fork: job chạy trên runner TỰ HOST, và với `pull_request` mã của PR chạy lệnh tuỳ ý trên
+    # máy đó (`npm ci`, `node tools/…`, `npm test`). Hàng rào KHÔNG đặt bằng `if:` trong tệp này: với
+    # `pull_request`, GitHub đọc workflow từ chính commit của PR, nên fork sửa tệp là gỡ được điều
+    # kiện; còn fork lành thì bị skip, mà job skip báo xanh — cổng kiểm hồ sơ mất đúng ở luồng nộp
+    # chính. Hàng rào là cài đặt của kho: mọi PR fork của người ngoài phải được người giữ kho duyệt
+    # rồi mới chạy. Đo: `gh api repos/MagicLampEco/Registry/actions/permissions/fork-pr-contributor-approval`
+    # → `all_external_contributors` (2026-12-19). Người duyệt đọc TRỌN diff trước khi bấm chạy: mọi tệp
+    # mà job chạy hay nạp đều là đường chạy mã. Ví dụ, không phải danh sách đủ: `.github/`, `tools/`,
+    # `package.json`, `package-lock.json` và `.npmrc` (`npm ci` đọc chúng và chạy script cài đặt của
+    # phụ thuộc), tệp test và `offchain/src/` mà test nạp, cấu hình vitest, tsconfig. Cài đặt này nằm ngoài kho, không máy nào canh nó trôi; đo lại bằng lệnh trên.
     # Runner tự host trên máy Tiger. Runner GitHub-hosted của org không nhận job (đo 2026-10-26 ở
     # MagicLampEco/MagicSwap: job `ubuntu-latest` kết thúc failure với 0 bước). LAMP và MAGIC đã chạy
     # xanh trên runner Tiger với cùng bộ nhãn này.

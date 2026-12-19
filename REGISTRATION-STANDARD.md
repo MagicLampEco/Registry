@@ -76,15 +76,41 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
 
 - **Một người = một DID** là *đích* của hệ danh tính, và là nền chống Sybil mà quyền biểu quyết,
   uy tín, phần thưởng hướng tới. **Mức bảo đảm thật hôm nay thấp hơn đích đó rất nhiều** — đọc §7
-  trước khi thiết kế bất cứ cơ chế nào dựa vào nó. Đo trên mã của ngày đó (Phoenix agent 2026-08-04,
-  Join chuyển tiếp 2026-08-05; mã trên máy đang chạy hôm nay CHƯA ĐO, cuối mục này; cùng lượt đo ấy ghi phép grep chứng thực phần cứng ra 0, còn cùng mẫu tìm ở `b815289e` ra 485 dòng — đoạn "Phép đo ngày 2026-08-04" dưới — chênh do mã đổi hay do cách đo thì chưa rõ, nên độ tin của chính lượt đo ấy cũng chưa chốt): `did:phoenix` mới ép được ở mức chuỗi DID theo lượt đo ấy (chưa tái lập; ở `b815289e` `/identity/register` không đúc anchor, nên câu này chỉ có thể nói về đường đúc anchor) — không đúc trùng anchor cho cùng một chuỗi DID, trên đường mà phép đo ấy chạy (đường nào: dòng dưới); `/identity/register` có ép điều đó hay không: `[NEEDS-EVIDENCE]`;
-  số đo ấy chạy trên đường nào: `[NEEDS-EVIDENCE]`, bằng chứng nghiêng về cả hai phía — số đo nói về đúc trùng anchor, mà `/identity/register` ở `b815289e` không đúc anchor (đoạn "Hai đường tạo DID" dưới đây); nhưng các neo của chính phép đo ấy (`IdentityServiceImpl.java:98`, `CardanoServiceImpl.java:77-81`, 1,2 ADA) trỏ vào mã của đường register; và `PhoenixKeyDID/PhoenixKey-Database#750` gộp 2026-11-17 (`gh pr view 750 --repo PhoenixKeyDID/PhoenixKey-Database --json state,mergedAt` → `MERGED`, `2026-11-17T05:25:56Z`, đo 2026-12-01), sau ngày đo, với thân PR nói mọi lượt đăng tài liệu DID lên Preprod trước đó hỏng mã 5101 — nếu phép đo chạy trên Preprod, và nếu lỗi 5101 đã có từ 2026-08-04 (thân PR chỉ nói "trước đó", không nêu từ lúc nào), thì nó khó đi trọn đường register; thân PR chỉ nêu Preprod, còn lỗi ấy có phụ thuộc mạng hay không thì chưa kiểm, nên lập luận này có thể áp cho cả mạng khác — và mạng của phép đo cũng chưa biết, nên điều này chưa chốt được. Số đo ấy chạy trên mạng nào:
-  `[NEEDS-EVIDENCE]`. Suy từ mã ở `b815289e`, chưa đo trên mã ngày 2026-08-04: đường genesis chỉ ghi
+  trước khi thiết kế bất cứ cơ chế nào dựa vào nó.
+  Phần dưới đo trên mã của hai ngày: Phoenix agent 2026-08-04 và Join chuyển tiếp 2026-08-05. Mã trên
+  máy đang chạy hôm nay CHƯA ĐO (cuối mục này).
+  Lượt đo ấy ghi phép grep chứng thực phần cứng ra 0. Cùng mẫu tìm ở `b815289e` ra 485 dòng (đoạn
+  "Phép đo ngày 2026-08-04" dưới). Chênh do mã đổi hay do cách đo thì chưa rõ, nên độ tin của chính
+  lượt đo ấy cũng chưa chốt.
+  Theo lượt đo ấy, `did:phoenix` mới ép được ở mức chuỗi DID: không đúc trùng anchor cho cùng một chuỗi
+  DID, trên đường mà phép đo ấy chạy. Chưa tái lập. Ở `b815289e` `/identity/register` không đúc anchor,
+  nên câu này chỉ có thể nói về đường đúc anchor. `/identity/register` có ép điều đó hay không:
+  `[NEEDS-EVIDENCE]`.
+  Số đo ấy chạy trên đường nào: `[NEEDS-EVIDENCE]`, bằng chứng nghiêng về cả hai phía. Số đo nói về đúc
+  trùng anchor, mà `/identity/register` ở `b815289e` không đúc anchor (đoạn "Hai đường tạo DID" dưới
+  đây). Nhưng các neo của chính phép đo ấy (`IdentityServiceImpl.java:98`, `CardanoServiceImpl.java:77-81`,
+  1,2 ADA) trỏ vào mã của đường register.
+  Thêm một dữ kiện: `PhoenixKeyDID/PhoenixKey-Database#750` gộp 2026-11-17
+  (`gh pr view 750 --repo PhoenixKeyDID/PhoenixKey-Database --json state,mergedAt` → `MERGED`,
+  `2026-11-17T05:25:56Z`, đo 2026-12-01), sau ngày đo. Thân PR nói mọi lượt đăng tài liệu DID lên Preprod
+  trước đó hỏng mã 5101. Nếu phép đo chạy trên Preprod, và nếu lỗi 5101 đã có từ 2026-08-04 (thân PR chỉ
+  nói "trước đó", không nêu từ lúc nào), thì nó khó đi trọn đường register. Thân PR chỉ nêu Preprod; lỗi
+  ấy có phụ thuộc mạng hay không thì chưa kiểm, nên lập luận này có thể áp cho cả mạng khác. Mạng của
+  phép đo cũng chưa biết, nên điều này chưa chốt được. Số đo ấy chạy trên mạng nào:
+  `[NEEDS-EVIDENCE]`.
+  Suy từ mã ở `b815289e`, chưa đo trên mã ngày 2026-08-04: đường genesis chỉ ghi
   DID sau khi anchor đã xác nhận trên chuỗi (Javadoc `RegistrationOutboxHelper.precheckGenesis`),
   nên nếu số đo ấy chạy trên đường genesis thì dòng chờ của đoạn PR #750 — thuộc
-  `/identity/register` — không lẫn vào nó. Hai cổng
-  mainnet ở `b815289e` (vân tay giấy tờ, KYC genesis) có trước hay sau số đo ấy: `[NEEDS-EVIDENCE]`;
-  mức chặn ở `b815289e` tách theo mạng, xem kết luận cuối mục này. **Mức thiết bị CŨNG chưa
+  `/identity/register` — không lẫn vào nó.
+  Trên nhánh chính, hai cổng mainnet ở `b815289e` (vân tay giấy tờ, KYC genesis) đều vào SAU ngày của số đo ấy; mã mà chính lượt đo chạy có chúng hay không: `[NEEDS-EVIDENCE]` (lượt đo không ghi sha, có thể chạy trên nhánh khác). Đo 2026-12-19 bằng
+  `git -C PhoenixKeyDID/PhoenixKey-Database log --diff-filter=A --format='%h %ad' --date=short b815289e -- <tệp>`
+  và `git … log -S<chuỗi> b815289e -- src/main`, lấy commit sớm nhất: bảng `document_fingerprints`
+  (`V35__document_fingerprints.sql`) `82208fff` 2026-08-11; cờ ép vân tay (`-S requireDocumentFingerprintIfConfigured`)
+  `395fb5b1` 2026-09-05; `GenesisKycGate` và `GenesisKycGateGuard` `7f5b0e34` 2026-10-17;
+  `MainnetRealPersonGenesisGuard` `9d72a180` 2026-11-16. Giới hạn: lượt đo 2026-08-04 không ghi sha mã,
+  nên "sau" so ngày của lượt đo với ngày tác giả (`%ad`) của commit sớm nhất tìm được — ngày tác giả không muộn hơn ngày vào nhánh chính, nên chiều "sau" đứng cho nhánh chính, không cho mã của lượt đo. Các phép tìm dò bảng và chuỗi cờ, không dò đường vân tay qua Knowme từ xa, nên chỉ là đại diện gián tiếp. Chạy lại kèm `--follow` (bắt tệp từng mang tên khác) cho ba tệp mới và `V35__…sql`: cùng commit, cùng ngày.
+  Mức chặn ở `b815289e` tách theo mạng, xem kết luận cuối mục này.
+  **Mức thiết bị CŨNG chưa
   ép**: DID là băm của entropy sinh tại thời điểm gọi chứ không dẫn từ khoá phần cứng hay seed
   (`DidPhoenixGenerator.generate(DidType, Optional, long)`, dòng `RANDOM.nextBytes` trên
   `SecureRandom`); backend chỉ kiểm trùng pubkey nên phép kiểm luôn qua
@@ -155,11 +181,28 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
   đăng hỏng thì nó đánh outbox `FAILED` (`CardanoOutboxService.markFailed`) và ném
   `CARDANO_TX_FAILED`. Ở `b815289e^1` (`346a08bc`, nhánh chính ngay trước lần gộp; đo bằng
   `git -C PhoenixKeyDID/PhoenixKey-Database rev-parse --short b815289e^1`), thứ tự gọi trong
-  `IdentityServiceImpl.register` có giống `b815289e` không: `[NEEDS-EVIDENCE]` (chưa đọc thân hàm ở
-  commit đó). Nếu giống, Tx1 được commit riêng trước lượt đăng, và không gì dọn dòng đó, thì mỗi
-  lượt `/identity/register` hỏng trên mã đó để lại một dòng user `PENDING` không có giao dịch trên
-  chuỗi — suy từ mã, ba điều kiện ấy chưa đo. Các bản cũ hơn `b815289e^1`: chưa đo. Worker có đăng lại
-  lượt `FAILED` hay không: `[NEEDS-EVIDENCE]`.
+  `IdentityServiceImpl.register` giống `b815289e`. Đo 2026-12-19:
+  `git -C PhoenixKeyDID/PhoenixKey-Database diff --stat b815289e^1 b815289e -- src/main/java/com/magiclamp/phoenixkey_db/service/identity`
+  không ra dòng nào; cả lần gộp chỉ đổi `CardanoServiceImpl.java` và thêm `PublishDocumentTxBuildTest.java`
+  (`git -C PhoenixKeyDID/PhoenixKey-Database diff --stat b815289e^1 b815289e` → 2 tệp). Đường đăng hỏng ở
+  `^1` thì chưa đọc riêng: `CardanoServiceImpl` là tệp đổi trong lần gộp đó.
+  Hai điều kiện còn lại của hệ quả trên, đo cùng ngày ở `b815289e`. Tx1 commit riêng: `registerPending` mang
+  `@Transactional` và nằm ở bean riêng `RegistrationOutboxHelper`, gọi qua proxy
+  (`registrationOutboxHelper.registerPending` trong `IdentityServiceImpl.register`), nên giao dịch của nó commit khi hàm
+  trả. `IdentityServiceImpl` không có `@Transactional` mức lớp và không dùng `TransactionTemplate`
+  (`git grep -n -E '@Transactional|TransactionTemplate'` trên tệp: khai lớp đứng trước mọi dòng khớp, các dòng khớp
+  đều là mức phương thức và không ở `register`); `IdentityController` không có `@Transactional` nào; interface `IdentityService` cũng không (khai ở dòng 24, tệp không có `@Transactional`); `registerPending` mang `@Transactional` trơn, tức lan truyền mặc định `REQUIRED`, nên chỉ nhập vào giao dịch ngoài nếu có giao dịch ngoài; `git grep -n -E 'TransactionInterceptor|tx:advice|NameMatchTransactionAttributeSource' b815289e -- src/main` ra 0 dòng, tức không có advice giao dịch khai tay. Không gì dọn dòng đó: `git grep -n -i 'userRepository.delete\|deleteStale\|purgePending\|expirePending' b815289e -- src/main/java`
+  ra 0 dòng — đó chỉ là phép tìm theo bốn tên ấy, không chứng minh không có đường dọn nào khác.
+  Vậy, suy từ mã (chưa chạy thật), mỗi lượt `/identity/register` hỏng ở `b815289e` để lại một dòng user `PENDING` không có
+  giao dịch trên chuỗi, trừ khi có đường dọn ngoài bốn tên đã tìm. Ở `b815289e^1` chưa kết luận: đường đăng hỏng của
+  `CardanoServiceImpl` ở đó chưa đọc, nếu nó không ném lỗi thì `register` không dừng sau Tx1. Các bản cũ hơn: chưa đo.
+  Trong vùng đã quét (dưới đây), Worker không đăng lại lượt `FAILED`: `CardanoOutboxWorker.retryStalePending` gọi `CardanoOutboxRepository.findStalePending`,
+  truy vấn chỉ chọn `status = PENDING`; `PENDING` chỉ là giá trị mặc định của thực thể (`CardanoOutboxEvent`, `status = Status.PENDING`) và giá trị lúc tạo
+  dòng (`CardanoOutboxService`, `.status(CardanoOutboxEvent.Status.PENDING)`). Phép tìm
+  `git grep -n -E 'Status\.PENDING|status *= *.PENDING|SET status' b815289e -- src/main/java src/main/resources`
+  với outbox chỉ ra hai chỗ ghi ấy cộng các chỗ ĐỌC (truy vấn của `CardanoOutboxRepository`,
+  `CardanoOutboxService.isActive`). Phép tìm lọt dạng ghi qua tham số hoá hay builder khác tên, nên kết luận
+  đúng mức là: trong vùng đã quét không thấy đường nào đưa `FAILED` về `PENDING`.
 
   Neo số dòng cũ đã trôi: `DidPhoenixGenerator.java:116-135`, `IdentityServiceImpl.java:98`,
   `CardanoServiceImpl.java:77-81`. Ở `b815289e`, đoạn ấy của `DidPhoenixGenerator.java` là enum
@@ -167,7 +210,7 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
   ấy của `CardanoServiceImpl.java` là đầu hàm `publishDocument`. Nên đoạn này neo theo tên hàm; số dòng chỉ dùng khi đi kèm sha của lần đo.
 
   **Trần đếm theo người hay theo thiết bị đã chứng thực thì không có. Có trần TỐC ĐỘ theo địa chỉ
-  IP hoặc phiên (đoạn này); trên mainnet có thêm cổng vân tay giấy tờ chặn trùng giấy tờ (mỗi giấy tờ một DID nếu bên kiểm trùng giữ luật đó; Knowme có giữ không: `[NEEDS-EVIDENCE]` — bên kiểm trùng là Knowme khi cờ `phoenixkey.knowme.remote.enabled` bật, sổ vân tay trong kho (`hasBinding`, cộng khoá chính trên cột vân tay ở tầng DB) khi cờ đó tắt; mainnet buộc bật cờ, gạch 1 "Cổng vân tay giấy tờ" dưới; không chặn tổng số; ở mainnet phép kiểm trùng chạy tại Knowme, đoạn sau),
+  IP hoặc phiên (đoạn này); trên mainnet có thêm cổng vân tay giấy tờ chặn trùng giấy tờ (mỗi giấy tờ một DID nếu bên kiểm trùng giữ luật đó; Knowme có giữ không: `[NEEDS-EVIDENCE]` — bên kiểm trùng là Knowme khi cờ `phoenixkey.knowme.remote.enabled` bật, sổ vân tay trong kho (`hasBinding`, cộng khoá chính ở tầng DB: cột `fp` của bảng `document_fingerprints` khai `VARCHAR(44) PRIMARY KEY` ở `src/main/resources/db/migration/V35__document_fingerprints.sql` @ `PhoenixKeyDID/PhoenixKey-Database@b815289e`; không thấy migration nào sau đó bỏ khoá ấy — phép tìm `DROP CONSTRAINT` và `_pkey` trên bảng này ra 0 dòng xoá khoá, và `V90__fingerprint_one_live_row_per_did.sql` (đầu tệp) vẫn dựa vào `fp` là khoá chính; phép tìm lọt dạng `DROP TABLE` rồi tạo lại, đo 2026-12-19) khi cờ đó tắt; mainnet buộc bật cờ, gạch 1 "Cổng vân tay giấy tờ" dưới; không chặn tổng số; ở mainnet phép kiểm trùng chạy tại Knowme, đoạn sau),
   và cổng KYC genesis đòi xác nhận của Knowme (đoạn sau).** Ở `b815289e`: `WebConfig.addInterceptors` gắn `rateLimitInterceptor` cho
   `/**`; `RateLimitInterceptor.preHandle` đếm theo phút, theo `user_did` của phiên
   (`RateLimitProperties.sessionPerMinute`, mặc định 30) hoặc theo IP khi không có phiên
@@ -217,7 +260,7 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
   giá trị lạ, vì `MainnetRealPersonGenesisGuard` chỉ miễn khi CẢ HAI nguồn là mạng thử — mà cổng KYC
   khác `enforce` hoặc cờ vân tay không bật (đoạn sau hai cổng):
 
-  1. **Cổng vân tay giấy tờ — một giấy tờ gắn một PersonDID nếu bên kiểm trùng giữ luật đó — Knowme khi cờ `phoenixkey.knowme.remote.enabled` bật, sổ vân tay trong kho (`hasBinding`, cộng khoá chính trên cột vân tay ở tầng DB) khi cờ đó tắt — chọn bên ở `RegistrationOutboxHelper.fingerprintBound`; mainnet buộc bật cờ qua `MainnetRealPersonGenesisGuard` (cổng KYC phải `enforce`) và `GenesisKycGateGuard` (`enforce` mà cờ tắt thì máy chủ không khởi động), ở `b815289e` (trạng thái chờ-gộp vẫn bị bác, chỉ đổi mã lỗi).** Ở `b815289e`, `RegistrationOutboxHelper.java:331-335` và `:579-582` vẫn ném `fingerprintBoundOrPendingMerge`; chờ-gộp chỉ đổi mã từ 2008 sang `DID_MERGE_PENDING_SAME_PERSON` 5295 (`ErrorCode.java:3583`). `DocumentFingerprintRequirement`
+  1. **Cổng vân tay giấy tờ — một giấy tờ gắn một PersonDID nếu bên kiểm trùng giữ luật đó — Knowme khi cờ `phoenixkey.knowme.remote.enabled` bật, sổ vân tay trong kho (`hasBinding`, cộng khoá chính `document_fingerprints.fp` ở tầng DB — neo ở đoạn trần tốc độ phía trên) khi cờ đó tắt — chọn bên ở `RegistrationOutboxHelper.fingerprintBound`; mainnet buộc bật cờ qua `MainnetRealPersonGenesisGuard` (cổng KYC phải `enforce`) và `GenesisKycGateGuard` (`enforce` mà cờ tắt thì máy chủ không khởi động), ở `b815289e` (trạng thái chờ-gộp vẫn bị bác, chỉ đổi mã lỗi).** Ở `b815289e`, `RegistrationOutboxHelper.java:331-335` và `:579-582` vẫn ném `fingerprintBoundOrPendingMerge`; chờ-gộp chỉ đổi mã từ 2008 sang `DID_MERGE_PENDING_SAME_PERSON` 5295 (`ErrorCode.java:3583`). `DocumentFingerprintRequirement`
      quyết cờ `phoenixkey.knowme.require-document-fingerprint`: khai `true`/`false` thì theo khai, khai giá trị khác thì BẬT (hỏng-đóng, `DocumentFingerprintRequirement.resolve`); để trống
      (mặc định trong `application.yml`) thì BẬT, trừ khi CẢ `CARDANO_NETWORK` lẫn
      `phoenixkey.cardano.network` đều là mạng thử — thiếu một nguồn khai mạng thì tính như mainnet.
@@ -271,7 +314,7 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
     `/identity/genesis/build`. "Không cần điện thoại" chỉ đứng trong phạm vi phép dò chứng thực
     thiết bị ở trên (bốn tệp, `service/identity`, `service/genesis`; filter và interceptor chỉ nằm
     trong phép quét theo tên API) — ngoài phạm vi ấy: `[NEEDS-EVIDENCE]`. Trong mã đã đọc không có trần tổng số (số dư ví phí là trần ngầm, đoạn chi phí
-    dưới đây; trên đường genesis còn trần chi theo ngày của dịch vụ tài trợ phí nếu có — `FeecoverGenesisClient` có mã lý do trần 24 giờ, áp cho mục đích genesis hay không: `[NEEDS-EVIDENCE]`, nên "hàng loạt" ở `/identity/genesis/build` đứng dưới điều kiện đó); tốc độ bị chặn bởi rổ theo phút của `RateLimitInterceptor` —
+    dưới đây; dịch vụ tài trợ phí còn trần chi 24 giờ: Feecover có L7 (tổng chi 24 giờ của ví) và L8 (chi 24 giờ của ứng dụng sở hữu mục đích), khai ở chú thích đầu `offchain/src/check_tx.ts` @ `PhoenixKeyDID/Feecover@f21cd7a` (đoạn chi phí ngay dưới); trong `checkTx` cùng sha, L7 xét mọi giao dịch và L8 xét mọi giao dịch có khai mục đích, không lọc theo tên mục đích — nên lượt `genesis_anchor` đi qua `checkTx` thì chịu cả hai; máy chủ có luôn gửi lượt genesis qua `checkTx` hay không: `[NEEDS-EVIDENCE]`. `FeecoverGenesisClient.DAILY_CAP_REASON_CODES` — `REPIN_24H_CAP`, `SPONSOR_CLAIM_24H_CAP` — là mã trần đếm lượt của luật L23 và L42, và nhánh ánh xạ chúng chỉ chạy khi mục đích không phải genesis (`!isGenesis(purpose) && isDailyCap(parsed)`, `PhoenixKeyDID/PhoenixKey-Database@b815289e`); lời bác 422 ở đường genesis ra `GENESIS_FEECOVER_REJECTED`. Nên "hàng loạt" ở `/identity/genesis/build` không đứng dưới hai mã ấy; nó đứng dưới trần lovelace L7/L8 khi đi qua `checkTx` (ở trên) — phía Feecover, `REPIN_24H_CAP` chỉ trả khi mục đích là `wakeme_repin` (L23) và `SPONSOR_CLAIM_24H_CAP` chỉ khi là `sponsor_claim` (L42), xem hàm trả mã trần trong `check_tx.ts` cùng sha); tốc độ bị chặn bởi rổ theo phút của `RateLimitInterceptor` —
     theo IP khi không kèm Bearer, theo DID khi kèm Bearer của một DID đã có (với hai điều kiện
     `[NEEDS-EVIDENCE]` ở đoạn rổ theo phút) — và riêng cửa dựng genesis còn qua
     `GenesisBuildRateLimit.enforce`, 20 lượt/giờ theo IP thô, chạy trên mọi mạng (hàm không đọc
@@ -332,8 +375,12 @@ Nguồn: whitepaper §8 bước 2 (*"định danh qua PhoenixKey (hoặc danh t�
 
   Người tạo DID không trả ADA ở đường nào, nên chi phí không chặn được người tạo. Phí giao dịch
   (và min-ADA khoá ở script trên đường genesis) do phía hệ trả; tạo DID hàng loạt vì thế còn là
-  đường rút ví phí đó, và số dư ví ấy là một trần ngầm — ai giữ ví, có trần chi theo ngày không
-  (`FeecoverGenesisClient` trên đường genesis): `[NEEDS-EVIDENCE]`. Cửa `/identity/register`
+  đường rút ví phí đó, và số dư ví ấy là một trần ngầm. Ai giữ ví: `[NEEDS-EVIDENCE]`. Trần chi theo
+  ngày có trong mã Feecover, không ở `FeecoverGenesisClient`; nó có ép lên lượt genesis hay không thì đường gọi chưa dò (`[NEEDS-EVIDENCE]`, đoạn trên): mục đích `genesis_anchor` thuộc
+  ứng dụng `phoenixkey` (`offchain/src/config.ts`), và `offchain/src/check_tx.ts` có luật L7 (tổng chi
+  24 giờ) cùng L8 (chi 24 giờ của riêng ứng dụng sở hữu mục đích); `APP_CAP_24H_LOVELACE` đặt
+  `phoenixkey` = 7 000 tADA (giá trị mạng thử; mức mainnet chưa thấy) — tất cả ở `PhoenixKeyDID/Feecover@f21cd7a`, đo 2026-12-19. Dịch vụ đang
+  chạy có đúng giá trị ấy không: `[NEEDS-EVIDENCE]`. Cửa `/identity/register`
   mặc định BẬT: giá trị mặc định đặt ở
   `IdentityController` qua `@Value("${phoenixkey.identity.legacy-register-enabled:true}")`, và
   `application.yml` lặp mặc định đó
@@ -476,6 +523,10 @@ nên đọc kỹ chỗ này trước khi khai `ID-1` trở lên — nghĩa vụ 
 vụ, sổ không gánh hộ.
 
 ### 2.2 Dùng chung hệ token LAMP · MAGIC · RING · trục `token` — **cổng cứng**
+
+Tên trục giữ chữ `token` cho gọn, nhưng chỉ LAMP và RING là token. MAGIC **không phải token**: nó là
+quyền tiêu dịch vụ, một số kế toán trong datum vault, không chuyển nhượng (bảng ba thành phần ở
+`README.md` của kho `MagicLampEco/MAGIC@d538c45f`). Chữ "token" ở các dòng dưới nói về MAGIC thì đọc theo nghĩa đó.
 
 | Token | Vai trò | Ràng buộc với bên đăng ký |
 |---|---|---|
@@ -774,6 +825,11 @@ Giá trị đầu do quyền đăng ký đặt một mình lúc đúc beacon, c�
 (§6), nên mỗi lần đổi tốn một giao dịch authority ký **kèm đồng thuận quản trị của chính dịch vụ**;
 không có cơ chế trễ. Khoá không thuộc tập định danh — đổi khoá vẫn là cùng một dịch vụ. Sổ này
 đăng ký tài nguyên, không đăng ký người tham gia, nên không có trường nào cho DID chủ app.
+Dịch vụ chọn `Script` nên dùng script có hash bất biến theo tổ chức, vì đổi script thì hash đổi và
+hồ sơ phải được cập nhật theo. Phép thử: tổ chức nâng đời mã on-chain của mình thì hash này có đổi
+không. Script native multisig của các khoá tổ chức thì không đổi khi nâng đời mã, nhưng đổi khi thay một
+khoá thành viên hay đổi ngưỡng m-of-n — mỗi lần như vậy là một lần xoay khoá ở trên; validator nhận
+tham số theo phiên bản, hay nằm trong gói mã sẽ nâng đời, thì đổi cả khi nâng đời.
 
 ---
 
@@ -1447,7 +1503,7 @@ không lấy từ sổ này. Thiết kế nào đặt trọng lượng an toàn 
 | **Hai thẩm quyền khác nhau** | "Quyền đăng ký" thực ra là hai: quyền gộp thay đổi vào repo này (bước 0) và khoá ký `registry_authority` on-chain (bước 2). Lộ trình nhiều chữ ký hiện chỉ nói tới cái thứ hai. | Cả hai đều phải siết trước mainnet. Một hồ sơ được gộp vào repo là bằng chứng xã hội "đã đăng ký vào hệ", dùng thuyết phục người dùng ngoài, dù chưa từng có beacon nào trên chuỗi. |
 | Tính duy nhất `platform_id` | Bảo đảm bằng **kỷ luật ký**, không bằng mật mã | Bên định tuyến phí phải tự kiểm trùng, không được tin sổ một cách mù quáng. |
 | Neo biên nhận thu phí | Chưa neo on-chain | Không được dùng số liệu thu phí tự khai để cấp uy tín hay quyền biểu quyết — xem hạng `EV-0` ở §3. |
-| Tính duy nhất một-người-một-DID | `did:phoenix` mới ép ở mức chuỗi DID theo lượt đo 2026-08-04 (chưa tái lập), và phép đo ngày 2026-08-04 chạy trên đường nào: `[NEEDS-EVIDENCE]` — bằng chứng hai chiều, ghi ở mục *Một người = một DID* đầu tài liệu; đường `/identity/register` có ép mức đó hay không: `[NEEDS-EVIDENCE]`. **Mức người và cả mức thiết bị đều chưa ép** — dẫn chứng ở §2.1. Ở `b815289e`, cổng vân tay giấy tờ chặn trùng giấy tờ (mỗi giấy tờ một DID nếu bên kiểm trùng giữ luật đó — Knowme khi cờ remote bật, sổ trong kho khi tắt — `[NEEDS-EVIDENCE]`, §2.1; không chặn tổng số): mainnet buộc nó ở cả ba cửa công khai tạo PersonDID đã đo, và ở mainnet phép kiểm trùng chạy tại Knowme (§2.1) (các đường khác ngoài phép đo, §2.1); trừ các nhóm miễn. Cổng KYC chỉ ở đường genesis (trừ vòng sáng lập do admin duyệt) và đòi xác nhận của Knowme; nó có chặn số lượng hay không là `[NEEDS-EVIDENCE]` (§2.1). `/identity/register` không qua KYC, và ở đó vân tay là lời tự khai. Mạng thử khai tường minh, không đặt ba biến cổng, thì cờ bắt buộc vân tay tắt và cổng khởi động không đòi KYC `enforce` (kiểm trùng vân tay vẫn chạy khi lượt gọi kèm vân tay; trần tốc độ vẫn chạy); không đặt `CARDANO_NETWORK` thì `DocumentFingerprintRequirement` và `MainnetRealPersonGenesisGuard` coi là mainnet (kết nối chuỗi vẫn `preprod`); chế độ cổng KYC không đổi theo mạng — mặc định `off` (`PHOENIXKEY_GENESIS_KYC_GATE_MODE:off` ở `application.yml`, `b815289e`) — nên máy chủ không khởi động nếu cổng KYC chưa đặt `enforce`, cờ vân tay không bật, hoặc cổng KYC `enforce` mà cờ Knowme remote tắt, hoặc cổng KYC khác `off` mà thiếu gốc URL hay khoá nội bộ của Knowme (`GenesisKycGateGuard`, mọi mạng) — kết luận tách theo mạng ở §2.1. Trong kho này vân tay giấy tờ chặn theo số số giấy tờ đúng khuôn khai được (nếu bên kiểm trùng giữ luật mỗi giấy tờ một DID), không chứng minh một người một DID; Knowme có kiểm thêm không: `[NEEDS-EVIDENCE]`. Chủ dự án đã chốt "một người = một DID" là **yêu cầu cứng** (2026-08-06). Hình dạng tầng personhood: `PhoenixKey-Knowme-Math.md` §4.2 @ `ca13914` — một **tập mệnh đề** (`Attestation` có `kind` + `family`), không phải một thang số; cổng năng lực `can(d, c, τ)` hỏng-đóng, không nhánh mặc định. Hai bất biến ở đó quyết trực tiếp dòng này: **I-KNOW-17** — năng lực nhạy đòi mệnh đề từ **≥ 2 family**, đếm family chứ không đếm mệnh đề; và **I-KNOW-19** — tạo DID **không** đòi mệnh đề nào, năng lực mới bị khoá. Cũng ở đó (§4.2.4): mở khoá bằng sinh trắc trên máy thuộc family `PossessionDevice`, **không** phải bằng chứng thân thể, và mẫu sinh trắc **không so chéo máy**. Hệ quả cho dòng này: chưa family nào ở §4.2 phát biểu "một người chỉ có một DID trên toàn cầu", và §4.2.7 ghi rõ family `Embodiment` hôm nay **chưa nhà nào cấp được**. ⚠ Bản trước của ô này chép tập `{ did-chain, hardware-rooted-key, person-in-jurisdiction(…) }` từ một thư trao đổi 2026-08-14 — tập đó **đã bị §4.2 thay**, đừng chép lại. | Đừng dựng cơ chế chống Sybil dựa trên "hai DID phân biệt" — một máy ký chéo cho chính nó bằng script được. Rào kinh tế đỡ được **một phần**, không phải tất cả — đọc kỹ ranh giới này. Ràng buộc: phần thưởng phát ra mỗi epoch phải bị chặn trên bởi một phần **nhỏ hơn 1** của lượng MAGIC thực bị tiêu cùng epoch, phần dư về Treasury. Nó làm kẻ **tự tạo cầu giả** để farm luôn lỗ, kể cả khi tạo được vô hạn DID. Nhưng nó **im lặng** trước đường thứ hai: **không đốt gì cả, chỉ khai CUNG để lấy phần của lượng người khác đã đốt** — đường đó có lợi nhuận dương với mọi tỉ phần và mọi hệ số, và chỉ chặn được bằng biên nhận do bên **không hưởng lợi** ký, thách thức có phát hiện thật, và cổng DID cho node. Chứng minh và phản ví dụ: [`bench/DOI-CHIEU.md`](bench/DOI-CHIEU.md) §1. |
+| Tính duy nhất một-người-một-DID | Mức người và cả mức thiết bị đều **chưa ép**. Dẫn chứng, từng điểm `[NEEDS-EVIDENCE]`, kết luận tách theo mạng và phép đo ngày 2026-08-04 chỉ ghi ở §2.1, mục *Một người = một DID*; ô này không chép lại để hai bản không lệch nhau. Chủ dự án đã chốt "một người = một DID" là **yêu cầu cứng** (2026-08-06). Hình dạng tầng personhood: `PhoenixKey-Knowme-Math.md` §4.2 @ `ca13914` — một **tập mệnh đề** (`Attestation` có `kind` + `family`), không phải một thang số; cổng năng lực `can(d, c, τ)` hỏng-đóng, không nhánh mặc định. Hai bất biến ở đó quyết trực tiếp dòng này: **I-KNOW-17** — năng lực nhạy đòi mệnh đề từ **≥ 2 family**, đếm family chứ không đếm mệnh đề; và **I-KNOW-19** — tạo DID **không** đòi mệnh đề nào, năng lực mới bị khoá. Cũng ở đó (§4.2.4): mở khoá bằng sinh trắc trên máy thuộc family `PossessionDevice`, **không** phải bằng chứng thân thể, và mẫu sinh trắc **không so chéo máy**. Hệ quả cho dòng này: chưa family nào ở §4.2 phát biểu "một người chỉ có một DID trên toàn cầu", và §4.2.7 ghi rõ family `Embodiment` hôm nay **chưa nhà nào cấp được**. ⚠ Bản trước của ô này chép tập `{ did-chain, hardware-rooted-key, person-in-jurisdiction(…) }` từ một thư trao đổi 2026-08-14 — tập đó **đã bị §4.2 thay**, đừng chép lại. | Đừng dựng cơ chế chống Sybil dựa trên "hai DID phân biệt" — một máy ký chéo cho chính nó bằng script được. Rào kinh tế đỡ được **một phần**, không phải tất cả — đọc kỹ ranh giới này. Ràng buộc: phần thưởng phát ra mỗi epoch phải bị chặn trên bởi một phần **nhỏ hơn 1** của lượng MAGIC thực bị tiêu cùng epoch, phần dư về Treasury. Nó làm kẻ **tự tạo cầu giả** để farm luôn lỗ, kể cả khi tạo được vô hạn DID. Nhưng nó **im lặng** trước đường thứ hai: **không đốt gì cả, chỉ khai CUNG để lấy phần của lượng người khác đã đốt** — đường đó có lợi nhuận dương với mọi tỉ phần và mọi hệ số, và chỉ chặn được bằng biên nhận do bên **không hưởng lợi** ký, thách thức có phát hiện thật, và cổng DID cho node. Chứng minh và phản ví dụ: [`bench/DOI-CHIEU.md`](bench/DOI-CHIEU.md) §1. |
 | **Xếp hạng khám phá** | Whitepaper §8 bước 3 hứa *"thứ hạng tính theo **số người thật độc lập đã dùng**"*. Mệnh đề đó **chưa hiện thực được** vì nó cần đúng tầng personhood ở dòng trên. | Đây là chỗ **tiền không thay được danh tính**: rào kinh tế làm kẻ farm lỗ tiền, nhưng không làm thứ hạng đúng. Một bên chịu lỗ vẫn mua được thứ hạng. Mọi thứ hạng công bố trước khi có personhood đều theo một trục khác với trục đã hứa. |
 | **Trần phần trăm đếm HỒ SƠ, không đếm NGƯỜI** | Mọi trần dạng *"mỗi bên tối đa X%"* trong hệ áp trên `platform_id`. Sổ này là nơi duy nhất biết có bao nhiêu định danh tồn tại, và tập từ chối ở §5 là tập **ĐÓNG ba mã** — không mã nào là "cùng chủ đã có hồ sơ". §5 còn nói rõ cạnh tranh với thành phần sẵn có **không** phải lý do từ chối, và hồ sơ khai đúng thì quyền đăng ký **buộc phải ký**. ⇒ Người duyệt hôm nay **không có quyền** dừng hồ sơ thứ năm của cùng một đội, chứ không phải không có ý chí. Trục tuỳ chọn `ownership` (§2.5) và phép gom cụm trong bộ chấm làm cụm ấy **hiện ra**, nhưng hiện ra không phải chặn lại. **Đã chốt cách xử**: không mở tập từ chối, không bắt buộc khai — khai được **trả bằng hạng `L3`**, tức đúng hạng cấp uy tín và quyền biểu quyết mà việc chẻ hồ sơ nhân lên được. Ai không muốn khai thì niêm yết tới `L2` như cũ. | Trần thực của một chủ có `k` hồ sơ là `min(100%, k · X%)` — với X = 30 thì **bốn hồ sơ là trần biến mất**. Nặng hơn: nếu cơ chế chia dùng trọng số lõm `V^r` (`r < 1`) — hình dạng dựng lên để chống độc chiếm — thì cùng một lượng hoạt động chẻ làm `k` phần cho `V^r · k^(1−r)`; với `r = 0,7` chẻ 4 được **1,52×**, chẻ 10 được **2,00×**, không bơm thêm gì. **Độ lớn — bản trước thiếu, và thiếu chỗ này là đọc sai kết luận:** lợi biên của hồ sơ thứ `k+1` luôn **dương** nhưng **giảm như `k^(−0,7)`** — bước từ 1 lên 2 được `+23,1%` trọng số, bước từ 10 lên 11 chỉ còn `+5,8%`, tức **một phần tư** bước đầu. Nên điểm dừng nội tại **có** tồn tại: nó ở chỗ lợi biên rơi xuống dưới chi phí mở thêm một hồ sơ. Điều đáng lo không phải "không có điểm dừng" mà là **điểm dừng nằm quá xa**: chi phí thật của một hồ sơ nữa (một tệp `.md`, một beacon, min-ADA) nhỏ hơn lợi biên ấy nhiều bậc. Chặn thật đang đến từ **sàn bụi** của bên chia thưởng, và sàn đó cấp giấy phép chẻ **theo cỡ**: với sàn `0,5%` một chủ nắm `0,5%` chẻ được `9` mảnh (`2,40%` → `4,54%`), chủ nắm `10%` chẻ được `90` mảnh (`17,7%` → `45,3%`), chủ nắm `30%` chẻ được `141` mảnh (`35,6%` → `70,9%`) — càng lớn càng chẻ được nhiều, đúng ngược chiều thứ một cái trần định làm. Và vì trần `30%` đếm theo `app_id`, `k` mảnh mỗi mảnh dưới `30%` thì trần **không chạm vào đâu cả**. Tài liệu nào nói trần 30% đang bảo vệ cái gì đó là **nói mạnh hơn thực tế**. (Số dựng lại được: `r = 0,7`, một chủ chiếm phần `s` chẻ đều `k` mảnh, phần còn lại của hệ gộp làm một.) ⚠ **Mọi số ở ô này là CẬN TRÊN, không phải giá trị đúng cho mọi cách chẻ** (nhà MAGIC nêu 2026-09-01): chúng dựng trên giả thiết chẻ **đều** — mỗi mảnh nhận đúng `V/k` — cộng dạng `W ∝ V^p · n^q`. Chẻ **không đều** thì bất đẳng thức vẫn cùng chiều nhưng hệ số **nhỏ hơn**. Nói ra vì nó cắt cả hai đường đọc sai: đừng trích các số này như mức lợi kẻ chẻ hồ sơ **sẽ** đạt (nó là mức tốt nhất họ **có thể** đạt), và cũng đừng đọc "cận trên" thành "phóng đại" — cận trên là thứ một cái trần phải chịu được. |
 | R-BIND kiểm được gì | R-BIND chỉ kiểm entry **tự nhất quán**: `seed_policy`, `instance_id`, `custody_hash` đều lấy từ chính hồ sơ khai. Kiểm bằng thực thi 2026-08-04: một kho tự dựng hoàn toàn vẫn qua được. | Cổng thật lúc đăng ký là chữ ký authority, không phải R-BIND. Bên định tuyến phí **bắt buộc** tự đối soát kho. |
