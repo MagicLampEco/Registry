@@ -58,3 +58,41 @@ builder. Lý do: trường này **bất biến**, khai sai một lần là sai v
 ## Env
 
 Xem `.env.example` (đặt `.env` ở **gốc repo Registry**, không phải trong thư mục này).
+Mạng mặc định là **Preprod**.
+
+### Cổng API chuỗi
+
+Không có URL mặc định. Đặt đủ ba biến, hoặc để trống cả bốn (= chế độ KHÔ):
+
+| Biến | Nghĩa |
+|---|---|
+| `CHAIN_API_KIND` | `koios` hoặc `blockfrost`. Khuôn `blockfrost` dùng cho mọi cổng cùng khuôn (gồm cổng nội bộ Cnode) |
+| `CHAIN_API_BASE_URL` | URL gốc, bắt buộc `https://` |
+| `CHAIN_API_NETWORK` | mạng cổng phục vụ: `preview` · `preprod` · `mainnet`. Lệch với `NETWORK` thì script DỪNG (`CHAIN-API-MISMATCH`) |
+| `CHAIN_API_KEY` | bắt buộc với `blockfrost`, tuỳ chọn với `koios` |
+
+Biến cũ `BLOCKFROST_KEY` không còn được đọc; còn đặt thì script báo `CHAIN-API-OLD` thay vì lặng lẽ bỏ qua.
+
+## E2E Preprod
+
+```bash
+npm run e2e-preprod              # CHỈ DỰNG: dựng cả chuỗi tx nối nhau, đánh giá script cục bộ, không ký, không gửi
+npm run e2e-preprod -- --submit  # ký + gửi các bước HỢP LỆ, chờ xác nhận từng bước
+```
+
+Cần: `NETWORK=Preprod`, `CHAIN_API_*`, `WALLET_SEED`. Tuỳ chọn: `E2E_PLATFORM_ID` (phải bắt đầu
+bằng `e2e-test-`). Kết quả ghi vào `e2e-preprod-result.json` (gitignored): mỗi bước có builder,
+người ký, kỳ vọng, chốt validator, kết quả, tx hash, link cardanoscan, lỗi.
+
+- **Bước tấn công không bao giờ được gửi**, ở cả hai chế độ: tx trượt phase-2 mà lên chuỗi thì
+  mất collateral. Bằng chứng "bị từ chối" là lần đánh giá UPLC lúc dựng. Lỗi không mang dấu
+  đánh giá script được ghi `BUILD-ERROR`, không được tính là validator từ chối.
+- **Bước "gap"** là việc sổ quyết định ghi validator cố ý không chặn (trùng `platform_id` khi
+  authority ký, CONTRACT §3.2; di trú tới đích không tiêu được). `app_signer` trỏ script nội bộ
+  từng là gap (#48), nay bị chặn (#50) và là bước tấn công.
+  Kỳ vọng hiện tại là được nhận; bị từ chối thì ghi `GAP-CLOSED` để cập nhật sổ.
+- **Kho và cổng quản trị là native script giả**, suy từ `WALLET_SEED` (account 0 = authority,
+  account 1 = khoá quản trị). R-BIND chỉ kiểm tự nhất quán giữa hồ sơ và ô kho, nên kho giả
+  đi qua đúng các chốt mà kho Treasury thật đi qua. E2E này KHÔNG chứng minh gì về Treasury.
+- **Ô hồ sơ khoá min-ADA vĩnh viễn** sau E2E: beacon cấm đốt, `Retired` cấm `UpdateEntry`.
+  Ô kho giả và ô quản trị thu hồi được.
