@@ -6,7 +6,7 @@ Mọi platform, ứng dụng hay dịch vụ muốn hoạt động trong hệ si
 đăng ký một lần, tuân đúng một bộ chuẩn, rồi ghép được với mọi thành phần khác — dùng chung
 danh tính **PhoenixKey**, dùng chung hệ **LAMP · MAGIC · RING** và các biến thể neo vào chúng.
 LAMP và RING là token; MAGIC thì **không phải token** — nó là quyền tiêu dịch vụ, một số kế toán
-trong datum vault, không chuyển nhượng (định nghĩa ở kho MAGIC, không ở đây).
+trong datum vault, không chuyển nhượng (định nghĩa ở `README.md` @ `MagicLampEco/MAGIC@d538c45f`, không ở đây).
 
 Sổ đăng ký sống on-chain: mỗi dịch vụ là **một NFT beacon** mang tên định danh của nó, cộng
 một entry trỏ về kho giá trị của chính dịch vụ đó. Muốn biết trong hệ có những ai, chỉ cần quét

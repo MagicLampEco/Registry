@@ -29,8 +29,10 @@ jobs:
     # kiện; còn fork lành thì bị skip, mà job skip báo xanh — cổng kiểm hồ sơ mất đúng ở luồng nộp
     # chính. Hàng rào là cài đặt của kho: mọi PR fork của người ngoài phải được người giữ kho duyệt
     # rồi mới chạy. Đo: `gh api repos/MagicLampEco/Registry/actions/permissions/fork-pr-contributor-approval`
-    # → `all_external_contributors` (2026-12-19). Người duyệt đọc diff, nhất là `.github/` và `tools/`,
-    # trước khi bấm chạy.
+    # → `all_external_contributors` (2026-12-19). Người duyệt đọc TRỌN diff trước khi bấm chạy: mọi tệp
+    # mà job chạy hay nạp đều là đường chạy mã — `.github/`, `tools/`, `package.json` và
+    # `package-lock.json` (`npm ci` chạy script cài đặt của phụ thuộc), tệp test, cấu hình vitest và
+    # tsconfig. Cài đặt này nằm ngoài kho, không máy nào canh nó trôi; đo lại bằng lệnh trên.
     # Runner tự host trên máy Tiger. Runner GitHub-hosted của org không nhận job (đo 2026-10-26 ở
     # MagicLampEco/MagicSwap: job `ubuntu-latest` kết thúc failure với 0 bước). LAMP và MAGIC đã chạy
     # xanh trên runner Tiger với cùng bộ nhãn này.
