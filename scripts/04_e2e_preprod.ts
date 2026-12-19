@@ -7,7 +7,10 @@
 // Bước tấn công KHÔNG BAO GIỜ được gửi, ở cả hai chế độ: một tx trượt phase-2 mà lên chuỗi là
 // mất collateral. Bằng chứng "bị từ chối" là lần đánh giá UPLC cục bộ khi dựng (`complete`),
 // cùng bộ đánh giá với node. Mỗi bước tấn công là MỘT đột biến của một bước hợp lệ đã dựng
-// xanh ngay trước nó ⇒ lần trượt quy được về đúng đột biến đó, không phải về lỗi dựng chung.
+// xanh ngay trước nó ⇒ lần trượt là do đột biến đó, không phải lỗi dựng chung. Nó KHÔNG cho
+// biết CHỐT nào từ chối: validator build không bật trace, lỗi chỉ ghi `Mint[0]`/`Spend[n]`.
+// Cột `checkpoint` là chốt KỲ VỌNG, chưa được quy. Muốn ghim một chốt thì dùng bài aiken gỡ
+// đúng chốt đó; một bước ở đây xanh KHÔNG chứng minh chốt khai còn sống.
 //
 // Bước "gap đã biết" (cũng không gửi): những việc mà sổ quyết định ghi là validator CỐ Ý không
 // chặn (trùng `platform_id` khi authority ký, di trú tới một script không tiêu được) hoặc đang
@@ -22,7 +25,7 @@
 //   WALLET_SEED        ví trả phí + registry_authority (account 0) + khoá quản trị (account 1)
 //   NETWORK            phải là Preprod (Preview/Mainnet bị từ chối)
 //   CHAIN_API_*        xem config.ts
-//   E2E_PLATFORM_ID    tuỳ chọn, ASCII, PHẢI bắt đầu bằng "e2e-test-". Mặc định e2e-test-1219.
+//   E2E_PLATFORM_ID    tuỳ chọn, ASCII, PHẢI bắt đầu bằng "e2e-test-", ≤ 24 ký tự (thêm `-custody` vẫn ≤ 32 byte tên asset). Mặc định e2e-test-1219.
 
 import {
   Lucid, getAddressDetails, scriptFromNative, mintingPolicyToId, validatorToScriptHash,
@@ -35,7 +38,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
-  NETWORK, WALLET_SEED, resolveChainApi, makeProvider, applyRegistry, explorerTx,
+  NETWORK, WALLET_SEED, resolveChainApi, makeProvider, koiosAuthHeaders, applyRegistry, explorerTx,
   txValidityForTimeBucket, validityFitsOneBucket, asciiToHex,
 } from "./config.js";
 import {
@@ -70,7 +73,7 @@ interface StepResult {
   builder: string;
   signers: string[];
   expect: Expect;
-  checkpoint: string;     // chốt validator kỳ vọng (hàm/nhãn trong .ak)
+  checkpoint: string;     // chốt validator KỲ VỌNG (hàm/nhãn trong .ak) — chưa quy: build không trace
   outcome: Outcome;
   txHash: string | null;
   link: string | null;
@@ -110,8 +113,9 @@ function platformIdAscii(): string {
   if (!raw.startsWith("e2e-test-")) {
     throw new Error(`E2E-ID: E2E_PLATFORM_ID phải bắt đầu bằng "e2e-test-" (nhận '${raw}') — không dùng id dịch vụ thật`);
   }
-  if (!/^[a-z0-9-]{1,32}$/.test(raw)) {
-    throw new Error(`E2E-ID: E2E_PLATFORM_ID chỉ gồm [a-z0-9-], ≤ 32 ký tự (nhận '${raw}')`);
+  // ≤ 24: instance_id = id + "-custody" (8 byte) phải vừa trần 32 byte của tên asset.
+  if (!/^[a-z0-9-]{1,24}$/.test(raw)) {
+    throw new Error(`E2E-ID: E2E_PLATFORM_ID chỉ gồm [a-z0-9-], ≤ 24 ký tự (nhận '${raw}')`);
   }
   return raw;
 }
@@ -147,12 +151,27 @@ async function awaitConfirmed(lucid: LucidEvolution, hash: string, timeoutMs = 1
   const api = resolveChainApi();
   if (api?.kind !== "koios") { await lucid.awaitTx(hash, 5000); return; }
   const deadline = Date.now() + timeoutMs;
+  let lastTransient = "";
   while (Date.now() < deadline) {
-    const res = await fetch(`${api.baseUrl}/tx_status`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ _tx_hashes: [hash] }),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${api.baseUrl}/tx_status`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...koiosAuthHeaders() },
+        body: JSON.stringify({ _tx_hashes: [hash] }),
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch (e) {
+      // Mạng treo/đứt: tx có thể đã lên chuỗi — hỏi lại tới hạn, không kết luận hỏng.
+      lastTransient = `lỗi mạng: ${(e as Error).message}`;
+      await new Promise((r) => setTimeout(r, 5000));
+      continue;
+    }
+    if (res.status === 429 || res.status >= 500) {
+      lastTransient = `HTTP ${res.status}`;
+      await new Promise((r) => setTimeout(r, 5000));
+      continue;
+    }
     if (!res.ok) throw new Error(`KOIOS-TX-STATUS: HTTP ${res.status} khi hỏi ${hash}`);
     const body: unknown = await res.json();
     if (!Array.isArray(body) || body.length !== 1 || typeof body[0] !== "object" || body[0] === null) {
@@ -165,7 +184,10 @@ async function awaitConfirmed(lucid: LucidEvolution, hash: string, timeoutMs = 1
     }
     await new Promise((r) => setTimeout(r, 5000));
   }
-  throw new Error(`KOIOS-TX-STATUS: quá ${timeoutMs / 1000}s chưa thấy ${hash} lên chuỗi`);
+  throw new Error(
+    `KOIOS-TX-STATUS: quá ${timeoutMs / 1000}s chưa thấy ${hash} lên chuỗi`
+    + (lastTransient ? ` (lần lỗi tạm gần nhất: ${lastTransient})` : ""),
+  );
 }
 
 interface Ctx {
@@ -412,10 +434,10 @@ async function main(): Promise<void> {
     signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-ADDR `util.has_no_stake_part`" },
     () => registerTx({ to: registryStakedAddr }));
   await probe({ id: "A-R4", title: "governance_ref = registry hash (tự đồng thuận vĩnh viễn)", builder: "registerTx(entry đột biến)",
-    signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-GOVSELF `entry.governance_ref != registry_hash`" },
+    signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-GOVLIVE (ô đồng thuận ở governance_ref cũ, không khớp hash mới). KHÔNG cô lập R-GOVSELF: gỡ chốt đó vẫn REJECTED" },
     () => registerTx({ entry: { ...goodEntry, governance_ref: r.registryHash } }));
   await probe({ id: "A-R5", title: "governance_ref = custody_hash (giả mạo đồng thuận qua kho)", builder: "registerTx(entry đột biến)",
-    signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-WF → platform.governance_ref_distinct" },
+    signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-GOVLIVE (ô kho chỉ được đọc, không tiêu). KHÔNG cô lập governance_ref_distinct: gỡ chốt đó vẫn REJECTED" },
     () => registerTx({ entry: { ...goodEntry, governance_ref: custodyHash } }));
   await probe({ id: "A-R6", title: "created_epoch khai lùi một ô (giả vờ lâu đời)", builder: "registerTx(entry đột biến)",
     signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-EPOCH `entry.created_epoch == util.current_time_bucket(tx)`" },
@@ -508,7 +530,7 @@ async function main(): Promise<void> {
     signers: [A, G], expect: "reject", checkpoint: "registry.spend U-NFT `has_one_nft(reg_out.value, …)`" },
     () => updateTx({ dropNft: true, consent: true }));
   await probe({ id: "A-U4", title: "Đốt beacon trong tx cập nhật", builder: "updateTx(burn)",
-    signers: [A, G], expect: "reject", checkpoint: "registry.spend U-MINT-0 `assets.is_zero(tx.mint)` + registry_beacon.mint `qty == 1`" },
+    signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint `qty == 1` (redeemer đăng ký, số lượng -1). KHÔNG cô lập U-MINT-0" },
     () => updateTx({ burn: true, consent: true }));
   await probe({ id: "A-U5", title: "Ghi governance_ref = registry hash (khoá chết hồ sơ)", builder: "updateTx(consent)",
     signers: [A, G], expect: "reject", checkpoint: "registry.spend U-GOVSELF-OUT `entry_out.governance_ref != own_hash`" },

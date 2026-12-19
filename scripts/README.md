@@ -81,8 +81,10 @@ npm run e2e-preprod -- --submit  # ký + gửi các bước HỢP LỆ, chờ x�
 ```
 
 Cần: `NETWORK=Preprod`, `CHAIN_API_*`, `WALLET_SEED`. Tuỳ chọn: `E2E_PLATFORM_ID` (phải bắt đầu
-bằng `e2e-test-`). Kết quả ghi vào `e2e-preprod-result.json` (gitignored): mỗi bước có builder,
-người ký, kỳ vọng, chốt validator, kết quả, tx hash, link cardanoscan, lỗi.
+bằng `e2e-test-`, ≤ 24 ký tự). Kết quả ghi vào `e2e-preprod-result.json` (gitignored): mỗi bước có builder,
+người ký, kỳ vọng, chốt validator KỲ VỌNG, kết quả, tx hash, link cardanoscan, lỗi. Chốt chưa được
+quy: validator build không bật trace nên lỗi chỉ ghi `Mint[0]`/`Spend[n]`. Bước tấn công xanh chứng
+minh tx bị từ chối, KHÔNG chứng minh chốt khai còn sống — ghim chốt bằng bài aiken gỡ đúng chốt đó.
 
 - **Bước tấn công không bao giờ được gửi**, ở cả hai chế độ: tx trượt phase-2 mà lên chuỗi thì
   mất collateral. Bằng chứng "bị từ chối" là lần đánh giá UPLC lúc dựng. Lỗi không mang dấu

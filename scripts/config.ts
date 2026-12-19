@@ -127,6 +127,11 @@ export function resolveChainApi(): ChainApiConfig | null {
   return { kind: kindRaw, baseUrl, network: net, hasKey: CHAIN_API_KEY !== "" };
 }
 
+/** Header xác thực cho lệnh gọi Koios tự viết (ngoài provider lucid): Bearer khi có khoá. */
+export function koiosAuthHeaders(): Record<string, string> {
+  return CHAIN_API_KEY ? { authorization: `Bearer ${CHAIN_API_KEY}` } : {};
+}
+
 /** Dựng provider lucid từ cấu hình đã đối chiếu. */
 export function makeProvider(c: ChainApiConfig): Koios | Blockfrost {
   return c.kind === "koios"
