@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Trạng thái hồ sơ** | Nháp — Registry mở sẵn khung, chờ đội dịch vụ điền |
+| **Trạng thái hồ sơ** | Nháp — đã khai `app_signer` (mục c); các mục khác chờ đội dịch vụ điền |
 | **Ngày nộp** | (chưa nộp) |
-| **Ngày cập nhật gần nhất** | 2026-07-29 |
+| **Ngày cập nhật gần nhất** | 2026-12-03 |
 
 ## (a) Nhận dạng dịch vụ
 
@@ -34,7 +34,21 @@ Phần chưa đạt — ghi rõ còn thiếu gì và mốc dự kiến:
 
 ## (c) Tham số kỹ thuật
 
-CHỜ NỘP — xem mẫu bảng trường ở [`template.md`](template.md) mục (c).
+Phần còn lại CHỜ NỘP — xem mẫu bảng trường ở [`template.md`](template.md) mục (c).
+
+### Khoá ký vận hành của app (`app_signer`, chuẩn §2.7)
+
+```json
+"app_signer": { "kind": "VerificationKey", "hash": "df786f5f2c49495ea57fc9b25b9c176237c31c92c0fe5dd087fca7ad" }
+```
+
+- Khoá ed25519 riêng của app, tạo 2026-12-03, chỉ dùng để ký vận hành. Không phải khoá xác thực DID PhoenixKey của người dùng: khoá DID không phải ed25519 nên không ký được giao dịch Cardano.
+- Khoá công khai (32 byte, hex): `2bcd2c67da0b899da9a0e073df73988d618cb1ea5d65ff475291de2be993660e`
+- `hash` = blake2b-224 của 32 byte thô đó (không tiền tố CBOR `5820`), đúng dạng phần tử của `extra_signatories`. Tính lại:
+  `python3 -c "import hashlib;print(hashlib.blake2b(bytes.fromhex('2bcd2c67da0b899da9a0e073df73988d618cb1ea5d65ff475291de2be993660e'),digest_size=28).hexdigest())"`
+- Người giữ khoá riêng: đội vận hành AladinWork, ở kho khoá vận hành của đội; khoá riêng không ra khỏi đó. Đổi khoá theo §2.7 (giao dịch authority kèm đồng thuận quản trị).
+- §2.7 ghi hình dạng chữ ký dùng trường này là *dự kiến*; phía tiêu thụ chưa có mã đọc trường này. Khai ở đây chưa có nghĩa là đã tích hợp.
+- Đoạn trên nằm ngoài khối `json registration`; khi hồ sơ được nộp đủ, giá trị chuyển vào `pointers.app_signer`.
 
 ## (d) Cam kết vận hành
 
@@ -45,3 +59,4 @@ CHỜ NỘP.
 | Ngày | Việc | Kết quả |
 |---|---|---|
 | 2026-07-29 | Mở hồ sơ, rà sơ bộ dấu vết tích hợp trong repo | Có lớp nối PhoenixKey và LampNet ở tầng mã nguồn; **chưa xác minh** kho on-chain và trạng thái MAGIC. |
+| 2026-12-03 | Khai `app_signer` (§2.7) | Khoá ed25519 riêng của app; các mục khác vẫn chờ nộp. |
