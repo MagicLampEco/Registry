@@ -41,6 +41,7 @@ dist/
 **/scripts/registry.json
 **/scripts/registered.json
 **/scripts/registered-instances.json
+**/scripts/e2e-preprod-result.json
 
 # ── Kết quả chạy test off-chain ──
 coverage/

@@ -388,7 +388,7 @@ async function main(): Promise<void> {
     }
     console.log(`\nSau khi submit: ${explorerTx("<txHash>")}`);
   } else {
-    console.log("── KHÔ: cần BLOCKFROST_KEY + ví + CUSTODY_UTXO để đối soát và dựng tx thật ──");
+    console.log("── KHÔ: cần CHAIN_API_* + ví + CUSTODY_UTXO để đối soát và dựng tx thật ──");
   }
 
   await saveRegistered({

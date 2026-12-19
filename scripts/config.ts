@@ -14,7 +14,7 @@
 
 import dotenv from "dotenv";
 import {
-  Lucid, Blockfrost,
+  Lucid, Blockfrost, Koios,
   getAddressDetails,
   applyParamsToScript, credentialToAddress, credentialToRewardAddress,
   scriptHashToCredential, validatorToScriptHash, mintingPolicyToId,
@@ -33,14 +33,112 @@ dotenv.config({ path: resolve(__dirname, "../.env") });
 // ── Network + provider ─────────────────────────────────────────
 export type Network = "Preview" | "Preprod" | "Mainnet";
 
-export const NETWORK: Network = (process.env.NETWORK ?? "Preview") as Network;
-export const BLOCKFROST_URL = `https://cardano-${NETWORK.toLowerCase()}.blockfrost.io/api/v0`;
-// Ba dòng dưới xuống dòng sau dấu `=` CÓ CHỦ Ý, đừng gộp lại một dòng: cổng chặn secret của hệ
-// khớp mẫu `PRIVATE_KEY|BLOCKFROST…` + `=` + 12 ký tự không-trắng, nên `KEY = process.env.KEY ?? ""`
+const NETWORKS: readonly Network[] = ["Preview", "Preprod", "Mainnet"];
+
+function parseNetwork(raw: string | undefined): Network {
+  const v = (raw ?? "").trim();
+  // Mặc định Preprod: Blockfrost Preview đóng 2026-12-15, và cổng thay thế đang có chỉ phục vụ
+  // Preprod. Mặc định vẫn là testnet — Mainnet phải gõ rõ.
+  if (v === "") return "Preprod";
+  const hit = NETWORKS.find((n) => n.toLowerCase() === v.toLowerCase());
+  if (!hit) throw new Error(`NETWORK không hợp lệ: '${v}' — dùng Preview | Preprod | Mainnet`);
+  return hit;
+}
+
+export const NETWORK: Network = parseNetwork(process.env.NETWORK);
+
+// ── Cổng API chuỗi ─────────────────────────────────────────────
+// Bản trước gắn cứng `https://cardano-${NETWORK}.blockfrost.io` — chết theo lịch đóng của
+// Blockfrost (Preview 2026-12-15, Preprod 2026-12-30). Nay đọc từ ba biến, và KHÔNG có URL mặc
+// định: một URL đoán sai mạng thì mọi phép đọc UTxO đều trả rỗng một cách hợp lệ, không ai kêu.
+//
+//   CHAIN_API_KIND      koios | blockfrost   (khuôn blockfrost dùng cho mọi cổng cùng khuôn,
+//                                             header `project_id` — gồm cổng nội bộ Cnode)
+//   CHAIN_API_BASE_URL  gốc API, vd `https://preprod.koios.rest/api/v1`
+//   CHAIN_API_NETWORK   preview | preprod | mainnet — mạng mà CỔNG phục vụ. Khai lại cho rõ,
+//                       và PHẢI bằng NETWORK: lệch ⇒ dừng, không đoán bên nào đúng.
+//   CHAIN_API_KEY       token của cổng. Bắt buộc với blockfrost, tuỳ chọn với koios.
+export type ChainApiKind = "koios" | "blockfrost";
+
+export interface ChainApiConfig {
+  kind: ChainApiKind;
+  baseUrl: string;
+  network: Network;
+  /** chỉ báo có/không — KHÔNG mang giá trị token ra ngoài module này. */
+  hasKey: boolean;
+}
+
+// Các dòng dưới xuống dòng sau dấu `=` CÓ CHỦ Ý, đừng gộp lại một dòng: cổng chặn secret của hệ
+// khớp mẫu `PRIVATE_KEY|…KEY` + `=` + 12 ký tự không-trắng, nên `KEY = process.env.KEY ?? ""`
 // bị chặn NHẦM dù đây là đọc biến môi trường chứ không phải giá trị. Xuống dòng thì sau dấu `=`
 // chỉ còn khoảng trắng ⇒ hết khớp.
-export const BLOCKFROST_KEY =
-  process.env.BLOCKFROST_KEY ?? "";
+const CHAIN_API_KEY =
+  (process.env.CHAIN_API_KEY ?? "").trim();
+
+/**
+ * Đọc + đối chiếu cấu hình cổng API. Trả `null` khi CHƯA đặt gì (chế độ KHÔ hợp lệ). Đặt dở,
+ * sai, hoặc lệch mạng ⇒ NÉM: người vận hành đã có ý cấu hình, im lặng rơi về KHÔ chỉ giấu lỗi.
+ */
+export function resolveChainApi(): ChainApiConfig | null {
+  const kindRaw = (process.env.CHAIN_API_KIND ?? "").trim().toLowerCase();
+  const baseUrl = (process.env.CHAIN_API_BASE_URL ?? "").trim().replace(/\/+$/, "");
+  const netRaw  = (process.env.CHAIN_API_NETWORK ?? "").trim().toLowerCase();
+
+  // Biến cũ: báo to thay vì lặng lẽ bỏ qua — người còn đặt nó sẽ tưởng mình đang dùng nó.
+  if ((process.env.BLOCKFROST_KEY ?? "").trim() !== "") {
+    throw new Error(
+      "CHAIN-API-OLD: BLOCKFROST_KEY không còn được đọc. Chuyển sang CHAIN_API_KIND=blockfrost + "
+      + "CHAIN_API_BASE_URL + CHAIN_API_NETWORK + CHAIN_API_KEY (xem scripts/README.md).",
+    );
+  }
+
+  if (!kindRaw && !baseUrl && !netRaw && !CHAIN_API_KEY) return null;
+
+  if (kindRaw !== "koios" && kindRaw !== "blockfrost") {
+    throw new Error(`CHAIN-API-KIND: CHAIN_API_KIND phải là koios | blockfrost, nhận '${kindRaw}'`);
+  }
+  if (!/^https:\/\/[^\s/]+/.test(baseUrl)) {
+    throw new Error(`CHAIN-API-URL: CHAIN_API_BASE_URL thiếu hoặc không phải https: '${baseUrl}'`);
+  }
+  const net = NETWORKS.find((n) => n.toLowerCase() === netRaw);
+  if (!net) {
+    throw new Error(
+      `CHAIN-API-NETWORK: CHAIN_API_NETWORK phải là preview | preprod | mainnet, nhận '${netRaw}'`,
+    );
+  }
+  if (net !== NETWORK) {
+    throw new Error(
+      `CHAIN-API-MISMATCH: cổng API khai mạng ${net} nhưng NETWORK=${NETWORK}. DỪNG — sửa một `
+      + `trong hai cho khớp; script không đoán bên nào đúng.`,
+    );
+  }
+  // Phép thử rẻ thứ hai: URL có nhắc tên một mạng KHÁC thì gần như chắc trỏ nhầm cổng.
+  const host = baseUrl.toLowerCase();
+  const other = NETWORKS.filter((n) => n !== NETWORK)
+    .find((n) => host.includes(n.toLowerCase()));
+  if (other) {
+    throw new Error(
+      `CHAIN-API-MISMATCH: CHAIN_API_BASE_URL nhắc '${other.toLowerCase()}' nhưng NETWORK=${NETWORK}.`,
+    );
+  }
+  if (kindRaw === "blockfrost" && !CHAIN_API_KEY) {
+    throw new Error("CHAIN-API-KEY: khuôn blockfrost cần CHAIN_API_KEY (header project_id).");
+  }
+  return { kind: kindRaw, baseUrl, network: net, hasKey: CHAIN_API_KEY !== "" };
+}
+
+/** Header xác thực cho lệnh gọi Koios tự viết (ngoài provider lucid): Bearer khi có khoá. */
+export function koiosAuthHeaders(): Record<string, string> {
+  return CHAIN_API_KEY ? { authorization: `Bearer ${CHAIN_API_KEY}` } : {};
+}
+
+/** Dựng provider lucid từ cấu hình đã đối chiếu. */
+export function makeProvider(c: ChainApiConfig): Koios | Blockfrost {
+  return c.kind === "koios"
+    ? new Koios(c.baseUrl, CHAIN_API_KEY || undefined)
+    : new Blockfrost(c.baseUrl, CHAIN_API_KEY);
+}
+
 export const PRIVATE_KEY =
   process.env.PRIVATE_KEY ?? "";
 export const WALLET_SEED =
@@ -74,13 +172,14 @@ export type {
 export type { GovernanceConsentKind };
 
 export function hasCredentials(): boolean {
-  return Boolean(BLOCKFROST_KEY && (PRIVATE_KEY || WALLET_SEED));
+  return Boolean(resolveChainApi() && (PRIVATE_KEY || WALLET_SEED));
 }
 
 /** Khởi tạo Lucid nếu đủ credential; thiếu → null (chế độ KHÔ — apply-params không cần mạng). */
 export async function makeLucidOrNull(): Promise<LucidEvolution | null> {
-  if (!hasCredentials()) return null;
-  const lucid = await Lucid(new Blockfrost(BLOCKFROST_URL, BLOCKFROST_KEY), NETWORK);
+  const api = resolveChainApi();
+  if (!api || !(PRIVATE_KEY || WALLET_SEED)) return null;
+  const lucid = await Lucid(makeProvider(api), NETWORK);
   if (PRIVATE_KEY)      lucid.selectWallet.fromPrivateKey(PRIVATE_KEY);
   else if (WALLET_SEED) lucid.selectWallet.fromSeed(WALLET_SEED);
   return lucid;
@@ -389,7 +488,7 @@ export function evaluateLiveGuards(params: LiveParam[]): LiveGuardResult {
   if (!hasCredentials()) {
     return {
       allowLive: false, offending,
-      reason: "thiếu credential (BLOCKFROST_KEY + PRIVATE_KEY/WALLET_SEED)",
+      reason: "thiếu credential (CHAIN_API_* + PRIVATE_KEY/WALLET_SEED)",
     };
   }
   if (offending.length > 0) {
@@ -497,5 +596,7 @@ export async function saveRegistered(state: unknown): Promise<void> {
 }
 
 export function explorerTx(hash: string): string {
-  return `https://${NETWORK.toLowerCase()}.cardanoscan.io/transaction/${hash}`;
+  // Mainnet không có tiền tố mạng trên cardanoscan (`mainnet.cardanoscan.io` không tồn tại).
+  const host = NETWORK === "Mainnet" ? "cardanoscan.io" : `${NETWORK.toLowerCase()}.cardanoscan.io`;
+  return `https://${host}/transaction/${hash}`;
 }
