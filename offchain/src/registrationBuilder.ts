@@ -318,9 +318,33 @@ export function governanceRefDistinct(e: PlatformEntry): boolean {
  * Gương `platform.app_signer_valid`: `app_signer` là `VerificationKey` hoặc `Script`, hash bên
  * trong đúng 28 byte. Chỉ ép HÌNH DẠNG — Registry không kiểm chữ ký. Kind lạ ⇒ `false`
  * (on-chain không có biến thể thứ ba, nên không có gì để khớp).
+ *
+ * Nhận CẢ hồ sơ (như on-chain) vì có loại trừ (#48): `Script(h)` với `h` là `beacon_policy`,
+ * `custody_hash` hoặc `seed_policy` của hồ sơ ⇒ `false`. Ba script đó không có nhánh withdraw
+ * ⇒ app không bao giờ ký được.
+ * `VerificationKey` cùng byte thì qua (không gian băm khác). Hash của chính registry: xem
+ * `appSignerNotScript`, gọi ở ba builder.
  */
-export function appSignerValid(a: AppSigner): boolean {
-  return (a.kind === "VerificationKey" || a.kind === "Script") && isScriptHash28(a.hash);
+export function appSignerValid(e: PlatformEntry): boolean {
+  const a = e.app_signer;
+  if (a.kind === "VerificationKey") return isScriptHash28(a.hash);
+  if (a.kind === "Script") {
+    const h = normHex(a.hash);
+    return isScriptHash28(a.hash)
+      && h !== normHex(e.beacon_policy)
+      && h !== normHex(e.custody_hash)
+      && h !== normHex(e.seed_policy);
+  }
+  return false;
+}
+
+/**
+ * Gương `platform.app_signer_not_script`: `app_signer` KHÔNG phải `Script(scriptHash)`. Builder
+ * gọi với hash của chính registry (đăng ký, cập nhật) và hash đích + hash cũ (di trú) — registry
+ * chỉ có `spend`, không nhánh withdraw ⇒ khoá ký đó chết.
+ */
+export function appSignerNotScript(e: PlatformEntry, scriptHash: string): boolean {
+  return !(e.app_signer.kind === "Script" && normHex(e.app_signer.hash) === normHex(scriptHash));
 }
 
 /** So hai `AppSigner` theo giá trị (kind + hash chuẩn hoá hex). */
@@ -334,7 +358,7 @@ function normAppSigner(a: AppSigner): AppSigner {
 
 export function mutableFieldsValid(e: PlatformEntry): boolean {
   return isScriptHash28(e.governance_ref)
-    && appSignerValid(e.app_signer)
+    && appSignerValid(e)
     && governanceRefDistinct(e)
     && e.accepted_assets.length <= MAX_ACCEPTED_ASSETS
     // Gương vế `substrate_flags` của `platform.mutable_fields_valid`. Đặt ĐÚNG ở đây, không ở
@@ -653,6 +677,14 @@ export function planRegister(params: RegisterParams): RegisterPlan {
       `REG-GOVSELF: governance_ref (${entry.governance_ref}) == registry_hash — cổng đồng thuận `
       + `tự thoả vĩnh viễn (ô hồ sơ luôn nằm ở Script(registry_hash)) ⇒ authority một mình `
       + `Retire / đổi cut_bps / di trú được`,
+    );
+  }
+  // R-SIGNSELF (#48): app_signer không được là Script(registry_hash) — registry không có nhánh
+  // withdraw ⇒ app không bao giờ ký được. Validator chặn ở cửa đúc.
+  if (!appSignerNotScript(entry, scripts.registryHash)) {
+    throw new Error(
+      `REG-SIGNSELF: app_signer == Script(registry_hash) — registry không có nhánh withdraw, `
+      + `khoá ký này không bao giờ ký được`,
     );
   }
   // R-GOVLIVE: cổng quản trị phải CHẠY THẬT trong chính tx đăng ký (registry_beacon.ak:165).
@@ -999,6 +1031,13 @@ export function planUpdateEntry(
       + `tại registry.ak:212 — đổi giá trị này trước khi ký`,
     );
   }
+  // U-SIGNSELF-OUT (#48): app_signer ra không được là Script(own_hash).
+  if (!appSignerNotScript(entryOut, scripts.registryHash)) {
+    throw new Error(
+      `UPD-SIGNSELF-OUT: entryOut.app_signer == Script(own_hash) — registry không có nhánh `
+      + `withdraw, khoá ký này không bao giờ ký được`,
+    );
+  }
   // U-SHAPE: KHÔNG đổi hạng có-kho ↔ không-kho (registry.ak:218). Đổi hạng = đổi bản chất
   // dịch vụ ⇒ phải đăng ký mới. (U-ID đã khoá ba trường custody nên chỉ còn đường đổi qua
   // accepted_assets/cut_bps — U-MUT bắt phần lớn, dòng này khoá phần còn lại và nói rõ lý do.)
@@ -1268,6 +1307,13 @@ export function planMigrateEntry(params: MigrateParams): MigratePlan {
       `MIG-GOVSELF-OWN: entryOut.governance_ref == registry hash CŨ (${ownHash}) — không brick, `
       + `nhưng "đồng thuận quản trị" của hồ sơ về sau chỉ còn nghĩa "có ai đó tiêu một ô hồ sơ `
       + `bất kỳ ở registry cũ", tức thủ tục rỗng. Validator đã chặn tại registry.ak:315`,
+    );
+  }
+  // M-SIGNSELF-OUT (#48): app_signer đích không được là Script của registry MỚI lẫn CŨ.
+  if (!appSignerNotScript(entryOut, newHash) || !appSignerNotScript(entryOut, ownHash)) {
+    throw new Error(
+      `MIG-SIGNSELF-OUT: entryOut.app_signer là Script của registry (đích hoặc cũ) — registry `
+      + `không có nhánh withdraw, khoá ký này không bao giờ ký được`,
     );
   }
   // M-GOV2 (registry.ak:316-323): đổi governance_ref khi di trú = BÀN GIAO HAI CHIỀU, cùng

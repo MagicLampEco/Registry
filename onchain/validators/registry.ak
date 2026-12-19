@@ -223,6 +223,10 @@ validator registry(registry_authority: ByteArray) {
         // KHOÁ VĨNH VIỄN — không đường Update nào, không đường Migrate nào (cả hai chết ở
         // S-GOVSELF trên datum VÀO).
         expect entry_out.governance_ref != own_hash
+        // U-SIGNSELF-OUT (#48): `app_signer` ra không được là `Script(own_hash)` — registry
+        // không có nhánh withdraw ⇒ khoá ký app chết. Cùng lớp với vế `beacon_policy` trong
+        // `platform.app_signer_valid`, nhưng own_hash chỉ validator biết.
+        expect platform.app_signer_not_script(entry_out, own_hash)
         // U-SHAPE: không đổi hạng có-kho ↔ không-kho.
         expect platform.shape_custodial(entry_in) == platform.shape_custodial(entry_out)
 
@@ -369,6 +373,10 @@ validator registry(registry_authority: ByteArray) {
         //    đó tiêu một ô hồ sơ bất kỳ ở registry CŨ" — thủ tục rỗng.
         expect entry_out.governance_ref != new_registry_hash
         expect entry_out.governance_ref != own_hash
+        // M-SIGNSELF-OUT (#48): `app_signer` đích không được là `Script` của registry MỚI
+        // lẫn CŨ — cả hai chỉ có `spend`, không nhánh withdraw ⇒ khoá ký app chết.
+        expect platform.app_signer_not_script(entry_out, new_registry_hash)
+        expect platform.app_signer_not_script(entry_out, own_hash)
         // M-GOV2: ĐỔI governance_ref khi di trú = BÀN GIAO HAI CHIỀU (cùng luật với
         // U-GOV2). M-GOV trên kia đã đòi ref CŨ; dòng này đòi thêm ref MỚI phải CHẠY ĐƯỢC
         // ngay trong tx di trú. Thiếu nó, Migrate là cửa sau đi vòng qua U-GOV2: cùng một

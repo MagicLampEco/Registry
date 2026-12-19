@@ -3,7 +3,7 @@
 
 import { describe, it, expect } from "vitest";
 import {
-  discoverPlatforms, filterByStatus, findPlatform, platformNftPresent,
+  discoverPlatforms, scanRegistry, filterByStatus, findPlatform, platformNftPresent,
   findDuplicatePlatformIds, verifyEntryAgainstCustody, safeToRouteFees,
   type QueryUtxo,
 } from "../offchain/src/registryQuery.js";
@@ -117,6 +117,38 @@ describe("discoverPlatforms — quét sổ theo policy", () => {
     expect(found[0]!.policyMismatch).toBe(true);
     expect(discoverPlatforms([entryUtxo(e)], BEACON)[0]!.policyMismatch).toBe(false);
     expect(() => discoverPlatforms([entryUtxo(liar)], BEACON, { strict: true })).toThrow(/QUERY-005/);
+  });
+});
+
+describe("scanRegistry — ô mang beacon không đọc được KHÔNG biến mất im lặng", () => {
+  it("mỗi lý do loại một mã; hồ sơ tốt vẫn ra; strict không đổi", () => {
+    const good = entryUtxo(mkEntry("PhoenixKey"));
+    const real = mkEntry("OriLife");
+    const fake: QueryUtxo = {
+      assets: { lovelace: 2_000_000n, [BEACON + asciiToHex("OriLife")]: 1n },
+      datum: platformEntryToCbor({ ...real, platform_id: asciiToHex("Khac") }),
+    };
+    const noDatum: QueryUtxo = { assets: { lovelace: 2_000_000n, [BEACON + asciiToHex("A")]: 1n }, datum: null };
+    const badShape: QueryUtxo = { assets: { lovelace: 2_000_000n, [BEACON + asciiToHex("B")]: 1n }, datum: "d87980" };
+    const twoTokens: QueryUtxo = {
+      assets: { lovelace: 2_000_000n, [BEACON + asciiToHex("C")]: 1n, [BEACON + asciiToHex("D")]: 1n },
+      datum: null,
+    };
+    const qty2: QueryUtxo = { assets: { lovelace: 2_000_000n, [BEACON + asciiToHex("E")]: 2n }, datum: null };
+    const scan = scanRegistry([good, fake, noDatum, badShape, twoTokens, qty2], BEACON);
+    expect(scan.platforms.map((p) => p.nftUnit)).toEqual([BEACON + asciiToHex("PhoenixKey")]);
+    expect(scan.skipped.map((x) => x.code)).toEqual(["QUERY-004", "QUERY-003", "RDATUM-021", "QUERY-001", "QUERY-002"]);
+    expect(scan.skipped[0]!.utxo).toBe(fake);
+    // discoverPlatforms giữ hành vi cũ: chỉ trả hồ sơ đọc được.
+    expect(discoverPlatforms([good, fake, badShape], BEACON).length).toBe(1);
+    // UTxO không mang beacon của policy đang quét không phải "ô bị loại".
+    expect(scanRegistry([good], "99".repeat(28)).skipped).toEqual([]);
+  });
+
+  it("sổ sạch ⟹ skipped rỗng", () => {
+    const scan = scanRegistry([entryUtxo(mkEntry("PhoenixKey"))], BEACON);
+    expect(scan.platforms.length).toBe(1);
+    expect(scan.skipped).toEqual([]);
   });
 });
 

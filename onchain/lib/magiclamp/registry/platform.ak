@@ -312,11 +312,32 @@ pub fn mutable_fields_valid(e: PlatformEntry) -> Bool {
 /// HÌNH DẠNG của `app_signer`: hash bên trong (của `VerificationKey` lẫn `Script`) đúng
 /// `script_hash_len` byte. Chỉ ép hình dạng — Registry không kiểm chữ ký, không kiểm hash
 /// có ứng với khoá/script có thật không.
+///
+/// Loại trừ cho `Script(h)` (#48): `h` không được là `beacon_policy`, `custody_hash` hay
+/// `seed_policy` của chính hồ sơ — cùng ba hash `governance_ref_distinct` loại. Cả ba script
+/// đều KHÔNG có nhánh withdraw: `registry_beacon` và `custody_seed` chỉ có `mint`, `custody`
+/// chỉ có `spend`, đều `else fail` ⇒ không giao dịch nào chứng minh được "script này đã ký"
+/// ⇒ app không bao giờ ký được. Lỗi theo hướng ĐÓNG (gỡ bằng một lần xoay khoá có đồng
+/// thuận), nhưng là một hồ sơ chết mà cửa nộp vẫn nhận. Hạng không kho có `custody_hash` /
+/// `seed_policy` rỗng, mà `h` đúng 28 byte, nên hai vế đó tự qua.
+/// `VerificationKey(h)` KHÔNG so với `beacon_policy`: khoá và script là hai không gian băm
+/// khác nhau, trùng byte không mang nghĩa gì.
+/// ⚠ Hash của CHÍNH registry (cùng lớp lỗi) hàm thuần này không biết — chặn ở
+/// `app_signer_not_script`, gọi từ ba cửa (R-SIGNSELF, U-SIGNSELF-OUT, M-SIGNSELF-OUT).
 pub fn app_signer_valid(e: PlatformEntry) -> Bool {
   when e.app_signer is {
     VerificationKey(h) -> bytearray.length(h) == script_hash_len
-    Script(h) -> bytearray.length(h) == script_hash_len
+    Script(h) ->
+      bytearray.length(h) == script_hash_len && h != e.beacon_policy && h != e.custody_hash && h != e.seed_policy
   }
+}
+
+/// `app_signer` KHÔNG phải `Script(h)`. Validator gọi với `h` = hash của chính registry
+/// (`registry_hash` / `own_hash` / `new_registry_hash`) — thứ `app_signer_valid` không có.
+/// Registry chỉ có `spend` + `else fail`, không nhánh withdraw ⇒ khoá ký đó không bao giờ
+/// ký được. `VerificationKey(h)` trùng byte thì cho qua (không gian băm khác).
+pub fn app_signer_not_script(e: PlatformEntry, h: ByteArray) -> Bool {
+  e.app_signer != Script(h)
 }
 
 /// Có đổi field nào thuộc nhóm "cần đồng thuận quản trị" không?

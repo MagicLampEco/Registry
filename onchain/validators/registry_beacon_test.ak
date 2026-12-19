@@ -11,7 +11,7 @@
 
 use aiken/collection/list
 use aiken/interval.{Finite, Interval, IntervalBound}
-use cardano/address.{Script, VerificationKey}
+use cardano/address.{Credential, Script, VerificationKey}
 use cardano/assets
 use cardano/transaction.{Input, Output, Transaction, ValidityRange, placeholder}
 use magiclamp/registry/platform.{Active, Paused, PlatformEntry, RegisterPlatform}
@@ -1121,4 +1121,56 @@ test register_app_signer_script_28_bytes_ok() {
       [authority],
     )
   run(tx)
+}
+
+// ════════════════════════════════════════════════════════════
+// 19. `app_signer = Script(h)` với `h` là script NỘI BỘ của Registry (#48). Beacon policy
+//     và registry đều không có nhánh withdraw ⇒ khoá ký đó không bao giờ ký được. So với
+//     `register_happy` đổi ĐÚNG MỘT thứ: giá trị `app_signer`. Bài 19c là đối chứng dương
+//     (Script ngoài + VerificationKey cùng byte nội bộ đều qua).
+// ════════════════════════════════════════════════════════════
+fn reg_with_app_signer(signer: Credential) -> Bool {
+  let e = PlatformEntry { ..entry(), app_signer: signer }
+  let tx =
+    reg_tx(
+      beacon_mint(platform_id, 1),
+      [entry_output(platform_id, e)],
+      [custody_ref_ok()],
+      [authority],
+    )
+  run(tx)
+}
+
+// 19a. `Script(beacon_policy)` (fail) — R-WF qua `platform.app_signer_valid`.
+test register_app_signer_script_is_beacon_policy_rejected() fail {
+  reg_with_app_signer(Script(beacon_policy))
+}
+
+// 19b. `Script(registry_hash)` (fail) — R-SIGNSELF.
+test register_app_signer_script_is_registry_rejected() fail {
+  reg_with_app_signer(Script(reg_sh))
+}
+
+// 19c. Đối chứng (pass).
+test register_app_signer_external_or_vk_ok() {
+  reg_with_app_signer(Script(app_signer_script_hash)) && reg_with_app_signer(
+    VerificationKey(reg_sh),
+  ) && reg_with_app_signer(VerificationKey(beacon_policy))
+}
+
+// 19d. `Script(custody_hash)` (fail) — R-WF: `custody` chỉ có `spend`, không nhánh withdraw.
+test register_app_signer_script_is_custody_rejected() fail {
+  reg_with_app_signer(Script(custody_hash))
+}
+
+// 19e. `Script(seed_policy)` (fail) — R-WF: `custody_seed` chỉ có `mint`.
+test register_app_signer_script_is_seed_policy_rejected() fail {
+  reg_with_app_signer(Script(seed_policy))
+}
+
+// 19f. Đối chứng của 19d/19e: cùng byte nhưng `VerificationKey` (pass).
+test register_app_signer_vk_same_bytes_as_custody_ok() {
+  reg_with_app_signer(VerificationKey(custody_hash)) && reg_with_app_signer(
+    VerificationKey(seed_policy),
+  )
 }

@@ -24,7 +24,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { checkOne } from "../tools/check-registration-core.mjs";
+import { checkOne, ROOT } from "../tools/check-registration-core.mjs";
 import { planRegister } from "../offchain/src/registrationBuilder.js";
 import {
   discoverPlatforms, findPlatform, findDuplicatePlatformIds,
@@ -74,6 +74,9 @@ const fullDeclaration = (pid: string) => ({
     // L3 đòi `ownership_min: 1`, nên hồ sơ "khai đủ mọi trục ở mã cao nhất" phải có ô này. Trục
     // `ownership` không nằm trong `declares`: nó là trục TUỲ CHỌN, bộ chấm suy hạng từ ô đã điền.
     chu_so_huu: "Công ty Ví Dụ",
+    // Chuẩn §2.7. Cố ý chọn `Script` + hash HOA: khác mọi giá trị gắn cứng trong kho (VK `ab…`),
+    // nên nếu chặng 3 lấy khoá từ chỗ khác ngoài hồ sơ thì bài đường xuôi đỏ.
+    app_signer: { kind: "Script", hash: "5A".repeat(28) },
   },
   evidence: [
     { claim: "doanh thu", tier: "EV-2", pointer: "tx " + "52fc9630da741eb8".repeat(4) },
@@ -96,7 +99,9 @@ function planFromDeclaration(declaration: Record<string, any>) {
     cutBps: BigInt(p.cut_bps),
     governanceRef: String(p.governance_ref),
     substrateFlags: 0n,
-    appSigner: { kind: "VerificationKey", hash: "ab".repeat(28) },
+    // Đọc thẳng `pointers.app_signer` từ lượt chấm. Vắng ⟹ `undefined` đi tiếp và `planRegister`
+    // ném REG-SIGNER — không đệm khoá mặc định ở đây (ca âm cuối tệp canh đúng điều này).
+    appSigner: p.app_signer,
     msPerTimeBucket: MS_PER_TIME_BUCKET,
     reservedMinAda: 2_000_000n,
     registryAuthority: AUTHORITY,
@@ -244,6 +249,33 @@ describe("E2E · đường xuôi — hồ sơ nộp vào đầu này, tìm lại
     expect(found!.entry.custody_hash).toBe(origin.pointers.custody_hash);
     expect(found!.entry.seed_policy).toBe(origin.pointers.seed_policy);
     expect(found!.entry.governance_ref).toBe(origin.pointers.governance_ref);
+    // `app_signer` đi trọn đường khai → chấm → dựng → datum CBOR → quét sổ (hex chuẩn hoá thường).
+    expect(found!.entry.app_signer).toEqual({
+      kind: origin.pointers.app_signer.kind,
+      hash: origin.pointers.app_signer.hash.toLowerCase(),
+    });
+  });
+
+});
+
+describe("E2E · app_signer từ hồ sơ — ca âm đi qua tệp thật", () => {
+  it("fixture `tools/fixtures/app-signer-wrong-shape.md` (hash 27 byte): chặng 2 đỏ, chặng 3 cũng ném", () => {
+    // Tệp có sẵn trong kho, đọc bằng đúng `checkOne` của chặng 2. Khâu 3 chạy trên CHÍNH ô
+    // `app_signer` bóc ra từ đó, để chứng minh hai đầu cùng từ chối, không chỉ bộ chấm.
+    const r = checkOne(join(ROOT, "tools/fixtures/app-signer-wrong-shape.md"));
+    expect((r.loi ?? []).some((l: string) => l.includes("pointers.app_signer.hash"))).toBe(true);
+    expect(r.khai?.pointers?.app_signer?.hash).toHaveLength(54);
+    const decl = fullDeclaration("app-signer-27") as any;
+    decl.pointers.app_signer = r.khai!.pointers.app_signer;
+    expect(() => planFromDeclaration(decl)).toThrow(/REG-WF/);
+  });
+
+  it("hồ sơ KHÔNG khai app_signer: chặng 2 nêu cảnh báo, chặng 3 ném REG-SIGNER (không đệm khoá)", () => {
+    const decl = fullDeclaration("no-app-signer") as any;
+    delete decl.pointers.app_signer;
+    const r = checkOne(submit("no-app-signer", decl));
+    expect((r.canh ?? []).some((c: string) => c.includes("pointers.app_signer chưa khai"))).toBe(true);
+    expect(() => planFromDeclaration(r.khai!)).toThrow(/REG-SIGNER/);
   });
 });
 
