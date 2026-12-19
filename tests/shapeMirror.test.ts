@@ -714,7 +714,7 @@ describe("app_signer — gương off-chain của trường thứ 13", () => {
     expect(mutableFieldsValid({ ...e, app_signer: vk("ab".repeat(27)) })).toBe(false);
     expect(mutableFieldsValid({ ...e, app_signer: sc("cd".repeat(29)) })).toBe(false);
     expect(mutableFieldsValid({ ...e, app_signer: vk("") })).toBe(false);
-    expect(appSignerValid({ kind: "Other", hash: "ab".repeat(28) } as never)).toBe(false);
+    expect(appSignerValid({ ...e, app_signer: { kind: "Other", hash: "ab".repeat(28) } } as never)).toBe(false);
     // Cửa đúc thừa hưởng qua `entryWellFormed`.
     expect(entryWellFormed({ ...e, app_signer: vk("ab".repeat(27)) })).toBe(false);
   });
@@ -773,6 +773,75 @@ describe("app_signer — gương off-chain của trường thứ 13", () => {
     // Đối chứng — thiếu vế này thì bài trên xanh cả khi `sameEntry` luôn coi object là khác
     // nhau (so `!==` trên object): hồi sinh thuần sẽ bị đọc nhầm thành không thuần.
     expect(upd(paused, { status: "Active" }).pureRevive).toBe(true);
+  });
+
+  // #48 mục 5b: gỡ `sameAppSigner` khỏi `changesRequireGovernance` thì bài này phải đỏ. Chỉ đổi
+  // `app_signer` (cùng kind VerificationKey, khác byte), mọi trường khác y hệt ⇒ không vế nào
+  // khác của hàm bật `true` thay.
+  it("changesRequireGovernance: CHỈ đổi app_signer (cùng kind) ⟹ true; không đổi ⟹ false", () => {
+    const a: PlatformEntry = { ...custodialEntry(), status: "Active" };
+    const b: PlatformEntry = { ...a, app_signer: vk("12".repeat(28)) };
+    expect(changesRequireGovernance(a, b)).toBe(true);
+    expect(changesRequireGovernance(a, { ...a })).toBe(false);
+    // Builder đi theo: chỉ có chữ ký authority, không bằng chứng đồng thuận ⟹ plan phải đòi.
+    expect(upd(a, { app_signer: vk("12".repeat(28)) }, {
+      governanceProof: { spends: [{ scriptHash: GOV_REF }] },
+    }).needsGovernanceConsent).toBe(true);
+  });
+});
+
+// ── #48 mục 3: `Script(h)` với `h` là script NỘI BỘ của Registry ────────────────────────────
+//
+// Gương của vế `h != beacon_policy` trong `platform.app_signer_valid` và của
+// `platform.app_signer_not_script` ở ba cửa (R-SIGNSELF, U-SIGNSELF-OUT, M-SIGNSELF-OUT).
+// Mỗi ca âm có đối chứng `VerificationKey` cùng byte: phân biệt "chặn Script" với "chặn hash".
+describe("app_signer trỏ script nội bộ — gương on-chain #48", () => {
+  const vk = (hash: string) => ({ kind: "VerificationKey" as const, hash });
+  const sc = (hash: string) => ({ kind: "Script" as const, hash });
+  const GOV = { governanceProof: { spends: [{ scriptHash: GOV_REF }] } };
+
+  it("appSignerValid: Script(beacon_policy) ⟹ false; VerificationKey cùng byte ⟹ true; hoa/thường không lách", () => {
+    const e = custodialEntry();
+    expect(appSignerValid({ ...e, app_signer: sc(BEACON_POLICY) })).toBe(false);
+    expect(appSignerValid({ ...e, app_signer: sc(BEACON_POLICY.toUpperCase()) })).toBe(false);
+    expect(appSignerValid({ ...e, app_signer: vk(BEACON_POLICY) })).toBe(true);
+    expect(mutableFieldsValid({ ...e, app_signer: sc(BEACON_POLICY) })).toBe(false);
+    expect(entryWellFormed({ ...e, app_signer: sc(BEACON_POLICY) })).toBe(false);
+  });
+
+  it("planRegister: Script(beacon_policy) ⟹ REG-WF; Script(registry_hash) ⟹ REG-SIGNSELF; VK cùng byte qua", () => {
+    const reg = (appSigner: { kind: "VerificationKey" | "Script"; hash: string }) => planRegister({
+      config: custodialConfig({ appSigner }),
+      scripts: SCRIPTS,
+      custodyHash: CUSTODY_HASH,
+      seedPolicy: SEED_POLICY,
+      createdEpoch: 10n,
+      timeBucketWindow: WINDOW_10,
+      custodyUtxo: okCustody(custodialConfig({ appSigner })),
+      governanceProof: GOV_PROOF,
+    });
+    expect(() => reg(sc(BEACON_POLICY))).toThrow(/REG-WF/);
+    expect(() => reg(sc(REGISTRY_HASH))).toThrow(/REG-SIGNSELF/);
+    expect(reg(vk(REGISTRY_HASH)).entry.app_signer).toEqual(vk(REGISTRY_HASH));
+    expect(reg(vk(BEACON_POLICY)).entry.app_signer).toEqual(vk(BEACON_POLICY));
+  });
+
+  it("planUpdateEntry: Script(own_hash) ⟹ UPD-SIGNSELF-OUT; Script(beacon_policy) ⟹ UPD-MUT", () => {
+    const a: PlatformEntry = { ...custodialEntry(), status: "Active" };
+    expect(() => upd(a, { app_signer: sc(REGISTRY_HASH) }, GOV)).toThrow(/UPD-SIGNSELF-OUT/);
+    expect(() => upd(a, { app_signer: sc(BEACON_POLICY) }, GOV)).toThrow(/UPD-MUT/);
+    expect(upd(a, { app_signer: vk(REGISTRY_HASH) }, GOV).entryOut.app_signer).toEqual(vk(REGISTRY_HASH));
+  });
+
+  // `planMigrateEntry` chở `app_signer` nguyên từ entryIn (không có tham số đổi nó), nên ca có
+  // thật là hồ sơ đang trỏ `Script(X)` rồi di trú SANG registry X — registry cũ không biết X.
+  it("planMigrateEntry: Script(đích) / Script(cũ) ⟹ MIG-SIGNSELF-OUT; Script ngoài qua", () => {
+    const dest = "88".repeat(28);
+    const out = (app_signer: { kind: "VerificationKey" | "Script"; hash: string }) =>
+      mig({ entryIn: { ...custodialEntry(), app_signer } });
+    expect(() => out(sc(dest))).toThrow(/MIG-SIGNSELF-OUT/);
+    expect(() => out(sc(REGISTRY_HASH))).toThrow(/MIG-SIGNSELF-OUT/);
+    expect(out(sc("cd".repeat(28))).entryOut.app_signer).toEqual(sc("cd".repeat(28)));
   });
 });
 

@@ -16,7 +16,7 @@
 // authority vkh đặt trong extra_signatories.
 
 use aiken/collection/list
-use cardano/address.{Script, VerificationKey}
+use cardano/address.{Credential, Script, VerificationKey}
 use cardano/assets
 use cardano/transaction.{Input, Output, OutputReference, Transaction, placeholder}
 use magiclamp/registry/platform.{Active, MigrateEntry, Paused, PlatformEntry,
@@ -1925,6 +1925,116 @@ test revive_changes_app_signer_with_authority_ok() {
       [reg_output(platform_id, e_out)],
       assets.zero,
       [authority],
+    )
+  run(e_in, tx)
+}
+
+// ═════════════════════════════════════════════════
+// 32. `app_signer = Script(h)` với `h` là script NỘI BỘ của Registry (#48).
+//     Beacon policy và registry đều không có nhánh withdraw ⇒ khoá ký đó KHÔNG BAO GIỜ ký
+//     được. Mỗi bài âm so với 31b (`update_app_signer_script_credential_ok`, cùng tx, cùng
+//     authority + đồng thuận) đổi ĐÚNG MỘT thứ: hash bên trong `Script`. Bài dương 32c
+//     đổi `Script` → `VerificationKey` với cùng byte: phân biệt "chặn Script" với "chặn
+//     mọi hash trùng byte".
+// ═════════════════════════════════════════════════
+
+fn upd_app_signer(signer: Credential) -> Bool {
+  let e_out = PlatformEntry { ..entry_in(), app_signer: signer }
+  let tx =
+    upd_tx(
+      [reg_input(own_ref(), platform_id, entry_in()), gov_input()],
+      [reg_output(platform_id, e_out)],
+      assets.zero,
+      [authority],
+    )
+  run(entry_in(), tx)
+}
+
+// 32a. Update ghi `Script(beacon_policy)` (fail) — chặn ở `app_signer_valid` (U-MUT).
+test update_app_signer_script_is_beacon_policy_rejected() fail {
+  upd_app_signer(Script(beacon_policy))
+}
+
+// 32b. Update ghi `Script(own_hash)` (fail) — chặn ở U-SIGNSELF-OUT.
+test update_app_signer_script_is_own_hash_rejected() fail {
+  upd_app_signer(Script(reg_sh))
+}
+
+// 32c. Đối chứng: cùng byte nhưng `VerificationKey` (pass) — không gian băm khác.
+test update_app_signer_vk_same_bytes_as_internal_ok() {
+  upd_app_signer(VerificationKey(reg_sh)) && upd_app_signer(
+    VerificationKey(beacon_policy),
+  )
+}
+
+fn mig_app_signer(signer: Credential) -> Bool {
+  let e_out =
+    PlatformEntry { ..entry_in(), spec_version: 3, app_signer: signer }
+  let tx =
+    upd_tx(
+      [reg_input(own_ref(), platform_id, entry_in()), gov_input()],
+      [new_reg_output(platform_id, e_out)],
+      assets.zero,
+      [authority],
+    )
+  run_migrate(entry_in(), new_reg_sh, 3, tx)
+}
+
+// 32d. Đối chứng di trú: đổi `app_signer` sang một Script bên ngoài (pass) — M-GOV vô
+//      điều kiện nên đổi được; ba bài âm dưới đây so với bài này đổi đúng hash.
+test migrate_app_signer_external_script_ok() {
+  mig_app_signer(Script(app_signer_script_hash))
+}
+
+// 32e. Di trú ghi `Script(new_registry_hash)` (fail) — M-SIGNSELF-OUT vế MỚI.
+test migrate_app_signer_script_is_new_registry_rejected() fail {
+  mig_app_signer(Script(new_reg_sh))
+}
+
+// 32f. Di trú ghi `Script(own_hash)` (fail) — M-SIGNSELF-OUT vế CŨ.
+test migrate_app_signer_script_is_own_hash_rejected() fail {
+  mig_app_signer(Script(reg_sh))
+}
+
+// 32g. Di trú ghi `Script(beacon_policy)` (fail) — M-MUT qua `app_signer_valid`.
+test migrate_app_signer_script_is_beacon_policy_rejected() fail {
+  mig_app_signer(Script(beacon_policy))
+}
+
+// ═════════════════════════════════════════════════
+// 33. Đột biến nhánh hồi sinh (#48 mục 5a): hồi sinh thuần tuý bằng đồng thuận, KHÔNG
+//     authority, đổi `app_signer` sang khoá KHÁC (VerificationKey → VerificationKey, để
+//     không dựa vào việc đổi kind). Phải đỏ; bài đối chứng 33b giữ nguyên `app_signer` thì
+//     xanh. Khác 31f ở chỗ chỉ đổi BYTE của hash, cùng kind.
+// ═════════════════════════════════════════════════
+test revive_rotates_app_signer_key_without_authority_rejected() fail {
+  let e_in = PlatformEntry { ..entry_in(), status: Paused }
+  let e_out =
+    PlatformEntry {
+      ..entry_in(),
+      status: Active,
+      app_signer: VerificationKey(app_signer_script_hash),
+    }
+  let tx =
+    upd_tx(
+      [reg_input(own_ref(), platform_id, e_in), gov_input()],
+      [reg_output(platform_id, e_out)],
+      assets.zero,
+      [],
+    )
+  run(e_in, tx)
+}
+
+// 33b. Đối chứng: hồi sinh thuần (giữ `app_signer`), chỉ đồng thuận, không authority (pass).
+test revive_keeps_app_signer_by_governance_ok() {
+  let e_in = PlatformEntry { ..entry_in(), status: Paused }
+  let e_out = PlatformEntry { ..entry_in(), status: Active }
+  let tx =
+    upd_tx(
+      [reg_input(own_ref(), platform_id, e_in), gov_input()],
+      [reg_output(platform_id, e_out)],
+      assets.zero,
+      [],
     )
   run(e_in, tx)
 }

@@ -135,6 +135,11 @@ validator registry_beacon(registry_authority: ByteArray, registry_hash: ByteArra
     // rồi mới phát hiện (hồ sơ đã lọt thì spend cũng chặn, nhưng khi đó nó KẸT).
     expect entry.governance_ref != registry_hash
 
+    // R-SIGNSELF (#48): `app_signer` không được là `Script(registry_hash)` — registry chỉ có
+    // `spend`, không nhánh withdraw ⇒ app không bao giờ ký được. Vế `beacon_policy` nằm ở
+    // `platform.app_signer_valid` (R-WF); hash registry thì chỉ cửa này biết.
+    expect platform.app_signer_not_script(entry, registry_hash)
+
     // R-GOVLIVE: bắt cổng quản trị CHẠY THẬT ngay lúc đăng ký. Đây là điểm DUY NHẤT trong
     // vòng đời hồ sơ mà ta có đòn bẩy: sau khi đã lên sổ, MỌI đường sửa/gỡ/di trú đều đi
     // qua chính `governance_ref` ⇒ một ref chết là hồ sơ chết mà không ai gỡ được. Ép 28

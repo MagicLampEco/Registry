@@ -68,6 +68,8 @@ param-validator = bất biến đời instance; datum = DAO chỉnh):
 | | `accepted_assets[]` | assets platform thu (LAMP/ADA/token) | `PlatformEntry.accepted_assets` |
 | | `cut_bps` | `protocol_cut_bps` của instance | `PlatformEntry.cut_bps` |
 | | `status` | `Active` / `Paused` / `Retired` | `PlatformEntry.status` |
+| | `substrate_flags` | cờ bit `Int` "dùng những nền nào": bit 0 PhoenixKey · bit 1 MAGIC · bit 2 LampNet · bit 3 VeData · bit 4..15 để trống; ép `0 ≤ x ≤ 65535` (`substrate_flags_max` @ `platform.ak`, kiểm ở `mutable_fields_valid`). Validator chỉ ép hình dạng, không ép "đủ bốn nền" (đó là sàn hạng off-chain). Đổi cần đồng thuận quản trị | `PlatformEntry.substrate_flags` (trường thứ 12) |
+| | `app_signer` | khoá ký vận hành của app, `Credential` = `VerificationKey(h)` \| `Script(h)`, `h` đúng 28 byte; `Script(h)` cấm trùng `beacon_policy` (`app_signer_valid` @ `platform.ak`) và cấm trùng hash registry (`app_signer_not_script` @ `platform.ak`, gọi ở R-SIGNSELF / U-SIGNSELF-OUT / M-SIGNSELF-OUT) vì hai script đó không có nhánh withdraw. Registry chỉ ép hình dạng, không kiểm chữ ký. Đổi cần đồng thuận quản trị | `PlatformEntry.app_signer` (trường thứ 13) |
 
 > **Ghi chú đối soát với custody:** `cut_bps`, `accepted_assets`, `governance_ref` cũng tồn tại trong
 > **custody datum** (nguồn chân lý cho on-chain enforcement). Entry Registry giữ **bản sao niêm yết**

@@ -103,8 +103,9 @@ function tokensOfPolicy(assets: Record<string, bigint>, policy: string): Map<str
 /**
  * Quét toàn bộ platform từ một lô UTxO theo policy beacon.
  * Lọc UTxO mang đúng 1 token của policy này (name = platform_id) + có inline datum → giải mã
- * PlatformEntry. Bỏ qua UTxO không mang token / không datum / datum sai lược đồ (theo `strict`:
- * false = bỏ qua im lặng; true = ném lỗi khi giải mã hỏng).
+ * PlatformEntry. Ô mang beacon mà không đọc được (không datum / datum sai lược đồ / cấu trúc lạ):
+ * `strict` = ném lỗi; không strict = KHÔNG có trong kết quả — muốn thấy chúng thì gọi
+ * `scanRegistry` (trả thêm `skipped`).
  *
  * KIỂM toàn vẹn: entry.platform_id PHẢI khớp NFT name (như R-NAME on-chain). Lệch → loại.
  *
@@ -119,7 +120,40 @@ export function discoverPlatforms(
   utxos: QueryUtxo[], beaconPolicy: string,
   opts: { strict?: boolean; registryScriptHash?: string } = {},
 ): DiscoveredPlatform[] {
+  return scanRegistry(utxos, beaconPolicy, opts).platforms;
+}
+
+/** Một UTxO mang beacon NFT của policy đang quét nhưng KHÔNG thành hồ sơ được. */
+export interface SkippedUtxo {
+  utxo: QueryUtxo;
+  /** mã lý do, cùng bộ mã với lỗi ở chế độ `strict` (QUERY-001…004, RDATUM-…). */
+  code: string;
+  message: string;
+}
+
+/** Kết quả quét đầy đủ: hồ sơ đọc được + ô mang beacon mà KHÔNG đọc được. */
+export interface RegistryScan {
+  platforms: DiscoveredPlatform[];
+  /** Rỗng = mọi ô mang beacon đều đọc được. Khác rỗng = sổ có ô bên đọc không hiểu (datum sai
+   *  lược đồ — vd arity khác sau một lần đổi lược đồ — hoặc cấu trúc lạ). Đừng coi danh sách
+   *  `platforms` là trọn sổ khi mảng này khác rỗng. */
+  skipped: SkippedUtxo[];
+}
+
+/**
+ * Như `discoverPlatforms`, nhưng ô mang beacon mà không đọc được KHÔNG bị bỏ im lặng: nó đi vào
+ * `skipped` kèm mã lý do. `discoverPlatforms` (non-strict) chỉ trả `platforms` — một hồ sơ giải mã
+ * hỏng biến mất khỏi kết quả mà không ai biết; bên route phí nên gọi hàm này.
+ */
+export function scanRegistry(
+  utxos: QueryUtxo[], beaconPolicy: string,
+  opts: { strict?: boolean; registryScriptHash?: string } = {},
+): RegistryScan {
   const strict = opts.strict ?? false;
+  const skipped: SkippedUtxo[] = [];
+  const skip = (utxo: QueryUtxo, code: string, message: string): void => {
+    skipped.push({ utxo, code, message });
+  };
   const regHash = opts.registryScriptHash !== undefined ? normHex(opts.registryScriptHash) : undefined;
   const pol = normHex(beaconPolicy);
   const out: DiscoveredPlatform[] = [];
@@ -130,16 +164,22 @@ export function discoverPlatforms(
 
     // Mỗi ô hồ sơ mang đúng 1 beacon NFT (R-MINT-1/R-OUT-1). Nếu >1 → cấu trúc lạ, bỏ/ném.
     if (tokens.size !== 1) {
-      if (strict) throw new Error(`QUERY-001: UTxO mang ${tokens.size} token beacon (kỳ vọng 1)`);
+      const msg = `QUERY-001: UTxO mang ${tokens.size} token beacon (kỳ vọng 1)`;
+      if (strict) throw new Error(msg);
+      skip(u, "QUERY-001", msg);
       continue;
     }
     const [nftName, qty] = [...tokens.entries()][0]!;
     if (qty !== 1n) {
-      if (strict) throw new Error(`QUERY-002: beacon NFT '${nftName}' qty ${qty} (kỳ vọng 1)`);
+      const msg = `QUERY-002: beacon NFT '${nftName}' qty ${qty} (kỳ vọng 1)`;
+      if (strict) throw new Error(msg);
+      skip(u, "QUERY-002", msg);
       continue;
     }
     if (!u.datum) {
-      if (strict) throw new Error(`QUERY-003: ô hồ sơ '${nftName}' thiếu inline datum`);
+      const msg = `QUERY-003: ô hồ sơ '${nftName}' thiếu inline datum`;
+      if (strict) throw new Error(msg);
+      skip(u, "QUERY-003", msg);
       continue;
     }
 
@@ -148,16 +188,17 @@ export function discoverPlatforms(
       entry = decodePlatformEntry(Data.from(u.datum));
     } catch (e) {
       if (strict) throw e;
+      const msg = e instanceof Error ? e.message : String(e);
+      const m = /^([A-Z]+-\d+)/.exec(msg);
+      skip(u, m ? m[1]! : "DECODE", msg);
       continue;
     }
 
     // Gương R-NAME: entry.platform_id == NFT name. Lệch = hồ sơ giả → loại.
     if (normHex(entry.platform_id) !== nftName) {
-      if (strict) {
-        throw new Error(
-          `QUERY-004: entry.platform_id (${entry.platform_id}) != NFT name (${nftName})`,
-        );
-      }
+      const msg = `QUERY-004: entry.platform_id (${entry.platform_id}) != NFT name (${nftName})`;
+      if (strict) throw new Error(msg);
+      skip(u, "QUERY-004", msg);
       continue;
     }
 
@@ -199,7 +240,7 @@ export function discoverPlatforms(
     if ((counts.get(normHex(p.entry.platform_id)) ?? 0) > 1) p.duplicate = true;
   }
 
-  return out;
+  return { platforms: out, skipped };
 }
 
 /**
