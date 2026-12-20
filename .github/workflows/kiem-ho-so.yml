@@ -33,6 +33,13 @@ jobs:
     # mà job chạy hay nạp đều là đường chạy mã. Ví dụ, không phải danh sách đủ: `.github/`, `tools/`,
     # `package.json`, `package-lock.json` và `.npmrc` (`npm ci` đọc chúng và chạy script cài đặt của
     # phụ thuộc), tệp test và `offchain/src/` mà test nạp, cấu hình vitest, tsconfig. Cài đặt này nằm ngoài kho, không máy nào canh nó trôi; đo lại bằng lệnh trên.
+    # Một lượt duyệt có phủ các commit fork đẩy SAU đó không: tài liệu GitHub KHÔNG nói rõ (đo
+    # 2026-12-21). Trang "Approving workflow runs from public forks" chỉ mô tả bước bấm duyệt và trang
+    # "Managing GitHub Actions settings for a repository" chỉ ghi "a user with write access … must
+    # approve", cả hai không nhắc commit đẩy thêm. URL: https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/approving-workflow-runs-from-public-forks
+    # và https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository
+    # Cho tới khi đo được, coi mỗi commit mới của PR fork là CẦN duyệt lại và đọc diff của nó. Cách
+    # đo: mở một PR từ fork thật, duyệt chạy lần một, đẩy thêm một commit, xem job có tự chạy không.
     # Runner tự host trên máy Tiger. Runner GitHub-hosted của org không nhận job (đo 2026-10-26 ở
     # MagicLampEco/MagicSwap: job `ubuntu-latest` kết thúc failure với 0 bước). LAMP và MAGIC đã chạy
     # xanh trên runner Tiger với cùng bộ nhãn này.

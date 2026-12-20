@@ -44,11 +44,12 @@ mở được kho của ai — kể cả kho của một dịch vụ đã bị g
 - **Một cái tên không ai lấy được.** Định danh là duy nhất trong hệ, và sáu trường định danh của
   bản ghi **không sửa được** sau khi đăng ký — đổi một trong sáu trường đó là tạo ra một dịch vụ
   khác, không phải sửa dịch vụ cũ.
-- **Ghép được với phần còn lại của hệ.** Dùng chung hệ danh tính, dùng chung hệ token, dùng chung
+- **Ghép được với phần còn lại của hệ.** Dùng chung hệ danh tính, dùng chung hệ token (LAMP và RING là token;
+  MAGIC không phải token, là số kế toán trong datum vault — [`REGISTRATION-STANDARD.md`](REGISTRATION-STANDARD.md) §2.2), dùng chung
   cách kế toán giá trị — nên một ứng dụng thứ ba có thể định tuyến phí về đúng kho của bạn mà không
   cần liên hệ với bạn trước.
 - **Một hạng niêm yết tính ra được, không phải một lời phán.** Bạn khai bằng **mã** trên bốn trục
-  (danh tính · hệ token · kho giá trị · phụ thuộc hạ tầng đóng ngoài hệ), mỗi mã kèm dữ kiện kiểm
+  (danh tính · hệ token, tên trục như §2.2 · kho giá trị · phụ thuộc hạ tầng đóng ngoài hệ), mỗi mã kèm dữ kiện kiểm
   được. Một chương trình chấm ra hạng, và bạn chạy được chương trình đó trước khi nộp.
 
   Ba chỗ máy **không** kết luận thay người, nên kết quả tự chấm là ước lượng chứ không phải phán
@@ -60,7 +61,7 @@ mở được kho của ai — kể cả kho của một dịch vụ đã bị g
 
 **Một cổng cứng, ba lời khai có phân hạng, và một điều kiện xuyên suốt: khai đúng sự thật.**
 
-Cổng cứng duy nhất là dùng chung hệ token — đó là điều kiện của hệ sinh thái, không phải điều kiện
+Cổng cứng duy nhất là dùng chung hệ token (nghĩa của chữ "token" ở trục này: §2.2 của chuẩn) — đó là điều kiện của hệ sinh thái, không phải điều kiện
 riêng của sổ này. Ba trục còn lại là **lời khai có phân hạng**: khai đúng thì hồ sơ được tiếp nhận,
 **kể cả khi khai "chưa đạt"**. Mã đã khai quyết định hạng, và bên đọc sổ tự quyết mức tin.
 
