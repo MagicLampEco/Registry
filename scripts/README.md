@@ -89,6 +89,20 @@ minh tx bị từ chối, KHÔNG chứng minh chốt khai còn sống — ghim c
 - **Bước tấn công không bao giờ được gửi**, ở cả hai chế độ: tx trượt phase-2 mà lên chuỗi thì
   mất collateral. Bằng chứng "bị từ chối" là lần đánh giá UPLC lúc dựng. Lỗi không mang dấu
   đánh giá script được ghi `BUILD-ERROR`, không được tính là validator từ chối.
+- **Phán quyết phía node** (cột `nodeEval`): với cổng khuôn blockfrost và `--submit`, mỗi bước tấn
+  công còn gửi thân tx CHƯA KÝ tới `/utils/txs/evaluate/utxos` — không bao giờ tới `/tx/submit`.
+  Node trả một MẢNG validator trượt (`mint:0`, `spend:1`…), còn lucid cục bộ chỉ báo redeemer trượt
+  đầu tiên. Cột này không đổi kết quả chấm; chế độ CHỈ DỰNG thì bỏ qua (ô nối chuỗi chưa lên chuỗi).
+  Cổng Cnode bọc lỗi thành `EvaluationFailure.CnodeOgmiosV6Error.data[]`; lượt 2026-12-21 ra
+  `DÁNG LẠ` ở mọi bước vì bộ đọc khi đó chưa biết dáng này (node vẫn từ chối, mã 3010). Bộ đọc đã
+  thêm dáng ấy nhưng CHƯA chạy lại với node thật: còn chưa biết mảng có liệt kê đủ mọi validator
+  trượt hay chỉ cái đầu.
+- **#54 — hai chốt đường đúc với R-GOVLIVE được thoả**: A-R12 (`governance_ref = custody_hash`,
+  input đồng thuận tiêu từ một ô phụ ở địa chỉ kho native) và A-R13 (`governance_ref =
+  Script(registry_hash)`, input đồng thuận là ô hồ sơ S1 tiêu cùng tx). A-R13 không cô lập được
+  bằng một tx hợp lệ mọi đường khác: mọi nhánh spend của registry cấm mint và chỉ cho một output ở
+  registry, nên Spend cũng trượt. A-R13c là đối chứng cùng khuôn với `governance_ref` hợp lệ; đọc
+  cột `nodeEval` của hai bước cạnh nhau.
 - **Bước "gap"** là việc sổ quyết định ghi validator cố ý không chặn (trùng `platform_id` khi
   authority ký, CONTRACT §3.2; di trú tới đích không tiêu được). `app_signer` trỏ script nội bộ
   từng là gap (#48), nay bị chặn (#50) và là bước tấn công.

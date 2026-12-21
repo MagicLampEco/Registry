@@ -132,6 +132,11 @@ export function koiosAuthHeaders(): Record<string, string> {
   return CHAIN_API_KEY ? { authorization: `Bearer ${CHAIN_API_KEY}` } : {};
 }
 
+/** Header xác thực cho lệnh gọi khuôn blockfrost tự viết (ngoài provider lucid): `project_id`. */
+export function blockfrostAuthHeaders(): Record<string, string> {
+  return CHAIN_API_KEY ? { project_id: CHAIN_API_KEY } : {};
+}
+
 /** Dựng provider lucid từ cấu hình đã đối chiếu. */
 export function makeProvider(c: ChainApiConfig): Koios | Blockfrost {
   return c.kind === "koios"
