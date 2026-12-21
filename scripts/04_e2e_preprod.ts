@@ -12,6 +12,12 @@
 // Cột `checkpoint` là chốt KỲ VỌNG, chưa được quy. Muốn ghim một chốt thì dùng bài aiken gỡ
 // đúng chốt đó; một bước ở đây xanh KHÔNG chứng minh chốt khai còn sống.
 //
+// Phán quyết thứ hai — bộ đánh giá phía node: với cổng khuôn blockfrost và `--submit`, mỗi bước
+// tấn công còn được gửi THÂN TX CHƯA KÝ tới `/utils/txs/evaluate/utxos` (KHÔNG BAO GIỜ tới
+// `/tx/submit`). Node trả lỗi theo TỪNG redeemer (`mint:0`, `spend:1`…), nên tách được
+// "Mint trượt" khỏi "Spend trượt" khi lucid cục bộ chỉ báo lỗi đầu tiên. Ghi vào cột `nodeEval`.
+// Chế độ CHỈ DỰNG thì bỏ qua: các ô nối chuỗi chưa lên chuỗi, node không biết chúng.
+//
 // Bước "gap đã biết" (cũng không gửi): những việc mà sổ quyết định ghi là validator CỐ Ý không
 // chặn (trùng `platform_id` khi authority ký, di trú tới một script không tiêu được) hoặc đang
 // có issue mở. Kỳ vọng hiện tại là ĐƯỢC NHẬN; khi bản vá gộp thì kết quả lật thành GAP-CLOSED,
@@ -25,7 +31,7 @@
 //   WALLET_SEED        ví trả phí + registry_authority (account 0) + khoá quản trị (account 1)
 //   NETWORK            phải là Preprod (Preview/Mainnet bị từ chối)
 //   CHAIN_API_*        xem config.ts
-//   E2E_PLATFORM_ID    tuỳ chọn, ASCII, PHẢI bắt đầu bằng "e2e-test-", ≤ 24 ký tự (thêm `-custody` vẫn ≤ 32 byte tên asset). Mặc định e2e-test-1219.
+//   E2E_PLATFORM_ID    tuỳ chọn, ASCII, PHẢI bắt đầu bằng "e2e-test-", ≤ 24 ký tự (thêm `-custody` vẫn ≤ 32 byte tên asset). Mặc định e2e-test-1221.
 
 import {
   Lucid, getAddressDetails, scriptFromNative, mintingPolicyToId, validatorToScriptHash,
@@ -38,7 +44,8 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
-  NETWORK, WALLET_SEED, resolveChainApi, makeProvider, koiosAuthHeaders, applyRegistry, explorerTx,
+  NETWORK, WALLET_SEED, resolveChainApi, makeProvider, koiosAuthHeaders, blockfrostAuthHeaders,
+  applyRegistry, explorerTx,
   txValidityForTimeBucket, validityFitsOneBucket, asciiToHex,
 } from "./config.js";
 import {
@@ -78,6 +85,7 @@ interface StepResult {
   txHash: string | null;
   link: string | null;
   error: string | null;
+  nodeEval: string | null; // phán quyết bộ đánh giá phía node (chỉ bước tấn công/gap, chỉ khi --submit)
 }
 
 const results: StepResult[] = [];
@@ -109,7 +117,7 @@ function safeJson(x: unknown): string {
 const SUBMIT = process.argv.includes("--submit");
 
 function platformIdAscii(): string {
-  const raw = (process.env.E2E_PLATFORM_ID ?? "").trim() || "e2e-test-1219";
+  const raw = (process.env.E2E_PLATFORM_ID ?? "").trim() || "e2e-test-1221";
   if (!raw.startsWith("e2e-test-")) {
     throw new Error(`E2E-ID: E2E_PLATFORM_ID phải bắt đầu bằng "e2e-test-" (nhận '${raw}') — không dùng id dịch vụ thật`);
   }
@@ -202,10 +210,10 @@ interface Ctx {
  * Trượt ⇒ NÉM: các bước sau phụ thuộc trạng thái này, chạy tiếp là dựng trên cát.
  */
 async function positive(
-  ctx: Ctx, meta: Omit<StepResult, "outcome" | "txHash" | "link" | "error" | "expect">,
+  ctx: Ctx, meta: Omit<StepResult, "outcome" | "txHash" | "link" | "error" | "expect" | "nodeEval">,
   needsGovSig: boolean, build: () => TxBuilder,
 ): Promise<UTxO[]> {
-  const row: StepResult = { ...meta, expect: "pass", outcome: "UNEXPECTED-REJECT", txHash: null, link: null, error: null };
+  const row: StepResult = { ...meta, expect: "pass", outcome: "UNEXPECTED-REJECT", txHash: null, link: null, error: null, nodeEval: null };
   results.push(row);
   let derived: UTxO[];
   try {
@@ -239,12 +247,108 @@ async function positive(
   return derived;
 }
 
+// ── Bộ đánh giá phía node (chỉ bước tấn công/gap) ─────────────
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Phán quyết node gần nhất, do provider bọc ghi lại. Một biến vì probe chạy tuần tự. */
+let nodeEvalCaptured: string | null = null;
+
+/**
+ * Gửi thân tx CHƯA KÝ tới `/utils/txs/evaluate/utxos` của cổng khuôn blockfrost. Chỉ đánh giá,
+ * không bao giờ gửi. `additionalUtxoSet` rỗng: chỉ gọi khi `--submit`, lúc đó mọi ô tx tiêu đã
+ * lên chuỗi. 429 ⇒ chờ đúng `Retry-After` rồi hỏi lại, không hỏi dồn.
+ * Trả chuỗi tóm tắt cho cột `nodeEval`; dáng lạ thì trả nhãn KÊU TO kèm thân thô, không đoán.
+ */
+async function nodeEvaluate(cborHex: string): Promise<string> {
+  const api = resolveChainApi();
+  if (api?.kind !== "blockfrost") return "BỎ QUA: cổng không phải khuôn blockfrost";
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    let res: Response;
+    try {
+      res = await fetch(`${api.baseUrl}/utils/txs/evaluate/utxos`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...blockfrostAuthHeaders() },
+        body: JSON.stringify({ cbor: cborHex, additionalUtxoSet: [] }),
+        signal: AbortSignal.timeout(60_000),
+      });
+    } catch (e) {
+      return `KHÔNG ĐO ĐƯỢC: lỗi mạng ${(e as Error).message}`;
+    }
+    if (res.status === 429) {
+      const ra = Number(res.headers.get("retry-after"));
+      await sleep(Number.isFinite(ra) && ra > 0 ? ra * 1000 : 10_000);
+      continue;
+    }
+    const text = await res.text();
+    if (!res.ok) return `KHÔNG ĐO ĐƯỢC: HTTP ${res.status} ${text.slice(0, 400)}`;
+    return summarizeNodeEval(text);
+  }
+  return "KHÔNG ĐO ĐƯỢC: 429 sáu lần liền";
+}
+
+function summarizeNodeEval(text: string): string {
+  let body: { fault?: { string?: string }; result?: Record<string, unknown> };
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return `DÁNG LẠ (không phải JSON): ${text.slice(0, 400)}`;
+  }
+  if (body.fault) return `NODE-FAULT: ${(body.fault.string ?? safeJson(body.fault)).slice(0, 400)}`;
+  const result = body.result;
+  if (result && typeof result === "object" && "EvaluationResult" in result) {
+    return `NODE-ACCEPT (mọi redeemer chạy xanh): ${safeJson(result.EvaluationResult).slice(0, 400)}`;
+  }
+  const failure = result && typeof result === "object" ? (result as { EvaluationFailure?: unknown }).EvaluationFailure : undefined;
+  const scriptFailures = failure && typeof failure === "object"
+    ? (failure as { ScriptFailures?: Record<string, unknown> }).ScriptFailures : undefined;
+  if (scriptFailures && typeof scriptFailures === "object") {
+    return `NODE-REJECT [trượt: ${Object.keys(scriptFailures).join(", ")}] ${safeJson(scriptFailures).slice(0, 900)}`;
+  }
+  // Cổng Cnode (đo 2026-12-21) bọc lỗi Ogmios v6 thành
+  // EvaluationFailure.CnodeOgmiosV6Error.data[] = { validator: { index, purpose }, error }.
+  // Liệt kê ĐỦ mọi validator trượt: đối chứng A-R13/A-R13c cần biết mint có nằm trong danh sách không.
+  const v6 = failure && typeof failure === "object"
+    ? (failure as { CnodeOgmiosV6Error?: { data?: unknown } }).CnodeOgmiosV6Error : undefined;
+  if (v6 && Array.isArray(v6.data)) {
+    const failed = v6.data.map((d) => {
+      const v = (d as { validator?: { index?: unknown; purpose?: unknown } }).validator;
+      if (!v || typeof v.purpose !== "string" || typeof v.index !== "number") {
+        return `DÁNG LẠ(${safeJson(d).slice(0, 120)})`;
+      }
+      return `${v.purpose}:${v.index}`;
+    });
+    return `NODE-REJECT [trượt: ${failed.join(", ")}]`;
+  }
+  return `DÁNG LẠ: ${text.slice(0, 600)}`;
+}
+
+/**
+ * Bọc provider: `evaluateTx` không trả đơn vị thực thi cho lucid mà ghi phán quyết node vào
+ * `nodeEvalCaptured` rồi NÉM ⇒ `complete({ localUPLCEval: false })` không bao giờ ra một tx
+ * dùng được. Bước hợp lệ dùng đánh giá cục bộ (mặc định) nên không đi qua đây.
+ */
+function withNodeEvalCapture<P extends object>(provider: P): P {
+  return new Proxy(provider, {
+    get(target, prop, receiver) {
+      if (prop === "evaluateTx") {
+        return async (tx: string) => {
+          nodeEvalCaptured = await nodeEvaluate(tx);
+          throw new Error("NODE-EVAL-CAPTURED");
+        };
+      }
+      const v = Reflect.get(target, prop, receiver);
+      return typeof v === "function" ? v.bind(target) : v;
+    },
+  });
+}
+
 /** Bước TẤN CÔNG / GAP: chỉ dựng + đánh giá. Không bao giờ gửi. */
 async function probe(
-  meta: Omit<StepResult, "outcome" | "txHash" | "link" | "error">,
+  meta: Omit<StepResult, "outcome" | "txHash" | "link" | "error" | "nodeEval">,
   build: () => TxBuilder,
 ): Promise<void> {
-  const row: StepResult = { ...meta, outcome: "SKIPPED", txHash: null, link: null, error: null };
+  const row: StepResult = { ...meta, outcome: "SKIPPED", txHash: null, link: null, error: null, nodeEval: null };
   results.push(row);
   try {
     const signer = await build().complete();
@@ -256,6 +360,18 @@ async function probe(
     if (!scriptFail) row.outcome = "BUILD-ERROR";
     else row.outcome = meta.expect === "gap-accept" ? "GAP-CLOSED" : "REJECTED";
   }
+  // Phán quyết thứ hai, KHÔNG đổi `outcome` (kỳ vọng vẫn chấm theo đánh giá cục bộ như mọi lượt trước).
+  if (!SUBMIT) row.nodeEval = "BỎ QUA: chế độ CHỈ DỰNG (ô nối chuỗi chưa lên chuỗi)";
+  else if (resolveChainApi()?.kind !== "blockfrost") row.nodeEval = "BỎ QUA: cổng không phải khuôn blockfrost";
+  else {
+    nodeEvalCaptured = null;
+    try {
+      await build().complete({ localUPLCEval: false });
+      row.nodeEval = "LẠ: dựng xong mà không qua evaluateTx";
+    } catch (e) {
+      row.nodeEval = nodeEvalCaptured ?? `KHÔNG TỚI NODE: ${errText(e).slice(0, 300)}`;
+    }
+  }
   report(row);
 }
 
@@ -264,6 +380,7 @@ function report(r: StepResult): void {
   console.log(`${ok ? "✓" : "✗"} [${r.id}] ${r.title}`);
   console.log(`   kỳ vọng: ${r.expect} @ ${r.checkpoint}  →  ${r.outcome}${r.txHash ? `  tx ${r.txHash}` : ""}`);
   if (r.error) console.log(`   lỗi: ${r.error.slice(0, 300)}`);
+  if (r.nodeEval) console.log(`   node: ${r.nodeEval.slice(0, 400)}`);
 }
 
 // ── Chương trình ───────────────────────────────────────────────
@@ -278,7 +395,8 @@ async function main(): Promise<void> {
   if (!api) throw new Error("E2E-API: chưa cấu hình CHAIN_API_KIND / CHAIN_API_BASE_URL / CHAIN_API_NETWORK");
   if (!WALLET_SEED) throw new Error("E2E-WALLET: thiếu WALLET_SEED");
 
-  const lucid = await Lucid(makeProvider(api), NETWORK);
+  // Bọc provider: chỉ `evaluateTx` bị thay (đường đánh giá phía node của bước tấn công).
+  const lucid = await Lucid(withNodeEvalCapture(makeProvider(api)), NETWORK);
   lucid.selectWallet.fromSeed(WALLET_SEED);
   const walletAddr = await lucid.wallet().address();
   const authPkh = pkhOf(walletAddr);
@@ -362,8 +480,13 @@ async function main(): Promise<void> {
     .attach.MintingPolicy(seedScript)
     .pay.ToAddress(custodyAddr, { lovelace: 2_000_000n, [seedUnit]: 1n })
     .pay.ToAddress(govAddr, { lovelace: 2_000_000n })
+    // Ô PHỤ ở địa chỉ kho, chỉ ADA: A-R12 tiêu nó để thoả R-GOVLIVE khi governance_ref =
+    // custody_hash, trong khi ô kho mang NFT vẫn là reference input cho R-BIND.
+    .pay.ToAddress(custodyAddr, { lovelace: 2_000_000n })
     .addSignerKey(authPkh));
   const custodyUtxo = findOut(s0, (u) => (u.assets[seedUnit] ?? 0n) === 1n, "ô kho giả");
+  const custodySpare = findOut(s0,
+    (u) => u.address === custodyAddr && (u.assets[seedUnit] ?? 0n) === 0n, "ô phụ ở địa chỉ kho");
   let govUtxo = findOut(s0, (u) => u.address === govAddr, "ô quản trị");
 
   // ── Hồ sơ hợp lệ (dùng builder của SDK) ──────────────────
@@ -434,10 +557,10 @@ async function main(): Promise<void> {
     signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-ADDR `util.has_no_stake_part`" },
     () => registerTx({ to: registryStakedAddr }));
   await probe({ id: "A-R4", title: "governance_ref = registry hash (tự đồng thuận vĩnh viễn)", builder: "registerTx(entry đột biến)",
-    signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-GOVLIVE (ô đồng thuận ở governance_ref cũ, không khớp hash mới). KHÔNG cô lập R-GOVSELF: gỡ chốt đó vẫn REJECTED" },
+    signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-GOVLIVE (ô đồng thuận ở governance_ref cũ, không khớp hash mới). KHÔNG cô lập R-GOVSELF: gỡ chốt đó vẫn REJECTED. Bản R-GOVLIVE thoả: A-R13" },
     () => registerTx({ entry: { ...goodEntry, governance_ref: r.registryHash } }));
   await probe({ id: "A-R5", title: "governance_ref = custody_hash (giả mạo đồng thuận qua kho)", builder: "registerTx(entry đột biến)",
-    signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-GOVLIVE (ô kho chỉ được đọc, không tiêu). KHÔNG cô lập governance_ref_distinct: gỡ chốt đó vẫn REJECTED" },
+    signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-GOVLIVE (ô kho chỉ được đọc, không tiêu). KHÔNG cô lập governance_ref_distinct: gỡ chốt đó vẫn REJECTED. Bản R-GOVLIVE thoả: A-R12" },
     () => registerTx({ entry: { ...goodEntry, governance_ref: custodyHash } }));
   await probe({ id: "A-R6", title: "created_epoch khai lùi một ô (giả vờ lâu đời)", builder: "registerTx(entry đột biến)",
     signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-EPOCH `entry.created_epoch == util.current_time_bucket(tx)`" },
@@ -457,6 +580,17 @@ async function main(): Promise<void> {
   await probe({ id: "A-R11", title: "app_signer = Script(custody_hash) — khoá ký chết", builder: "registerTx(entry đột biến)",
     signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-WF `platform.app_signer_valid` (Script ≠ custody_hash)" },
     () => registerTx({ entry: { ...goodEntry, app_signer: { kind: "Script", hash: custodyHash } } }));
+  // #54 — bản CÔ LẬP của A-R5: R-GOVLIVE được THOẢ bằng một input tiêu từ chính Script(custody_hash)
+  // (ô phụ ở địa chỉ kho native, authority ký), ô quản trị không có mặt. Khác S1 đúng hai chỗ:
+  // giá trị `governance_ref` và input đồng thuận. Chốt so nằm trong R-WF (`entry_well_formed` →
+  // `mutable_fields_valid` → `governance_ref_distinct`), chạy TRƯỚC R-GOVLIVE trong mã.
+  await probe({ id: "A-R12", title: "governance_ref = custody_hash, R-GOVLIVE THOẢ bằng input tiêu từ địa chỉ kho",
+    builder: "registerTx(entry đột biến, consent=false) + collectFrom(ô phụ ở địa chỉ kho)",
+    signers: [A], expect: "reject",
+    checkpoint: "registry_beacon.mint R-WF/R-GOVDIST `platform.governance_ref_distinct` (governance_ref ≠ custody_hash) — #54" },
+    () => registerTx({ entry: { ...goodEntry, governance_ref: custodyHash }, consent: false })
+      .collectFrom([custodySpare]).attach.SpendingValidator(custodyScript)
+      .pay.ToAddress(custodyAddr, { lovelace: custodySpare.assets.lovelace ?? 2_000_000n }));
 
   // ── S1: đăng ký hợp lệ ────────────────────────────────────
   const s1 = await positive(ctx, {
@@ -466,6 +600,51 @@ async function main(): Promise<void> {
   }, true, () => registerTx());
   let entryUtxo = findOut(s1, (u) => (u.assets[beaconUnit] ?? 0n) === 1n, "ô hồ sơ");
   govUtxo = findOut(s1, (u) => u.address === govAddr, "ô quản trị");
+
+  // ── #54 — R-GOVSELF ở đường đúc, R-GOVLIVE THOẢ ───────────
+  // governance_ref = Script(registry_hash) thì input đồng thuận phải ở địa chỉ registry. Ô duy
+  // nhất ở đó là ô hồ sơ S1, tiêu bằng UpdateEntry giữ nguyên datum. GIỚI HẠN CẤU TRÚC: mọi
+  // nhánh spend của registry cấm mint (U-MINT-0 `assets.is_zero(tx.mint)`, M-MINT-0) và chỉ cho
+  // MỘT output ở registry (U-SINGLE); registry không có nhánh withdraw ⇒ KHÔNG có tx nào vừa
+  // thoả R-GOVLIVE bằng Script(registry_hash) vừa để registry.spend xanh. Tx dưới vì thế trượt
+  // CẢ ở Spend lẫn (kỳ vọng) Mint; lucid cục bộ chỉ báo redeemer trượt đầu tiên. Phán quyết node
+  // (cột nodeEval, khi --submit) liệt kê TỪNG redeemer trượt; A-R13c là đối chứng cùng khuôn với
+  // governance_ref hợp lệ — nếu ở đó node chỉ báo Spend mà A-R13 báo thêm Mint, thì lần trượt
+  // Mint của A-R13 đến từ giá trị governance_ref (R-GOVLIVE thoả vì input registry có mặt).
+  const pid2Ascii = `${pidAscii}-x`;   // id khác ⇒ beacon mới không đụng beacon S1 (R-OUT-1 đếm theo tên)
+  const govSelfTx = (gref: string, withGovInput: boolean): TxBuilder => {
+    const e: PlatformEntry = { ...goodEntry, platform_id: asciiToHex(pid2Ascii), governance_ref: gref };
+    if (!entryUtxo.datum) throw new Error("E2E-CHAIN: ô hồ sơ không có inline datum");
+    let t = lucid.newTx()
+      .mintAssets({ [r.beaconPolicy + e.platform_id]: 1n }, plan.mintRedeemerCbor)
+      .attach.MintingPolicy(beaconMint)
+      .pay.ToAddressWithData(r.registryAddr, { kind: "inline", value: platformEntryToCbor(e) },
+        { [r.beaconPolicy + e.platform_id]: 1n })
+      .collectFrom([entryUtxo], updateEntryRedeemerToCbor())
+      .attach.SpendingValidator(registrySpend)
+      .pay.ToAddressWithData(r.registryAddr, { kind: "inline", value: entryUtxo.datum }, { ...entryUtxo.assets })
+      .readFrom([custodyUtxo])
+      .addSignerKey(authPkh)
+      .validFrom(Number(validity.validFrom))
+      .validTo(Number(validity.validTo));
+    if (withGovInput) {
+      t = t.collectFrom([govUtxo]).attach.SpendingValidator(govScript)
+        .pay.ToAddress(govAddr, { lovelace: govUtxo.assets.lovelace ?? 2_000_000n })
+        .addSignerKey(govPkh);
+    }
+    return t;
+  };
+  await probe({ id: "A-R13", title: "governance_ref = Script(registry_hash), R-GOVLIVE THOẢ bằng ô hồ sơ S1 tiêu cùng tx",
+    builder: "govSelfTx(registry_hash): mint beacon mới + UpdateEntry ô hồ sơ S1",
+    signers: [A], expect: "reject",
+    checkpoint: "registry_beacon.mint R-GOVSELF `entry.governance_ref != registry_hash` — #54. "
+      + "registry.spend CŨNG trượt (U-MINT-0/U-SINGLE): không dựng được tx cô lập, xem nodeEval" },
+    () => govSelfTx(r.registryHash, false));
+  await probe({ id: "A-R13c", title: "Đối chứng của A-R13: cùng khuôn, governance_ref hợp lệ + ô quản trị",
+    builder: "govSelfTx(govRef) + ô quản trị",
+    signers: [A, G], expect: "reject",
+    checkpoint: "registry.spend U-MINT-0 / U-SINGLE (Spend trượt). Kỳ vọng node: Mint[0] KHÔNG nằm trong danh sách trượt" },
+    () => govSelfTx(govRef, true));
 
   // ── Khuôn tx cập nhật ─────────────────────────────────────
   interface UpdOpts {
