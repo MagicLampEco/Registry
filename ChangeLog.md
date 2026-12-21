@@ -11,6 +11,17 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
 
 ---
 
+## 2026-12-21 — đóng ba chỗ còn mở của #53, vá con trỏ TigerAgent, gỡ một nhãn `[NEEDS-EVIDENCE]` theo bằng chứng Feecover
+
+- **Đổi gì.**
+  - (A) `OVERVIEW.md` (ba chỗ chữ "hệ token") và `Registrations/README.md` (gạch "Chỉ trục hệ token") ghi rằng tên trục giữ chữ `token` cho gọn: LAMP và RING là token, MAGIC là số kế toán trong datum vault, trỏ về `REGISTRATION-STANDARD.md` §2.2. Chỗ nói về LAMP không đổi.
+  - (B) `Specs/Resource-Dictionary.md`: RD-5 thêm luật cho số của mã tài nguyên cấp trong khe (2026-12-01 tới ngày áp thực tế) mà chưa đủ (a)(b): cùng nhóm với 9, 11, 14–19 — số không bị rút (luật bia mộ), từ ngày áp không được thêm dòng giá mới, sổ không kê là đã đạt (a)(b); dòng giá đã lên chuỗi trong khe vẫn xử theo RD-2 (*Khe*), không đổi. "Ghi nhận, chưa cấp số" chỉ là trạng thái của đề xuất chưa có số. RD-2 (*Khe*) thêm một câu trỏ sang RD-5.
+  - (C) Chú thích `.github/workflows/kiem-ho-so.yml` ghi: tài liệu GitHub không nói rõ một lượt duyệt chạy workflow cho PR fork có phủ commit đẩy sau đó không (đo 2026-12-21, hai URL, cách đo bằng PR fork thật). Không đổi logic workflow.
+  - (D) `Specs/Resource-Dictionary.md`: con trỏ `TigerAgent/Spec/agent-as-a-service/AaaS-3-reward-as-service.md:132` đổi thành `TigerAgent/Specs/private/agent-as-a-service/AaaS-3-reward-as-service.md:132` (kho TigerAgent dời tệp, PR #10 kho `TigerAgent/Specs`, gộp `799e988`, nội dung không đổi). Dòng 132 vẫn là `PricingSpec` với `per-compute-unit`.
+  - (E) `REGISTRATION-STANDARD.md`: gỡ `[NEEDS-EVIDENCE]` ở câu "máy chủ có luôn gửi lượt genesis qua `checkTx` hay không" (đoạn trần tốc độ/chi phí genesis), thay bằng chuỗi gọi `signFeePortion` → `signLocked` → `evaluateLocked` → `checkTx` ở `PhoenixKeyDID/Feecover@f21cd7a`, ngoại lệ duy nhất là ký lặp (`resignSameBody`). Cùng bằng chứng đó trả lời nhãn ở đoạn chi phí ("nó có ép lên lượt genesis hay không"); nhãn ấy cũng gỡ. Các `[NEEDS-EVIDENCE]` khác giữ nguyên.
+- **Vì sao.** (A) Chữ "hệ token" không kèm giải thích khiến người đọc `OVERVIEW.md` hiểu MAGIC là token, trái §2.2. (B) RD-5 phủ cả việc cấp số nhưng đoạn *Khe* chỉ xử dòng giá; chọn nhóm 9, 11, 14–19 vì đó là tiền lệ sẵn có, khả hồi nhất, và không chạm câu hỏi chặn hay gỡ dòng lên trong khe mà chủ dự án chưa quyết. (C) Cài đặt `all_external_contributors` chỉ là hàng rào đủ khi biết duyệt có phủ commit sau hay không. (D) Con trỏ chết sau khi kho kia dời tệp. (E) Thư Feecover fc1220rg-a nêu bằng chứng, kiểm lại bằng `git grep` ở sha đã neo.
+- **Cái gì gãy.** Không có hồ sơ, hash hay mã nào đổi. Bên nào đọc `[NEEDS-EVIDENCE]` ở hai câu genesis làm lý do để coi trần L7/L8 không áp lên genesis thì đọc sai: lượt tới cửa ký của Feecover chịu cả hai, trừ ký lặp. Bên nào tính một mã tài nguyên cấp số trong khe là đã đạt RD-5 thì sai: số đó chỉ giữ chỗ cho tới khi đủ (a)(b).
+
 ## 2026-12-19 — `app_signer` không được trỏ script nội bộ của Registry; bộ quét off-chain trả ô không đọc được (issue #48)
 
 - **Đổi gì.**

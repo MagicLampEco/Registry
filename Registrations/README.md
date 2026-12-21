@@ -32,7 +32,7 @@ node ../tools/check-registration.mjs                    # chấm hết
 - **Khai "chưa đạt" không phải căn cứ từ chối.** Chỉ có ba căn cứ, và chúng nằm trong một **tập
   đóng**: `platform_id` trùng · không có ai chịu trách nhiệm liên hệ được · **khai không đúng sự
   thật**. Chọn đúng một mã thấp là khai ĐÚNG.
-- **Chỉ trục hệ token (`2.2`) là cổng cứng.** Ba trục kia — danh tính, kho giá trị, hạ tầng ngoài
+- **Chỉ trục hệ token (`2.2`) là cổng cứng.** Tên trục giữ chữ `token` cho gọn: chỉ LAMP và RING là token, MAGIC là số kế toán trong datum vault (`REGISTRATION-STANDARD.md` §2.2). Ba trục kia — danh tính, kho giá trị, hạ tầng ngoài
   — là **lời khai có phân hạng**: chúng quyết định hạng niêm yết, không quyết định việc được vào.
 - **Không thu asset thì khai `CU-N`**, hạng ngang với có kho. Không thu tiền không phải thiếu sót.
 
