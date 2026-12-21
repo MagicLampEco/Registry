@@ -627,6 +627,9 @@ test register_mint_foreign_policy() fail {
 //     nó thì bằng chứng R-GOVLIVE phải trỏ theo, input quản trị đặt ở `Script(reg_sh)`.
 //     ⚠ Bản trước dùng `reg_tx` (input quản trị luôn ở `Script(governance_ref)` mặc định)
 //     ⇒ bài chết ở R-GOVLIVE, không ở R-GOVSELF: gỡ R-GOVSELF ra vẫn xanh.
+//     Bản HIỆN TẠI (từ #33) đã sửa điều đó — đo đột biến 2026-12-21 (#54): thay dòng
+//     R-GOVSELF bằng `expect True` ⇒ đúng bài này đỏ, 175/176. Bài dương sinh đôi là
+//     `register_happy`: `gov_input()` ≡ `gov_input_at(governance_ref)`, chỉ khác giá trị ref.
 // ════════════════════════════════════════════════════════════
 test register_self_gov_rejected() fail {
   let e = PlatformEntry { ..entry(), governance_ref: reg_sh }
