@@ -11,6 +11,12 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
 
 ---
 
+## 2026-12-22 — chuẩn đăng ký ghi biến thể `SignerSet` của Mint-Authority Registry
+
+- **Đổi gì.** `REGISTRATION-STANDARD.md` §2.2 thêm một đoạn kê năm biến thể của kiểu `Authority` ở sổ phát hành token của LAMP, gồm `SignerSet { policy }` = Constr 4 [Bytes].
+- **Vì sao.** LAMP thêm biến thể thứ năm ở MagicLampEco/LAMP#382 (`2a52b44e`). Đội đi đường `TK-2` đọc chuẩn này trước khi tới sổ đó.
+- **Cái gì gãy.** Không mã nào trong repo này đổi. Bên nào tự giải mã `Authority` theo danh sách đóng 0..3 phải thêm Constr 4.
+
 ## 2026-12-21 — đóng ba chỗ còn mở của #53, vá con trỏ TigerAgent, gỡ một nhãn `[NEEDS-EVIDENCE]` theo bằng chứng Feecover
 
 - **Đổi gì.**
