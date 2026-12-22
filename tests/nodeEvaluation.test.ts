@@ -43,6 +43,8 @@ describe("parseNodeEvaluation", () => {
   });
   it("clip ghi rõ đã cắt bao nhiêu", () => {
     expect(clip("abcdef", 4)).toBe("abcd… [cắt 2 ký tự]");
+    const long = nodeUnmeasured("x".repeat(50_000)).detail;
+    expect(long.endsWith("… [cắt 30000 ký tự]")).toBe(true);
   });
 });
 

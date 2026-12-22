@@ -60,7 +60,7 @@ import {
   type ConfirmationProbe,
 } from "./txConfirmation.js";
 import {
-  clip, compareMintIsolation, describeNodeEvaluation, nodeSkipped, nodeUnmeasured, parseNodeEvaluation,
+  compareMintIsolation, describeNodeEvaluation, nodeSkipped, nodeUnmeasured, parseNodeEvaluation,
   type MintIsolation, type NodeEvaluation, type NodeFailure,
 } from "./nodeEvaluation.js";
 import type { PlatformEntry, PlatformConfig, RegistryScripts, AppSigner } from "../offchain/src/types.js";
@@ -228,6 +228,8 @@ async function positive(
       const hash = await signed.submit();
       if (hash !== row.txHash) throw new Error(`hash gửi ${hash} khác hash dựng ${row.txHash}`);
       console.log(`   … đã gửi ${hash}, chờ xác nhận`);
+      // Ghi link trước khi chờ: hết hạn chờ thì tx vẫn có thể lên chuỗi, bản ghi phải tra lại được.
+      row.link = explorerTx(hash);
       await awaitConfirmed(hash);
       row.outcome = "PASS-SUBMITTED";
     } else {
@@ -279,7 +281,7 @@ async function nodeEvaluate(cborHex: string): Promise<NodeEvaluation> {
       await sleep(waitMs);
       continue;
     }
-    if (!res.ok) return nodeUnmeasured(`HTTP ${res.status} ${clip(text)}`);
+    if (!res.ok) return nodeUnmeasured(`HTTP ${res.status} ${text}`);
     return parseNodeEvaluation(text);
   }
   return nodeUnmeasured("429 sáu lần liền");

@@ -69,12 +69,12 @@ describe("waitForConfirmation", () => {
     await waitForConfirmation({ hash: HASH, probe, pollMs: 300, timeoutMs: 1000, now: c.now, sleep: c.sleep });
     expect(c.now()).toBe(1000);
   });
-  it("tôn trọng Retry-After nhưng không ngủ quá hạn", async () => {
+  it("tôn trọng Retry-After; cổng đòi chờ quá phần còn lại thì ném ngay, không ngủ", async () => {
     const c = clock();
     const s = sequence({ state: "transient", reason: "HTTP 429", retryAfterMs: 400 }, { state: "transient", reason: "HTTP 429", retryAfterMs: 9_999 });
     await expect(waitForConfirmation({ hash: HASH, probe: s.probe, pollMs: 100, timeoutMs: 1000, now: c.now, sleep: c.sleep }))
       .rejects.toThrow(/TX-CONFIRM-TIMEOUT/);
-    expect(c.slept).toEqual([400, 600]);
+    expect(c.slept).toEqual([400]);
     expect(s.calls()).toBe(2);
   });
   it("lỗi hẳn từ phép hỏi đi thẳng ra ngoài", async () => {
