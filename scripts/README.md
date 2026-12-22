@@ -93,16 +93,20 @@ minh tx bị từ chối, KHÔNG chứng minh chốt khai còn sống — ghim c
   công còn gửi thân tx CHƯA KÝ tới `/utils/txs/evaluate/utxos` — không bao giờ tới `/tx/submit`.
   Node trả một MẢNG validator trượt (`mint:0`, `spend:1`…), còn lucid cục bộ chỉ báo redeemer trượt
   đầu tiên. Cột này không đổi kết quả chấm; chế độ CHỈ DỰNG thì bỏ qua (ô nối chuỗi chưa lên chuỗi).
-  Cổng Cnode bọc lỗi thành `EvaluationFailure.CnodeOgmiosV6Error.data[]`; lượt 2026-12-21 ra
-  `DÁNG LẠ` ở mọi bước vì bộ đọc khi đó chưa biết dáng này (node vẫn từ chối, mã 3010). Bộ đọc đã
-  thêm dáng ấy nhưng CHƯA chạy lại với node thật: còn chưa biết mảng có liệt kê đủ mọi validator
-  trượt hay chỉ cái đầu.
+  Cổng Cnode bọc lỗi thành `EvaluationFailure.CnodeOgmiosV6Error.data[]` (`nodeEvaluation.ts` đọc cả
+  dáng này lẫn `ScriptFailures`). Lượt Preprod 2026-12-22: mảng nêu được hai validator trượt trong
+  cùng một tx (A-R13, A-U4), không chỉ cái đầu. Dáng ngoài hai loại trên ghi `DÁNG LẠ` kèm thân thô.
+- **Hạn chờ xác nhận**: mỗi tx chờ khoảng 10 phút (`txConfirmation.ts`), quá hạn thì dừng với
+  `TX-CONFIRM-TIMEOUT` kèm hash, bước ghi `SUBMITTED-UNCONFIRMED`. Hết hạn KHÔNG có nghĩa tx rớt; tra hash trước khi chạy lại.
 - **#54 — hai chốt đường đúc với R-GOVLIVE được thoả**: A-R12 (`governance_ref = custody_hash`,
   input đồng thuận tiêu từ một ô phụ ở địa chỉ kho native) và A-R13 (`governance_ref =
   Script(registry_hash)`, input đồng thuận là ô hồ sơ S1 tiêu cùng tx). A-R13 không cô lập được
   bằng một tx hợp lệ mọi đường khác: mọi nhánh spend của registry cấm mint và chỉ cho một output ở
-  registry, nên Spend cũng trượt. A-R13c là đối chứng cùng khuôn với `governance_ref` hợp lệ; đọc
-  cột `nodeEval` của hai bước cạnh nhau.
+  registry, nên Spend cũng trượt. A-R13c là đối chứng cùng khuôn với `governance_ref` hợp lệ. Script so
+  hai phán quyết và ghi `mintIsolation`: `isolated` khi A-R13 trượt cả mint lẫn spend còn A-R13c chỉ
+  trượt spend. `isolated` nói phần Mint tự từ chối A-R13, KHÔNG nói vì luật nào: đối chứng còn khác ở
+  chỗ có thêm ô quản trị, nên chốt R-GOVSELF do bài `aiken check` canh. Lượt `--submit`
+  qua cổng khuôn blockfrost mà không ra `isolated` thì thoát 1.
 - **Bước "gap"** là việc sổ quyết định ghi validator cố ý không chặn (trùng `platform_id` khi
   authority ký, CONTRACT §3.2; di trú tới đích không tiêu được). `app_signer` trỏ script nội bộ
   từng là gap (#48), nay bị chặn (#50) và là bước tấn công.

@@ -55,6 +55,14 @@ import {
   platformEntryToCbor, platformEntryFromCbor, updateEntryRedeemerToCbor,
   migrateEntryRedeemerToCbor,
 } from "../offchain/src/registryDatum.js";
+import {
+  classifyBlockfrostTx, classifyKoiosStatus, parseRetryAfterMs, waitForConfirmation,
+  type ConfirmationProbe,
+} from "./txConfirmation.js";
+import {
+  compareMintIsolation, describeNodeEvaluation, nodeSkipped, nodeUnmeasured, parseNodeEvaluation,
+  type MintIsolation, type NodeEvaluation, type NodeFailure,
+} from "./nodeEvaluation.js";
 import type { PlatformEntry, PlatformConfig, RegistryScripts, AppSigner } from "../offchain/src/types.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -71,6 +79,7 @@ type Outcome =
   | "GAP-CLOSED"          // gap đã biết, nay bị TỪ CHỐI — hiện trạng đã đổi, cập nhật sổ
   | "UNEXPECTED-ACCEPT"   // tấn công lọt — LỖI
   | "UNEXPECTED-REJECT"   // bước hợp lệ trượt — LỖI
+  | "SUBMITTED-UNCONFIRMED" // đã gửi, hết hạn chờ: có thể vẫn lên chuỗi, tra `link`
   | "BUILD-ERROR"         // trượt nhưng KHÔNG phải ở script (thiếu tiền, mạng…) — không là bằng chứng
   | "SKIPPED";
 
@@ -86,9 +95,12 @@ interface StepResult {
   link: string | null;
   error: string | null;
   nodeEval: string | null; // phán quyết bộ đánh giá phía node (chỉ bước tấn công/gap, chỉ khi --submit)
+  nodeFailures: NodeFailure[] | null; // MỌI redeemer node báo trượt; null khi node không từ chối
 }
 
 const results: StepResult[] = [];
+/** So A-R13 với A-R13c ở phía node. null = chưa tới bước đó. */
+let mintIsolation: MintIsolation | null = null;
 
 // Lỗi đánh giá script của lucid mang một trong các dấu này. Không khớp ⇒ BUILD-ERROR: trượt vì
 // lý do khác (thiếu UTxO, mạng) thì KHÔNG được ghi là "validator từ chối".
@@ -151,51 +163,37 @@ function findOut(utxos: UTxO[], pred: (u: UTxO) => boolean, what: string): UTxO 
 // ── Khung chạy bước ────────────────────────────────────────────
 
 /**
- * Chờ tx có ≥1 xác nhận. Với cổng Koios, hỏi thẳng `/tx_status`: `awaitTx` của thư viện đọc
- * `/tx_info` theo một khuôn cũ và NÉM ParseError dù tx đã lên chuỗi (đo 2026-12-19: tx S1
- * có 19 xác nhận mà bước vẫn bị ghi BUILD-ERROR). Quá hạn ⇒ NÉM, không coi là đã xác nhận.
+ * Chờ tx có ≥1 xác nhận, tối đa 10 phút ở MỌI loại cổng (`awaitTx` của thư viện không có hạn chờ).
+ * Koios hỏi thẳng `/tx_status`: `awaitTx` đọc `/tx_info` theo một khuôn cũ và NÉM ParseError dù tx
+ * đã lên chuỗi (đo 2026-12-19: tx S1 có 19 xác nhận mà bước vẫn bị ghi BUILD-ERROR).
  */
-async function awaitConfirmed(lucid: LucidEvolution, hash: string, timeoutMs = 10 * 60_000): Promise<void> {
+async function awaitConfirmed(hash: string): Promise<void> {
   const api = resolveChainApi();
-  if (api?.kind !== "koios") { await lucid.awaitTx(hash, 5000); return; }
-  const deadline = Date.now() + timeoutMs;
-  let lastTransient = "";
-  while (Date.now() < deadline) {
-    let res: Response;
+  if (!api) throw new Error("E2E-API: mất cấu hình cổng khi đang chờ xác nhận");
+  const probe = async (): Promise<ConfirmationProbe> => {
+    let status: number, text: string, retryAfter: string | null;
     try {
-      res = await fetch(`${api.baseUrl}/tx_status`, {
-        method: "POST",
-        headers: { "content-type": "application/json", ...koiosAuthHeaders() },
-        body: JSON.stringify({ _tx_hashes: [hash] }),
-        signal: AbortSignal.timeout(30_000),
-      });
+      const signal = AbortSignal.timeout(30_000);
+      const res = api.kind === "koios"
+        ? await fetch(`${api.baseUrl}/tx_status`, {
+            method: "POST",
+            headers: { "content-type": "application/json", ...koiosAuthHeaders() },
+            body: JSON.stringify({ _tx_hashes: [hash] }),
+            signal,
+          })
+        : await fetch(`${api.baseUrl}/txs/${hash}`, { headers: blockfrostAuthHeaders(), signal });
+      status = res.status;
+      retryAfter = res.headers.get("retry-after");
+      text = await res.text();
     } catch (e) {
       // Mạng treo/đứt: tx có thể đã lên chuỗi — hỏi lại tới hạn, không kết luận hỏng.
-      lastTransient = `lỗi mạng: ${(e as Error).message}`;
-      await new Promise((r) => setTimeout(r, 5000));
-      continue;
+      return { state: "transient", reason: `lỗi mạng: ${(e as Error).message}` };
     }
-    if (res.status === 429 || res.status >= 500) {
-      lastTransient = `HTTP ${res.status}`;
-      await new Promise((r) => setTimeout(r, 5000));
-      continue;
-    }
-    if (!res.ok) throw new Error(`KOIOS-TX-STATUS: HTTP ${res.status} khi hỏi ${hash}`);
-    const body: unknown = await res.json();
-    if (!Array.isArray(body) || body.length !== 1 || typeof body[0] !== "object" || body[0] === null) {
-      throw new Error(`KOIOS-TX-STATUS: dáng trả về lạ cho ${hash}`);
-    }
-    const n = (body[0] as { num_confirmations?: unknown }).num_confirmations;
-    if (typeof n === "number" && n >= 1) return;
-    if (n !== null && n !== undefined && typeof n !== "number") {
-      throw new Error(`KOIOS-TX-STATUS: num_confirmations không phải số cho ${hash}`);
-    }
-    await new Promise((r) => setTimeout(r, 5000));
-  }
-  throw new Error(
-    `KOIOS-TX-STATUS: quá ${timeoutMs / 1000}s chưa thấy ${hash} lên chuỗi`
-    + (lastTransient ? ` (lần lỗi tạm gần nhất: ${lastTransient})` : ""),
-  );
+    return api.kind === "koios"
+      ? classifyKoiosStatus(status, text, hash, retryAfter)
+      : classifyBlockfrostTx(status, text, hash, retryAfter);
+  };
+  await waitForConfirmation({ hash, probe });
 }
 
 interface Ctx {
@@ -210,10 +208,10 @@ interface Ctx {
  * Trượt ⇒ NÉM: các bước sau phụ thuộc trạng thái này, chạy tiếp là dựng trên cát.
  */
 async function positive(
-  ctx: Ctx, meta: Omit<StepResult, "outcome" | "txHash" | "link" | "error" | "expect" | "nodeEval">,
+  ctx: Ctx, meta: Omit<StepResult, "outcome" | "txHash" | "link" | "error" | "expect" | "nodeEval" | "nodeFailures">,
   needsGovSig: boolean, build: () => TxBuilder,
 ): Promise<UTxO[]> {
-  const row: StepResult = { ...meta, expect: "pass", outcome: "UNEXPECTED-REJECT", txHash: null, link: null, error: null, nodeEval: null };
+  const row: StepResult = { ...meta, expect: "pass", outcome: "UNEXPECTED-REJECT", txHash: null, link: null, error: null, nodeEval: null, nodeFailures: null };
   results.push(row);
   let derived: UTxO[];
   try {
@@ -231,7 +229,9 @@ async function positive(
       const hash = await signed.submit();
       if (hash !== row.txHash) throw new Error(`hash gửi ${hash} khác hash dựng ${row.txHash}`);
       console.log(`   … đã gửi ${hash}, chờ xác nhận`);
-      await awaitConfirmed(ctx.lucid, hash);
+      // Ghi link trước khi chờ: hết hạn chờ thì tx vẫn có thể lên chuỗi, bản ghi phải tra lại được.
+      row.link = explorerTx(hash);
+      await awaitConfirmed(hash);
       row.outcome = "PASS-SUBMITTED";
     } else {
       row.outcome = "PASS-BUILT";
@@ -239,7 +239,8 @@ async function positive(
     row.link = explorerTx(row.txHash);
   } catch (e) {
     row.error = errText(e);
-    row.outcome = SCRIPT_FAIL_MARK.test(row.error) ? "UNEXPECTED-REJECT" : "BUILD-ERROR";
+    row.outcome = row.error.includes("TX-CONFIRM-TIMEOUT") ? "SUBMITTED-UNCONFIRMED"
+      : SCRIPT_FAIL_MARK.test(row.error) ? "UNEXPECTED-REJECT" : "BUILD-ERROR";
     report(row);
     throw new Error(`bước hợp lệ ${row.id} trượt — dừng chuỗi`);
   }
@@ -252,19 +253,19 @@ async function positive(
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Phán quyết node gần nhất, do provider bọc ghi lại. Một biến vì probe chạy tuần tự. */
-let nodeEvalCaptured: string | null = null;
+let nodeEvalCaptured: NodeEvaluation | null = null;
 
 /**
  * Gửi thân tx CHƯA KÝ tới `/utils/txs/evaluate/utxos` của cổng khuôn blockfrost. Chỉ đánh giá,
  * không bao giờ gửi. `additionalUtxoSet` rỗng: chỉ gọi khi `--submit`, lúc đó mọi ô tx tiêu đã
- * lên chuỗi. 429 ⇒ chờ đúng `Retry-After` rồi hỏi lại, không hỏi dồn.
- * Trả chuỗi tóm tắt cho cột `nodeEval`; dáng lạ thì trả nhãn KÊU TO kèm thân thô, không đoán.
+ * lên chuỗi. 429 ⇒ chờ đúng `Retry-After` rồi hỏi lại, không hỏi dồn;
+ * cổng đòi chờ quá 2 phút thì ghi KHÔNG ĐO ĐƯỢC.
  */
-async function nodeEvaluate(cborHex: string): Promise<string> {
+async function nodeEvaluate(cborHex: string): Promise<NodeEvaluation> {
   const api = resolveChainApi();
-  if (api?.kind !== "blockfrost") return "BỎ QUA: cổng không phải khuôn blockfrost";
+  if (api?.kind !== "blockfrost") return nodeSkipped("cổng không phải khuôn blockfrost");
   for (let attempt = 1; attempt <= 6; attempt++) {
-    let res: Response;
+    let res: Response, text: string;
     try {
       res = await fetch(`${api.baseUrl}/utils/txs/evaluate/utxos`, {
         method: "POST",
@@ -272,55 +273,20 @@ async function nodeEvaluate(cborHex: string): Promise<string> {
         body: JSON.stringify({ cbor: cborHex, additionalUtxoSet: [] }),
         signal: AbortSignal.timeout(60_000),
       });
+      text = await res.text();
     } catch (e) {
-      return `KHÔNG ĐO ĐƯỢC: lỗi mạng ${(e as Error).message}`;
+      return nodeUnmeasured(`lỗi mạng ${(e as Error).message}`);
     }
     if (res.status === 429) {
-      const ra = Number(res.headers.get("retry-after"));
-      await sleep(Number.isFinite(ra) && ra > 0 ? ra * 1000 : 10_000);
+      const waitMs = parseRetryAfterMs(res.headers.get("retry-after")) ?? 10_000;
+      if (waitMs > 120_000) return nodeUnmeasured(`429, cổng đòi chờ ${waitMs / 1000}s`);
+      await sleep(waitMs);
       continue;
     }
-    const text = await res.text();
-    if (!res.ok) return `KHÔNG ĐO ĐƯỢC: HTTP ${res.status} ${text.slice(0, 400)}`;
-    return summarizeNodeEval(text);
+    if (!res.ok) return nodeUnmeasured(`HTTP ${res.status} ${text}`);
+    return parseNodeEvaluation(text);
   }
-  return "KHÔNG ĐO ĐƯỢC: 429 sáu lần liền";
-}
-
-function summarizeNodeEval(text: string): string {
-  let body: { fault?: { string?: string }; result?: Record<string, unknown> };
-  try {
-    body = JSON.parse(text);
-  } catch {
-    return `DÁNG LẠ (không phải JSON): ${text.slice(0, 400)}`;
-  }
-  if (body.fault) return `NODE-FAULT: ${(body.fault.string ?? safeJson(body.fault)).slice(0, 400)}`;
-  const result = body.result;
-  if (result && typeof result === "object" && "EvaluationResult" in result) {
-    return `NODE-ACCEPT (mọi redeemer chạy xanh): ${safeJson(result.EvaluationResult).slice(0, 400)}`;
-  }
-  const failure = result && typeof result === "object" ? (result as { EvaluationFailure?: unknown }).EvaluationFailure : undefined;
-  const scriptFailures = failure && typeof failure === "object"
-    ? (failure as { ScriptFailures?: Record<string, unknown> }).ScriptFailures : undefined;
-  if (scriptFailures && typeof scriptFailures === "object") {
-    return `NODE-REJECT [trượt: ${Object.keys(scriptFailures).join(", ")}] ${safeJson(scriptFailures).slice(0, 900)}`;
-  }
-  // Cổng Cnode (đo 2026-12-21) bọc lỗi Ogmios v6 thành
-  // EvaluationFailure.CnodeOgmiosV6Error.data[] = { validator: { index, purpose }, error }.
-  // Liệt kê ĐỦ mọi validator trượt: đối chứng A-R13/A-R13c cần biết mint có nằm trong danh sách không.
-  const v6 = failure && typeof failure === "object"
-    ? (failure as { CnodeOgmiosV6Error?: { data?: unknown } }).CnodeOgmiosV6Error : undefined;
-  if (v6 && Array.isArray(v6.data)) {
-    const failed = v6.data.map((d) => {
-      const v = (d as { validator?: { index?: unknown; purpose?: unknown } }).validator;
-      if (!v || typeof v.purpose !== "string" || typeof v.index !== "number") {
-        return `DÁNG LẠ(${safeJson(d).slice(0, 120)})`;
-      }
-      return `${v.purpose}:${v.index}`;
-    });
-    return `NODE-REJECT [trượt: ${failed.join(", ")}]`;
-  }
-  return `DÁNG LẠ: ${text.slice(0, 600)}`;
+  return nodeUnmeasured("429 sáu lần liền");
 }
 
 /**
@@ -345,10 +311,10 @@ function withNodeEvalCapture<P extends object>(provider: P): P {
 
 /** Bước TẤN CÔNG / GAP: chỉ dựng + đánh giá. Không bao giờ gửi. */
 async function probe(
-  meta: Omit<StepResult, "outcome" | "txHash" | "link" | "error" | "nodeEval">,
+  meta: Omit<StepResult, "outcome" | "txHash" | "link" | "error" | "nodeEval" | "nodeFailures">,
   build: () => TxBuilder,
-): Promise<void> {
-  const row: StepResult = { ...meta, outcome: "SKIPPED", txHash: null, link: null, error: null, nodeEval: null };
+): Promise<NodeEvaluation> {
+  const row: StepResult = { ...meta, outcome: "SKIPPED", txHash: null, link: null, error: null, nodeEval: null, nodeFailures: null };
   results.push(row);
   try {
     const signer = await build().complete();
@@ -361,18 +327,22 @@ async function probe(
     else row.outcome = meta.expect === "gap-accept" ? "GAP-CLOSED" : "REJECTED";
   }
   // Phán quyết thứ hai, KHÔNG đổi `outcome` (kỳ vọng vẫn chấm theo đánh giá cục bộ như mọi lượt trước).
-  if (!SUBMIT) row.nodeEval = "BỎ QUA: chế độ CHỈ DỰNG (ô nối chuỗi chưa lên chuỗi)";
-  else if (resolveChainApi()?.kind !== "blockfrost") row.nodeEval = "BỎ QUA: cổng không phải khuôn blockfrost";
+  let node: NodeEvaluation;
+  if (!SUBMIT) node = nodeSkipped("chế độ CHỈ DỰNG (ô nối chuỗi chưa lên chuỗi)");
+  else if (resolveChainApi()?.kind !== "blockfrost") node = nodeSkipped("cổng không phải khuôn blockfrost");
   else {
     nodeEvalCaptured = null;
     try {
       await build().complete({ localUPLCEval: false });
-      row.nodeEval = "LẠ: dựng xong mà không qua evaluateTx";
+      node = nodeUnmeasured("dựng xong mà không qua evaluateTx");
     } catch (e) {
-      row.nodeEval = nodeEvalCaptured ?? `KHÔNG TỚI NODE: ${errText(e).slice(0, 300)}`;
+      node = nodeEvalCaptured ?? nodeUnmeasured(`không tới node: ${errText(e)}`);
     }
   }
+  row.nodeEval = describeNodeEvaluation(node);
+  row.nodeFailures = node.verdict === "reject" ? node.failures : null;
   report(row);
+  return node;
 }
 
 function report(r: StepResult): void {
@@ -634,17 +604,19 @@ async function main(): Promise<void> {
     }
     return t;
   };
-  await probe({ id: "A-R13", title: "governance_ref = Script(registry_hash), R-GOVLIVE THOẢ bằng ô hồ sơ S1 tiêu cùng tx",
+  const govSelfNode = await probe({ id: "A-R13", title: "governance_ref = Script(registry_hash), R-GOVLIVE THOẢ bằng ô hồ sơ S1 tiêu cùng tx",
     builder: "govSelfTx(registry_hash): mint beacon mới + UpdateEntry ô hồ sơ S1",
     signers: [A], expect: "reject",
     checkpoint: "registry_beacon.mint R-GOVSELF `entry.governance_ref != registry_hash` — #54. "
       + "registry.spend CŨNG trượt (U-MINT-0/U-SINGLE): không dựng được tx cô lập, xem nodeEval" },
     () => govSelfTx(r.registryHash, false));
-  await probe({ id: "A-R13c", title: "Đối chứng của A-R13: cùng khuôn, governance_ref hợp lệ + ô quản trị",
+  const govSelfControlNode = await probe({ id: "A-R13c", title: "Đối chứng của A-R13: cùng khuôn, governance_ref hợp lệ + ô quản trị",
     builder: "govSelfTx(govRef) + ô quản trị",
     signers: [A, G], expect: "reject",
     checkpoint: "registry.spend U-MINT-0 / U-SINGLE (Spend trượt). Kỳ vọng node: Mint[0] KHÔNG nằm trong danh sách trượt" },
     () => govSelfTx(govRef, true));
+  mintIsolation = compareMintIsolation(govSelfNode, govSelfControlNode);
+  console.log(`   A-R13 so A-R13c: ${mintIsolation.verdict} — ${mintIsolation.detail.slice(0, 400)}`);
 
   // ── Khuôn tx cập nhật ─────────────────────────────────────
   interface UpdOpts {
@@ -774,6 +746,10 @@ async function main(): Promise<void> {
 
 async function finish(fatal: string | null): Promise<void> {
   const bad = results.filter((x) => !["PASS-BUILT", "PASS-SUBMITTED", "REJECTED", "GAP-ACCEPTED"].includes(x.outcome));
+  // Có hỏi node mà không tách được phần Mint của A-R13 thì lượt chạy KHÔNG xanh; chế độ không hỏi
+  // node (CHỈ DỰNG, cổng Koios) thì không chấm mục này.
+  const nodeAsked = SUBMIT && resolveChainApi()?.kind === "blockfrost";
+  const isolationBad = nodeAsked && mintIsolation?.verdict !== "isolated";
   const out = {
     network: NETWORK,
     mode: SUBMIT ? "submit" : "build-only",
@@ -784,14 +760,16 @@ async function finish(fatal: string | null): Promise<void> {
       ok: results.length - bad.length,
       notOk: bad.map((x) => `${x.id}:${x.outcome}`),
     },
+    mintIsolation,
     steps: results,
   };
   await writeFile(E2E_RESULT_PATH, JSON.stringify(out, null, 2) + "\n", "utf8");
   console.log(`\nĐã ghi ${E2E_RESULT_PATH}`);
   console.log(`TỔNG KẾT: ${out.summary.ok}/${out.summary.total} bước đúng kỳ vọng`
     + (bad.length ? ` — lệch: ${out.summary.notOk.join(", ")}` : "")
+    + (isolationBad ? ` — phần Mint của A-R13: ${mintIsolation?.verdict ?? "chưa tới bước"}` : "")
     + (fatal ? ` — DỪNG: ${fatal}` : ""));
-  if (fatal || bad.length) process.exitCode = 1;
+  if (fatal || bad.length || isolationBad) process.exitCode = 1;
 }
 
 main()
