@@ -539,6 +539,12 @@ cổng của nó, không tự ý. Token neo policy LAMP thì đăng ký quyền 
 Registry** (`LAMP/Genesis/onchain/lib/magiclamp/genesis/registry.ak`) — sổ khác với sổ niêm yết
 platform trong repo này, đừng nhầm hai cái. RING instance riêng thì theo điều kiện của đặc tả RING.
 
+Dòng của mỗi token ở Mint-Authority Registry khai quyền phát hành bằng kiểu `Authority`. Kiểu này có
+năm biến thể (đo ở `LAMP@2a52b44e`): `SinglePkh` = Constr 0, `MultiSig` = Constr 1,
+`Revoked` = Constr 2, `DidObserver` = Constr 3, `SignerSet { policy }` = Constr 4 [Bytes]. Bên nào giải
+mã theo danh sách đóng 0..3 sẽ không đọc được dòng dùng `SignerSet`. Nguồn sống là `pub type Authority`
+trong tệp trên; sổ platform ở repo này không đọc và không chép kiểu đó.
+
 **Đây là trục duy nhất chặn *tiếp nhận*** — và hai chuyện hay bị nhập làm một ở đây, nên tách rõ.
 Mã `TK-X` — có token riêng chưa qua cổng phát hành — là căn cứ từ chối: hồ sơ khai `TK-X` không đạt
 nổi `L0`. Không phải vì cạnh tranh: vì nó phá đúng hệ token dùng chung mà mọi bên khác đang dựa vào.
