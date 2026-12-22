@@ -96,8 +96,8 @@ minh tx bị từ chối, KHÔNG chứng minh chốt khai còn sống — ghim c
   Cổng Cnode bọc lỗi thành `EvaluationFailure.CnodeOgmiosV6Error.data[]` (`nodeEvaluation.ts` đọc cả
   dáng này lẫn `ScriptFailures`). Lượt Preprod 2026-12-22: mảng nêu được hai validator trượt trong
   cùng một tx (A-R13, A-U4), không chỉ cái đầu. Dáng ngoài hai loại trên ghi `DÁNG LẠ` kèm thân thô.
-- **Hạn chờ xác nhận**: mỗi tx chờ tối đa 10 phút (`txConfirmation.ts`), quá hạn thì dừng với
-  `TX-CONFIRM-TIMEOUT` kèm hash. Hết hạn KHÔNG có nghĩa tx rớt; tra hash trước khi chạy lại.
+- **Hạn chờ xác nhận**: mỗi tx chờ khoảng 10 phút (`txConfirmation.ts`), quá hạn thì dừng với
+  `TX-CONFIRM-TIMEOUT` kèm hash, bước ghi `SUBMITTED-UNCONFIRMED`. Hết hạn KHÔNG có nghĩa tx rớt; tra hash trước khi chạy lại.
 - **#54 — hai chốt đường đúc với R-GOVLIVE được thoả**: A-R12 (`governance_ref = custody_hash`,
   input đồng thuận tiêu từ một ô phụ ở địa chỉ kho native) và A-R13 (`governance_ref =
   Script(registry_hash)`, input đồng thuận là ô hồ sơ S1 tiêu cùng tx). A-R13 không cô lập được

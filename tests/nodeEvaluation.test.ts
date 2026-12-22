@@ -65,4 +65,10 @@ describe("compareMintIsolation", () => {
     expect(compareMintIsolation(both, nodeUnmeasured("429")).verdict).toBe("unmeasured");
     expect(compareMintIsolation(p(v6Item("spend", 0), v6Item("mint", 0, 3011)), spendOnly).verdict).toBe("unmeasured");
   });
+  it("dáng v5 không mang mã lỗi: không đo được, dù danh sách redeemer khớp", () => {
+    const v5 = (m: unknown) => parseNodeEvaluation(JSON.stringify({ result: { EvaluationFailure: { ScriptFailures: m } } }));
+    const attack = v5({ "mint:0": [{ missingRequiredDatums: {} }], "spend:0": [] });
+    expect(attack.verdict).toBe("reject");
+    expect(compareMintIsolation(attack, v5({ "spend:0": [] })).verdict).toBe("unmeasured");
+  });
 });

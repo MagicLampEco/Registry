@@ -73,7 +73,7 @@ describe("waitForConfirmation", () => {
     const c = clock();
     const s = sequence({ state: "transient", reason: "HTTP 429", retryAfterMs: 400 }, { state: "transient", reason: "HTTP 429", retryAfterMs: 9_999 });
     await expect(waitForConfirmation({ hash: HASH, probe: s.probe, pollMs: 100, timeoutMs: 1000, now: c.now, sleep: c.sleep }))
-      .rejects.toThrow(/TX-CONFIRM-TIMEOUT/);
+      .rejects.toThrow(/TX-CONFIRM-TIMEOUT.*dừng sớm vì cổng đòi chờ 9.999s mà chỉ còn 0.6s/);
     expect(c.slept).toEqual([400]);
     expect(s.calls()).toBe(2);
   });

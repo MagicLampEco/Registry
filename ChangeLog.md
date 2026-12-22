@@ -14,7 +14,7 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
 ## 2026-12-22 — E2E Preprod có hạn chờ xác nhận, đọc đúng lỗi thẩm định của Cnode, tự so đối chứng mint (#54)
 
 - **Đổi gì.**
-  - `scripts/04_e2e_preprod.ts` chờ mỗi tx tối đa 10 phút ở cả hai khuôn cổng, quá hạn ném `TX-CONFIRM-TIMEOUT` kèm hash (`scripts/txConfirmation.ts`). HTTP 429/5xx và lỗi mạng là lỗi tạm, hỏi lại; dáng trả lời lạ thì ném.
+  - `scripts/04_e2e_preprod.ts` chờ mỗi tx khoảng 10 phút ở cả hai khuôn cổng, quá hạn ném `TX-CONFIRM-TIMEOUT` kèm hash (`scripts/txConfirmation.ts`). HTTP 429/5xx và lỗi mạng là lỗi tạm, hỏi lại; dáng trả lời lạ thì ném.
   - Bộ đọc phán quyết node tách ra `scripts/nodeEvaluation.ts`, đọc cả `ScriptFailures` lẫn `CnodeOgmiosV6Error`. Bỏ trần 600 ký tự; đoạn bị cắt ghi rõ số ký tự.
   - Bản ghi kết quả thêm `nodeFailures` ở từng bước và `mintIsolation` cho cặp A-R13/A-R13c.
   - Chú thích `.github/workflows/kiem-ho-so.yml` ghi kết quả đo mục 3 của #53: một lượt duyệt chạy PR fork không phủ commit đẩy sau đó. Logic workflow không đổi.

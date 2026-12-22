@@ -79,6 +79,7 @@ type Outcome =
   | "GAP-CLOSED"          // gap đã biết, nay bị TỪ CHỐI — hiện trạng đã đổi, cập nhật sổ
   | "UNEXPECTED-ACCEPT"   // tấn công lọt — LỖI
   | "UNEXPECTED-REJECT"   // bước hợp lệ trượt — LỖI
+  | "SUBMITTED-UNCONFIRMED" // đã gửi, hết hạn chờ: có thể vẫn lên chuỗi, tra `link`
   | "BUILD-ERROR"         // trượt nhưng KHÔNG phải ở script (thiếu tiền, mạng…) — không là bằng chứng
   | "SKIPPED";
 
@@ -238,7 +239,8 @@ async function positive(
     row.link = explorerTx(row.txHash);
   } catch (e) {
     row.error = errText(e);
-    row.outcome = SCRIPT_FAIL_MARK.test(row.error) ? "UNEXPECTED-REJECT" : "BUILD-ERROR";
+    row.outcome = row.error.includes("TX-CONFIRM-TIMEOUT") ? "SUBMITTED-UNCONFIRMED"
+      : SCRIPT_FAIL_MARK.test(row.error) ? "UNEXPECTED-REJECT" : "BUILD-ERROR";
     report(row);
     throw new Error(`bước hợp lệ ${row.id} trượt — dừng chuỗi`);
   }

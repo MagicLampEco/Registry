@@ -123,14 +123,16 @@ export interface MintIsolation {
  * lẫn Spend, đối chứng CHỈ trượt Spend, và mọi lần trượt là script chạy ra lỗi.
  * Đòi đòn trượt cả Spend vì đó là bằng chứng node liệt kê ĐỦ chứ không dừng ở lỗi đầu tiên: node
  * chỉ báo lỗi đầu thì đối chứng "không có mint" không nói lên gì.
+ * Dáng v5 không mang mã lỗi nên luôn ra `unmeasured`. So theo loại redeemer, không theo chỉ số: hai tx
+ * có tập input khác nhau nên cùng một ô có thể mang chỉ số khác.
  */
 export function compareMintIsolation(attack: NodeEvaluation, control: NodeEvaluation): MintIsolation {
   if (attack.verdict !== "reject" || control.verdict !== "reject") {
     return { verdict: "unmeasured", detail: `đòn: ${attack.verdict}, đối chứng: ${control.verdict} — cần cả hai là reject` };
   }
-  const odd = [...attack.failures, ...control.failures].find((f) => f.code !== null && f.code !== OGMIOS_SCRIPT_FAILED);
+  const odd = [...attack.failures, ...control.failures].find((f) => f.code !== OGMIOS_SCRIPT_FAILED);
   if (odd) {
-    return { verdict: "unmeasured", detail: `${odd.purpose}:${odd.index} trượt với mã ${odd.code}, không phải script trả lỗi` };
+    return { verdict: "unmeasured", detail: `${odd.purpose}:${odd.index} trượt với ${odd.code === null ? "lỗi không mang mã (dáng v5)" : `mã ${odd.code}`}, không chứng minh được là script trả lỗi` };
   }
   const has = (e: NodeEvaluation, purpose: string): boolean => e.failures.some((f) => f.purpose === purpose);
   const list = `đòn ${describeNodeEvaluation(attack)}; đối chứng ${describeNodeEvaluation(control)}`;

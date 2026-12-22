@@ -83,6 +83,7 @@ export async function waitForConfirmation(o: WaitOptions): Promise<void> {
   const deadline = now() + timeoutMs;
   let asked = 0;
   let lastTransient = "";
+  let gaveUp = "";
   for (;;) {
     const p = await o.probe();
     asked++;
@@ -95,12 +96,15 @@ export async function waitForConfirmation(o: WaitOptions): Promise<void> {
       wait = Math.max(pollMs, p.retryAfterMs ?? 0);
     }
     // Cổng đòi chờ (`Retry-After`) lâu hơn phần còn lại ⇒ không còn lần hỏi nào hợp lệ, dừng ngay.
-    if (p.state === "transient" && (p.retryAfterMs ?? 0) > left) break;
+    if (p.state === "transient" && (p.retryAfterMs ?? 0) > left) {
+      gaveUp = `, dừng sớm vì cổng đòi chờ ${p.retryAfterMs! / 1000}s mà chỉ còn ${left / 1000}s`;
+      break;
+    }
     // Ngủ tới hạn rồi vẫn hỏi lần chót, để tx lên chuỗi trong lần ngủ cuối không bị báo là chưa lên.
     await sleep(Math.min(wait, left));
   }
   throw new Error(
-    `TX-CONFIRM-TIMEOUT: hạn chờ ${timeoutMs / 1000}s, hỏi ${asked} lần chưa thấy ${o.hash} lên chuỗi`
+    `TX-CONFIRM-TIMEOUT: hạn chờ ${timeoutMs / 1000}s, hỏi ${asked} lần chưa thấy ${o.hash} lên chuỗi${gaveUp}`
     + (lastTransient ? ` (lần lỗi tạm gần nhất: ${lastTransient})` : ""),
   );
 }
