@@ -33,7 +33,7 @@ export function clip(text: string, limit = RAW_LIMIT): string {
 
 const other = (verdict: NodeVerdict, detail: string): NodeEvaluation => ({ verdict, failures: [], detail });
 export const nodeSkipped = (why: string): NodeEvaluation => other("skipped", why);
-export const nodeUnmeasured = (why: string): NodeEvaluation => other("unmeasured", why);
+export const nodeUnmeasured = (why: string): NodeEvaluation => other("unmeasured", clip(why));
 
 function isRecord(x: unknown): x is Record<string, unknown> {
   return typeof x === "object" && x !== null && !Array.isArray(x);

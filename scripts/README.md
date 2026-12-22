@@ -104,7 +104,9 @@ minh tx bị từ chối, KHÔNG chứng minh chốt khai còn sống — ghim c
   bằng một tx hợp lệ mọi đường khác: mọi nhánh spend của registry cấm mint và chỉ cho một output ở
   registry, nên Spend cũng trượt. A-R13c là đối chứng cùng khuôn với `governance_ref` hợp lệ. Script so
   hai phán quyết và ghi `mintIsolation`: `isolated` khi A-R13 trượt cả mint lẫn spend còn A-R13c chỉ
-  trượt spend. Lượt `--submit` qua cổng khuôn blockfrost mà không ra `isolated` thì thoát 1.
+  trượt spend. `isolated` nói phần Mint tự từ chối A-R13, KHÔNG nói vì luật nào: đối chứng còn khác ở
+  chỗ có thêm ô quản trị, nên chốt R-GOVSELF do bài `aiken check` canh. Lượt `--submit`
+  qua cổng khuôn blockfrost mà không ra `isolated` thì thoát 1.
 - **Bước "gap"** là việc sổ quyết định ghi validator cố ý không chặn (trùng `platform_id` khi
   authority ký, CONTRACT §3.2; di trú tới đích không tiêu được). `app_signer` trỏ script nội bộ
   từng là gap (#48), nay bị chặn (#50) và là bước tấn công.

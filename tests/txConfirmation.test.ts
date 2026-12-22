@@ -60,7 +60,13 @@ describe("waitForConfirmation", () => {
     const c = clock();
     const s = sequence({ state: "transient", reason: "HTTP 502" }, { state: "pending" });
     await expect(waitForConfirmation({ hash: HASH, probe: s.probe, pollMs: 300, timeoutMs: 1000, now: c.now, sleep: c.sleep }))
-      .rejects.toThrow(/TX-CONFIRM-TIMEOUT.*4 lần.*HTTP 502/);
+      .rejects.toThrow(/TX-CONFIRM-TIMEOUT.*5 lần.*HTTP 502/);
+    expect(c.now()).toBe(1000);
+  });
+  it("tx lên chuỗi trong lần ngủ cuối vẫn được thấy nhờ lần hỏi chót", async () => {
+    const c = clock();
+    const probe = async () => ({ state: c.now() >= 950 ? "confirmed" as const : "pending" as const });
+    await waitForConfirmation({ hash: HASH, probe, pollMs: 300, timeoutMs: 1000, now: c.now, sleep: c.sleep });
     expect(c.now()).toBe(1000);
   });
   it("tôn trọng Retry-After nhưng không ngủ quá hạn", async () => {
@@ -69,6 +75,7 @@ describe("waitForConfirmation", () => {
     await expect(waitForConfirmation({ hash: HASH, probe: s.probe, pollMs: 100, timeoutMs: 1000, now: c.now, sleep: c.sleep }))
       .rejects.toThrow(/TX-CONFIRM-TIMEOUT/);
     expect(c.slept).toEqual([400, 600]);
+    expect(s.calls()).toBe(2);
   });
   it("lỗi hẳn từ phép hỏi đi thẳng ra ngoài", async () => {
     await expect(waitForConfirmation({ hash: HASH, probe: async () => { throw new Error("BLOCKFROST-TX: HTTP 403"); } }))
