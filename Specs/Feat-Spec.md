@@ -320,7 +320,7 @@ soát custody thật (`verifyEntryAgainstCustody`), kiểm trùng id (`duplicate
 
 - **Treasury** (`Treasury/CONTRACT.md`) — custody/collect/release + `custody_seed` (cửa 1). Registry
   dùng lại, không sửa.
-- **Governance** (`Governance/VotingPower/`) — đích `governance_ref` (gác release từng platform). v1
+- **Governance** (`Governance/VotingPower/`) — đích `governance_ref` (cổng đồng thuận của từng platform). v1
   bootstrap committee, → DAO.
 - **Oracle** LAMP↔USD/ADA — cho app **định giá** (cửa 3), **NGOÀI** Registry (app-side).
 - **Caller app:** PhoenixKey (Frontend/SDK), OriLife (mobile/SDK), team Cardano khác (open SDK).

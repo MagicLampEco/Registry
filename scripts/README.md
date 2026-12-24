@@ -81,7 +81,8 @@ npm run e2e-preprod -- --submit  # ký + gửi các bước HỢP LỆ, chờ x�
 ```
 
 Cần: `NETWORK=Preprod`, `CHAIN_API_*`, `WALLET_SEED`. Tuỳ chọn: `E2E_PLATFORM_ID` (phải bắt đầu
-bằng `e2e-test-`, ≤ 24 ký tự). Kết quả ghi vào `e2e-preprod-result.json` (gitignored): mỗi bước có builder,
+bằng `e2e-test-`, ≤ 24 ký tự); `E2E_GOVERNANCE_KEY` và `E2E_SECOND_KEY` (khoá bech32 `ed25519_sk` /
+`ed25519e_sk`) để cổng quản trị và danh tính thứ hai là khoá của hai danh tính thật thay vì account 1, 2 của ví. Kết quả ghi vào `e2e-preprod-result.json` (gitignored): mỗi bước có builder,
 người ký, kỳ vọng, chốt validator KỲ VỌNG, kết quả, tx hash, link cardanoscan, lỗi. Chốt chưa được
 quy: validator build không bật trace nên lỗi chỉ ghi `Mint[0]`/`Spend[n]`. Bước tấn công xanh chứng
 minh tx bị từ chối, KHÔNG chứng minh chốt khai còn sống — ghim chốt bằng bài aiken gỡ đúng chốt đó.
@@ -108,11 +109,20 @@ minh tx bị từ chối, KHÔNG chứng minh chốt khai còn sống — ghim c
   chỗ có thêm ô quản trị, nên chốt R-GOVSELF do bài `aiken check` canh. Lượt `--submit`
   qua cổng khuôn blockfrost mà không ra `isolated` thì thoát 1.
 - **Bước "gap"** là việc sổ quyết định ghi validator cố ý không chặn (trùng `platform_id` khi
-  authority ký, CONTRACT §3.2; di trú tới đích không tiêu được). `app_signer` trỏ script nội bộ
+  authority ký, CONTRACT §3.2; hai hồ sơ khai chung một kho; di trú tới một script lạ). Di trú tới
+  `beacon_policy`, `custody_hash`, `seed_policy`, `governance_ref` hoặc `app_signer` dạng `Script` của chính
+  hồ sơ thì bị chặn (A-M4…A-M6, A-M17; `app_signer` chỉ có bài `aiken check`). `app_signer` trỏ script nội bộ
   từng là gap (#48), nay bị chặn (#50) và là bước tấn công.
   Kỳ vọng hiện tại là được nhận; bị từ chối thì ghi `GAP-CLOSED` để cập nhật sổ.
-- **Kho và cổng quản trị là native script giả**, suy từ `WALLET_SEED` (account 0 = authority,
-  account 1 = khoá quản trị). R-BIND chỉ kiểm tự nhất quán giữa hồ sơ và ô kho, nên kho giả
+- **Kho và cổng quản trị là native script giả**, suy từ `WALLET_SEED` (account 0 = authority)
+  và khoá quản trị (`E2E_GOVERNANCE_KEY`, mặc định account 1). R-BIND chỉ kiểm tự nhất quán giữa hồ sơ và ô kho, nên kho giả
   đi qua đúng các chốt mà kho Treasury thật đi qua. E2E này KHÔNG chứng minh gì về Treasury.
+- **Di trú**: đích là registry thứ hai, cùng mã nhưng authority là khoá quản trị. S7 di trú một hồ sơ
+  Active kèm bàn giao `governance_ref` cho danh tính thứ hai, S8 cập nhật nó ở registry mới, S9 di trú
+  hồ sơ đã Retired. A-D1, A-D2: authority cũ và cổng quản trị cũ hết quyền. F1 dựng datum 14 trường,
+  đánh giá nhận nhưng cố ý không gửi (`ACCEPTED-UNSENT`): registry đích đọc 13 trường, gửi là kẹt ô.
+- **Ô hồ sơ giả** (S10): danh tính thứ hai gửi vào địa chỉ registry một ô mang beacon tự đúc trùng tên.
+  Chuỗi không chặn được việc gửi vào một địa chỉ; C1 đọc lại sổ và đòi `scanRegistry` không trả ô đó.
+  C2 đòi registry mới có đúng hai hồ sơ. C1, C2 chỉ chạy khi `--submit`.
 - **Ô hồ sơ khoá min-ADA vĩnh viễn** sau E2E: beacon cấm đốt, `Retired` cấm `UpdateEntry`.
   Ô kho giả và ô quản trị thu hồi được.

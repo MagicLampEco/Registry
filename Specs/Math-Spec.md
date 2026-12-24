@@ -148,8 +148,8 @@ U-GOV       ( σ(e_out) = Retired  ∨  governed_fields_changed(e_in, e_out) )
             ⇒ governance_consented(tx, e_in.governance_ref)
 ```
 
-`governed_fields_changed` = đổi một trong `{governance_ref, accepted_assets, cut_bps}`
-(`platform.ak`). `governance_consented(tx, G)` ≡ tx **chi tiêu** một input ở `Script(G)` **hoặc**
+`governed_fields_changed` = đổi một trong `{governance_ref, accepted_assets, cut_bps,
+substrate_flags, app_signer}` (`platform.ak`). `governance_consented(tx, G)` ≡ tx **chi tiêu** một input ở `Script(G)` **hoặc**
 mang một withdrawal từ `Script(G)` (`util.ak`).
 
 ### 5.3 `MigrateEntry { new_registry_hash, new_spec_version }` (chi tiêu — constr 1)
@@ -157,8 +157,11 @@ mang một withdrawal từ `Script(G)` (`util.ak`).
 ```
 M-SIG      A ∈ tx.extra_signatories
 M-GOV      governance_consented(tx, e_in.governance_ref)
-M-DEST     new_registry_hash ≠ H_reg ∧ đúng 1 input ở Script(H_reg)
-                                     ∧ đúng 1 output ở Script(new_registry_hash)
+M-DEST     |new_registry_hash| = 28 ∧ new_registry_hash ≠ H_reg
+           ∧ new_registry_hash ∉ {e_in.beacon_policy, e_in.custody_hash, e_in.seed_policy, e_in.governance_ref}
+           ∧ e_in.app_signer ≠ Script(new_registry_hash)
+           ∧ đúng 1 input ở Script(H_reg) ∧ đúng 1 output ở Script(new_registry_hash)
+M-FORWARD  e_out = 13 trường ĐẦU của datum đích; datum đích có thể có thêm trường ở đuôi
 M-MINT-0   tx.mint = ∅
 M-ID       Id(e_in) = Id(e_out)
 M-STATUS   σ(e_out) = σ(e_in)
@@ -275,15 +278,19 @@ Không phải định lý — là **khuyến nghị vận hành**. Ràng buộc 
 Lý do giữ sau khi lỗ replay-chéo #1B đã đóng ở Treasury (`spend_spec_hash` gồm `instance_id`): **tách
 quyền chi** ⇒ bán kính thiệt hại nhỏ khi một cổng quản trị bị chiếm.
 
-### PK7 — Kho là nguồn chân lý cho `(cut_bps, accepted_assets, governance_ref)`
+### PK7 — Kho là nguồn chân lý cho `(cut_bps, accepted_assets)`
 
-> **Mệnh đề.** Không ràng buộc nào ép ba trường này trong entry khớp datum kho.
+> **Mệnh đề.** Không ràng buộc nào ép hai trường này trong entry khớp datum kho.
 
 *Chứng minh.* `registry.ak` không đọc kho (không có reference input kho ở nhánh spend);
 `custody.ak` không đọc sổ. Không có mã ràng buộc nào nối hai bên sau lúc đăng ký. ∎
 
 Vậy entry là **bản sao niêm yết**. Lệch nhau thì **kho là chuẩn**. Đây là điều phải đối soát ở §6.2
 bước 2, không phải điều được bảo đảm.
+
+`governance_ref` không nằm trong tập này. Kho cũng có một trường tên đó, nhưng nó giữ policy id của NFT
+con trỏ quản trị (`custody.ak` đòi bằng `pointer_policy`), còn entry giữ script hash cổng đồng thuận mà
+U-GOV/M-GOV hỏi. Hai giá trị khác nhau là trạng thái đúng.
 
 ### PK8 — Đăng ký buộc trỏ tới một kho đang tồn tại (R-BIND)
 
@@ -301,12 +308,12 @@ bước 2, không phải điều được bảo đảm.
 
 > **T-TERMINAL-U.** Không giao dịch `UpdateEntry` nào chi tiêu được một entry có `σ(e_in) = Retired`.
 
-*Chứng minh.* U-TERMINAL (`registry.ak:204`). ∎
+*Chứng minh.* U-TERMINAL (nhánh `UpdateEntry` @ `registry.ak`). ∎
 
 > **T-MIGRATE.** `MigrateEntry` **được** chi tiêu entry `Retired`, và với mọi giao dịch di trú qua
 > được: `Id(e_out) = Id(e_in)` ∧ `σ(e_out) = σ(e_in)` ∧ `v(e_out) > v(e_in)` ∧ đích ≠ `H_reg`.
 
-*Chứng minh.* Nhánh Migrate không gọi U-TERMINAL (`registry.ak:135-137`). Ba đẳng thức là M-ID,
+*Chứng minh.* Nhánh Migrate không gọi U-TERMINAL (mục "KHÔNG ép U-TERMINAL" của khối chú thích đầu tệp @ `registry.ak`). Ba đẳng thức là M-ID,
 M-STATUS, M-VER; đích khác là M-DEST. ∎
 
 **Vì sao M-STATUS bắt buộc.** Không có nó, di trú thành một đường `Retire` trá hình bỏ qua U-GOV.
@@ -375,6 +382,8 @@ khoá `A` (trừ T5), **không** phá được blake2b-224 hay Ed25519.
 | T12 | Hồi sinh một hồ sơ `Retired` qua đường Update | U-TERMINAL | **chặn** |
 | T13 | Dùng di trú làm đường `Retire` trá hình, né U-GOV | M-STATUS | **chặn** |
 | T14 | Di trú vòng về chính mình / hạ `spec_version` | M-DEST, M-VER | **chặn** |
+| T14b | Di trú tới một trong năm hash script nằm sẵn trong hồ sơ vào (`beacon_policy`, `custody_hash`, `seed_policy`, `governance_ref`, `app_signer` dạng Script), kể cả khi cùng lúc bàn giao hai trường cuối | M-DEST | **chặn** |
+| T14c | Di trú tới một script 28 byte lạ không có handler `spend`, hoặc tới registry dùng lược đồ khác số trường với datum đích | — | **không chặn được**: validator không biết mã của đích. Cần cả authority lẫn platform ký; người duyệt so hash với `plutus.json` và số trường của bản mới trước khi ký |
 | T15 | **Đăng ký trùng `pid`** với một platform đã có | — | **không chặn được on-chain** — xem §14 L1 |
 | T16 | Đặt ô hồ sơ ở **biến thể stake** của `H_reg` (cùng payment credential, khác địa chỉ) để nó TÀNG HÌNH với `utxosAt(<địa chỉ enterprise>)` | R-ADDR, U-ADDR, M-ADDR (v2.1) | **chặn** |
 
@@ -789,10 +798,16 @@ kẻ nó nhắm, vì kẻ đó điều khiển cả hai đầu câu hỏi. Chỉ
 
 #### D4 — hai câu hỏi này HẾT HẠN CÙNG LÚC, và vì một lý do mạnh hơn đã tưởng
 
+> **Hết hiệu lực từ 2026-12-25 (M-FORWARD).** Lập luận dưới đây đúng khi nhánh di trú ép kiểu thẳng
+> datum đích. Nay nhánh đó đọc 13 trường đầu và cho phép trường thêm ở đuôi, nên thêm trường về sau
+> tốn một lần di trú cho mỗi hồ sơ (chữ ký authority + đồng thuận của platform), không phải bất khả.
+> Các câu "hạn chót", "mất vĩnh viễn", "cửa sổ đóng" ở D4, D5, D6, D7 đọc theo đính chính này. Kết luận
+> không đưa `display_name`, `payee_did` lên chuỗi vẫn giữ: chúng đứng trên lý do khác (D5, D7).
+
 Thêm `display_name` là thêm một trường vào `PlatformEntry`. Đo 2026-08-27
 (`onchain/validators/arity_poc_test.ak`): phép ép kiểu mềm của Aiken **kiểm khớp đúng arity**, nên
-`registry.ak:297` từ chối mọi datum đích có số trường khác hiện tại ⇒ `MigrateEntry` — đường nâng
-lược đồ duy nhất — **không thêm trường được**. Xem `DevStatus.md` mục "Thứ tự trường `PlatformEntry`".
+bản validator khi đó từ chối mọi datum đích có số trường khác hiện tại ⇒ `MigrateEntry` — đường nâng
+lược đồ duy nhất — **không thêm trường được**.
 
 ⇒ `display_name` phải có mặt **trước lần deploy đầu tiên** hoặc không bao giờ. Nên câu hỏi
 `platform_id` không đóng lúc "hồ sơ đầu tiên lên chuỗi" vì pid đã đặt — nó đóng vì **cái trường đi
@@ -955,9 +970,8 @@ dưới đều không bắt được nó, và đó là phép thử để dùng l
    được nó, và nó phải bị bác.
 3. Chi phí min-ADA cố định, không tăng theo N — khác hẳn bản đồ `thread → operator` ở dưới.
 
-**Và cửa sổ nay ĐÃ ĐÓNG, bằng một cơ chế khác chốt này.** Không phải vì hội đồng quyết dừng, mà vì
-soft-cast của Aiken kiểm khớp **đúng arity**: sau tx đầu tiên, thêm hay bớt một trường đều bị mọi
-validator hiện hành từ chối. Nên câu hỏi "còn thêm được không" từ nay có câu trả lời cơ học, tra ở
+**"Còn thêm được trường không" có câu trả lời cơ học, không phụ thuộc chốt này.** Đường đúc và đường
+Update kiểm khớp **đúng arity**; đường di trú nhận thêm trường ở đuôi (M-FORWARD). Tra ở
 `DevStatus.md` §"Thứ tự trường `PlatformEntry`", không tra ở mục này.
 
 **Vì sao, gọn trong một câu:** cả hai trường định thêm đều mua *tính bất biến*, trong khi thứ bài

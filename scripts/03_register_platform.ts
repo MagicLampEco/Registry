@@ -51,6 +51,9 @@ function parsePlatformArg(): PlatformName {
 const DEV_LAMP_POLICY  = (process.env.LAMP_POLICY_ID  ?? "").trim().toLowerCase() || "11".repeat(28);
 const DEV_MAGIC_POLICY = (process.env.MAGIC_POLICY_ID ?? "").trim().toLowerCase() || "22".repeat(28);
 const GOVERNANCE_REF_ENV = (process.env.GOVERNANCE_REF ?? "").trim().toLowerCase();
+/** Policy NFT con trỏ quản trị của KHO (`CustodyDatum.governance_ref`), KHÁC `GOVERNANCE_REF`
+ *  (script hash cổng đồng thuận của hồ sơ). Chỉ dùng khi kịch bản này tự dựng kho (planSeed). */
+const CUSTODY_POINTER_POLICY_ENV = (process.env.CUSTODY_POINTER_POLICY ?? "").trim().toLowerCase();
 
 function buildConfig(
   name: PlatformName,
@@ -270,6 +273,8 @@ async function main(): Promise<void> {
         // nhau. Bản trước phải nhớ truyền thêm `registryHash` cho đường onboard, và quên là
         // R-GOVSELF im lặng không chạy ở đúng đường đó.
         scripts,
+        // Bắt buộc ở đường này; thiếu hoặc trùng governance_ref thì hàm ném ONBOARD-POINTER.
+        custodyPointerPolicy: CUSTODY_POINTER_POLICY_ENV,
         custodyHash: custody.value,
         seedPolicy: seed.value,
         createdEpoch, timeBucketWindow,

@@ -98,18 +98,24 @@
 // ÉP (MigrateEntry — đưa hồ sơ sang registry validator mới):
 //   M-SIG/M-GOV   authority ký VÀ platform đồng thuận (di trú = ra khỏi quyền tài phán
 //                 của validator này, platform phải đồng ý).
-//   M-DEST        new_registry_hash ĐÚNG 28 BYTE và ≠ own_hash; đúng 1 input ở own_hash;
+//   M-DEST        new_registry_hash ĐÚNG 28 BYTE, ≠ own_hash, và ≠ năm hash script nằm sẵn
+//                 trong hồ sơ vào (`beacon_policy`, `custody_hash`, `seed_policy`,
+//                 `governance_ref`, `app_signer` dạng Script); đúng 1 input ở own_hash;
 //                 đúng 1 output ở Script(new_registry_hash). Ràng buộc 28 byte loại được
 //                 rác ĐỘ DÀI SAI (`#"00"`, `#""`): `is_at_script` chỉ so bytes, nên thiếu
 //                 nó thì beacon NFT + min-ADA bay tới một địa chỉ không thể là script.
-//                 ⚠ ĐỌC ĐÚNG SỨC MẠNH: đây CHỈ là kiểm ĐỘ DÀI, KHÔNG phải "đích là một
-//                 script hash THẬT". Kiểm bằng thực thi (PoC `newF` PASS): di trú tới
-//                 `Script(beacon_policy)` — một script chỉ có `mint` + `else fail`, không
-//                 có handler `spend` — vẫn được nhận, và hồ sơ ở đó KHÔNG BAO GIỜ tiêu
-//                 được nữa. Validator KHÔNG thể tự đối chiếu hash đích với blueprint (nó
-//                 không biết mã của script đích); việc đó thuộc QUY TRÌNH DUYỆT DI TRÚ —
+//                 ⚠ ĐỌC ĐÚNG SỨC MẠNH: đây KHÔNG phải bằng chứng "đích là một registry
+//                 chạy được". Năm hash vừa kê là các chỗ dễ chép nhầm nhất và bị chặn; một
+//                 hash 28 byte KHÁC mà không có handler `spend` thì vẫn được nhận, và hồ
+//                 sơ ở đó KHÔNG BAO GIỜ tiêu được nữa. Validator KHÔNG thể tự đối chiếu
+//                 hash đích với blueprint (nó không biết mã của script đích); việc đó
+//                 thuộc QUY TRÌNH DUYỆT DI TRÚ —
 //                 người duyệt phải so `new_registry_hash` với hash trong `plutus.json` của
 //                 bản registry mới TRƯỚC khi ký, không có lớp mã nào thay được bước đó.
+//   M-FORWARD     datum đích đọc 13 trường ĐẦU theo vị trí; được có thêm trường ở đuôi, thiếu
+//                 trường thì từ chối. Trường thêm KHÔNG được kiểm ở đây — lược đồ của nó
+//                 thuộc registry đích. Đích dùng đúng lược đồ 13 trường mà datum mang 14 thì
+//                 hồ sơ kẹt ở đó: người duyệt phải so cả số trường lẫn hash trước khi ký.
 //   M-MINT-0      không mint/burn.  M-ID  6 field định danh bất biến.
 //   M-STATUS      status KHÔNG đổi — nếu không, di trú thành đường Retire trá hình.
 //   M-VER         new_spec_version > cũ, và datum out khai đúng new_spec_version.
@@ -317,6 +323,12 @@ validator registry(registry_authority: ByteArray) {
         // tới #"00" là "hợp lệ" ⇒ beacon NFT bay vào địa chỉ không thể tồn tại.
         expect bytearray.length(new_registry_hash) == platform.script_hash_len
         expect new_registry_hash != own_hash
+        // Năm hash script nằm sẵn trong hồ sơ vào, đều 28 byte và đều KHÔNG phải registry:
+        // `beacon_policy` và `seed_policy` là policy đúc, `custody_hash` là kho,
+        // `governance_ref` là cổng đồng thuận, `app_signer` là script ký của app. Hồ sơ hạ
+        // cánh ở đó thì không đường nào ở đây gọi nó về. Xem `migrate_destination_distinct`
+        // để biết phép này KHÔNG bắt được gì.
+        expect platform.migrate_destination_distinct(entry_in, new_registry_hash)
         expect util.count_inputs_at_script(tx.inputs, own_hash) == 1
         expect util.count_outputs_at_script(tx.outputs, new_registry_hash) == 1
         let reg_in = util.input_at_script(tx.inputs, own_hash)
@@ -329,7 +341,10 @@ validator registry(registry_authority: ByteArray) {
         expect util.has_no_stake_part(reg_out.address)
 
         expect InlineDatum(od) = reg_out.datum
-        expect entry_out: PlatformEntry = od
+        // M-FORWARD: đọc 13 trường ĐẦU theo vị trí, cho phép datum đích có thêm trường ở
+        // ĐUÔI. Ép kiểu thẳng `PlatformEntry` ở đây thì lược đồ sau không bao giờ thêm được
+        // trường nào — xem `platform.entry_from_migrated`.
+        let entry_out = platform.entry_from_migrated(od)
 
         // M-ID: identity bất biến (6 field).
         expect platform.identity_preserved(entry_in, entry_out)

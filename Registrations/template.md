@@ -117,7 +117,7 @@ Mỗi dòng: vì sao chọn mã đó, con trỏ kiểm được, và nếu chưa
 | `instance_id` | | `CU-1` | = tên NFT xác thực của kho |
 | `custody_hash` | | `CU-1` | script hash kho của dịch vụ |
 | `seed_policy` | | `CU-1` | policy NFT xác thực kho |
-| `governance_ref` | | `CU-1` · `CU-N` | cổng quản trị gác chi của **riêng** dịch vụ này |
+| `governance_ref` | | `CU-1` · `CU-N` | script hash cổng đồng thuận **riêng** của dịch vụ này; không phải policy NFT con trỏ trong datum của kho |
 | `governance_ref_tinh_chat` | | `CU-1` · `CU-N` | bốn tính chất G1–G4, xem `codes.json` mục `governance_ref_yeu_cau` |
 | `accepted_assets` | | `CU-1` | rỗng nếu `CU-N` |
 | `cut_bps` | | `CU-1` | ∈ [0, 10000]; bằng 0 nếu `CU-N` |

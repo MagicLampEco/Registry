@@ -35,7 +35,7 @@ Registry là **khuôn mẫu dùng chung**. Nó KHÔNG quyết economics của b�
 | Schema datum/redeemer (`PlatformEntry`, `CustodyDatum`) + codec byte-perfect | `platform_id` / `instance_id` của bạn |
 | Validator on-chain (registry_beacon, registry, custody) + gương off-chain (R-WF, R-BIND, U-ID, ...) | Pricing / tokenomics (PriceFn) — **định giá ở app, framework không quyết** |
 | Builder tx: `planSeed`/`buildSeedTx`, `planRegister`, `planUpdateEntry`, `onboardPlatform` | Danh sách asset chấp nhận, các bucket kế toán, `cut_bps` |
-| Adapter-interface thu phí: `eventToCollectItem`, `buildCollectFromEvents` | `governance_ref` (DAO/committee của bạn) |
+| Adapter-interface thu phí: `eventToCollectItem`, `buildCollectFromEvents` | `governance_ref` của hồ sơ (cổng đồng thuận) và con trỏ quản trị của kho — hai giá trị khác nhau (`CONTRACT.md` §2) |
 | Discover + đối soát: `discoverPlatforms`, `verifyEntryAgainstCustody` | Bucket kế toán của bạn |
 | **Authority ký đăng ký** — một cổng CHUNG của cả hệ, không phải của riêng platform nào | — |
 
@@ -119,6 +119,8 @@ const plan = onboardPlatform({
                      //   ba giá trị sinh CÙNG MỘT lượt từ `applyRegistry` (scripts/config.ts);
                      //   đừng ghép tay: beaconPolicy phụ thuộc registryHash
   custodyHash,       // script hash custody.ak của bạn (đã apply)
+  custodyPointerPolicy, // policy NFT con trỏ quản trị của KHO → CustodyDatum.governance_ref.
+                     //   KHÁC config.governanceRef (script hash cổng đồng thuận → PlatformEntry)
   seedPolicy,        // = seedPolicyId(custodySeed)  (mục c)
   createdEpoch,      // ô thời gian đăng ký — đọc cảnh báo tên trường ở `PlatformEntry` (platform.ak)
   timeBucketWindow,  // cửa sổ validity của tx đăng ký — R-EPOCH
@@ -127,8 +129,9 @@ const plan = onboardPlatform({
 });
 ```
 
-Bốn tham số `scripts`, `timeBucketWindow`, `governanceProof`, `planSeed` đều **bắt buộc**, vì ràng
-buộc on-chain tương ứng là vô điều kiện. `config.registryAuthority` phải trùng
+Năm tham số `scripts`, `timeBucketWindow`, `governanceProof`, `planSeed`, `custodyPointerPolicy` đều
+**bắt buộc**, vì ràng buộc on-chain tương ứng là vô điều kiện. Hai con trỏ quản trị trùng nhau thì hàm
+ném `ONBOARD-POINTER` trước khi gọi `planSeed`. `config.registryAuthority` phải trùng
 `scripts.registryAuthority` — lệch thì hàm ném `ONBOARD-AUTH` **trước** khi gọi `planSeed`.
 
 `onboardPlatform` trả plan 2 bước (`seed` rồi `register`) + tự kiểm mọi gương validator fail-fast:

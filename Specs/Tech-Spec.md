@@ -77,7 +77,7 @@ platform là Treasury (`Treasury/TECH.md`) — TECH này CHỈ đặc tả tần
 >
 > **Tổng mã ràng buộc sau #48, đếm từ mã, không nhớ mòn:** **17** `R-*` (cửa đúc —
 > `registry_beacon.ak:90-202`) + **1** `S-*` (chung hai nhánh spend — S-GOVSELF @ `registry.ak`) + **16** `U-*`
-> (nhánh `UpdateEntry` của `registry.spend` @ `registry.ak`) + **15** `M-*` (nhánh `MigrateEntry` của `registry.spend` @ `registry.ak`) = **49**.
+> (nhánh `UpdateEntry` của `registry.spend` @ `registry.ak`) + **16** `M-*` (nhánh `MigrateEntry` của `registry.spend` @ `registry.ak`) = **50**.
 > Đếm lại: `grep -ohE "\b[RUMS]-[A-Z][A-Z0-9-]*[A-Z0-9]\b" onchain/validators/registry*.ak | sort -u`
 > (bỏ tệp `*_test.ak`). Phát biểu hình thức của
 > trạng thái sau v2.1: [`Math-Spec.md`](./Math-Spec.md) §5 và §7.
@@ -164,7 +164,8 @@ pub type PlatformStatus {
 // ⚠ Bảng này là HỢP ĐỒNG LIÊN BÊN: bên ngoài dùng nó để giải mã Plutus Data theo VỊ TRÍ.
 // Thiếu một trường ở đây thì bộ giải mã của họ ném ở mọi hồ sơ thật, và bộ dựng tx của họ
 // bị validator từ chối ngay tại `expect entry: PlatformEntry = od` — bằng "validator
-// crashed", không bằng một lỗi nói được. Cửa sổ arity ĐÓNG VĨNH VIỄN ở tx đầu tiên.
+// crashed", không bằng một lỗi nói được. Trường mới chỉ được nối vào CUỐI và chỉ tới bằng một lần
+// di trú sang registry mới (M-FORWARD); đường đúc và Update luôn đòi đúng 13 trường.
 pub type PlatformEntry {
   spec_version    : Int,              // 0  phiên bản lược đồ hồ sơ (v2 = 2)  ← THÊM Ở v2
   platform_id     : ByteArray,        // 1  = beacon NFT name (duy nhất, authority kiểm duyệt)
@@ -172,7 +173,7 @@ pub type PlatformEntry {
   custody_hash    : ByteArray,        // 3  script hash custody.ak của platform
   seed_policy     : ByteArray,        // 4  policy NFT authenticity custody (custody_seed)
   beacon_policy   : ByteArray,        // 5  policy beacon NFT — tự khai, ép khớp lúc mint (R-POLICY)  ← THÊM Ở v2
-  governance_ref  : ByteArray,        // 6  script hash DAO/committee gác release (RIÊNG — PK6). LUÔN 28 byte.
+  governance_ref  : ByteArray,        // 6  script hash cổng đồng thuận DAO/committee (RIÊNG — PK6). LUÔN 28 byte.
   accepted_assets : List<AssetKey>,   // 7  assets platform thu (AssetKey{policy,name} — types.ak)
   cut_bps         : Int,              // 8  protocol_cut_bps của instance
   created_epoch   : Int,              // 9  ô-thời-gian đăng ký (ô 5 ngày kể từ mốc Unix, KHÔNG phải epoch Cardano)
@@ -600,43 +601,57 @@ Di trú đưa hồ sơ sang một validator `registry` KHÁC. Có nhánh này v�
 script hash, tức đổi địa chỉ — không hồi tố được (khối chú thích "GIẢ ĐỊNH LOAD-BEARING" đầu tệp @ `registry.ak`).
 
 ```
-M-MINT-0  assets.is_zero(tx.mint)                                        (`:272`)
-M-SIG     list.has(tx.extra_signatories, registry_authority)             (`:275`)
+M-MINT-0  assets.is_zero(tx.mint)
+M-SIG     list.has(tx.extra_signatories, registry_authority)
           ⇒ KHÔNG có ngoại lệ kiểu U-REVIVE ở nhánh này.
-M-GOV     governance_consented(tx, entry_in.governance_ref)              (`:278`)
+M-GOV     governance_consented(tx, entry_in.governance_ref)
           ⇒ luôn đòi, không điều kiện: di trú đưa hồ sơ ra khỏi quyền tài phán của validator này, nên
             platform phải đồng ý.
 
-M-DEST    len(new_registry_hash) == 28  ∧  new_registry_hash != own_hash  (`:283-284`)
-            count_inputs_at_script(tx.inputs, own_hash) == 1              (`:285`)
-            count_outputs_at_script(tx.outputs, new_registry_hash) == 1   (`:286`)
+M-DEST    len(new_registry_hash) == 28  ∧  new_registry_hash != own_hash
+            platform.migrate_destination_distinct(entry_in, new_registry_hash):
+              new_registry_hash ∉ {beacon_policy, custody_hash, seed_policy, governance_ref} của hồ sơ VÀO
+              ∧ entry_in.app_signer != Script(new_registry_hash)
+            count_inputs_at_script(tx.inputs, own_hash) == 1
+            count_outputs_at_script(tx.outputs, new_registry_hash) == 1
           ⇒ ràng buộc 28 byte loại rác ĐỘ DÀI SAI (`#"00"`, `#""`): `is_at_script` chỉ so bytes, nên
             thiếu nó thì beacon NFT + min-ADA bay tới một địa chỉ không thể là script.
-          > ⚠ **ĐỌC ĐÚNG SỨC MẠNH: đây CHỈ là kiểm ĐỘ DÀI**, không phải "đích là script hash THẬT".
-            Kiểm bằng thực thi (PoC `newF` PASS): di trú tới `Script(beacon_policy)` — một script chỉ
-            có `mint` + `else fail`, không có handler `spend` — vẫn ĐƯỢC NHẬN, và hồ sơ ở đó KHÔNG BAO
-            GIỜ tiêu được nữa. Validator không tự đối chiếu hash đích với blueprint được (nó không biết
+          > ⚠ **ĐỌC ĐÚNG SỨC MẠNH:** đây không phải bằng chứng "đích là một registry chạy được". Năm hash
+            trên là các chỗ dễ chép nhầm nhất và bị chặn (bài `migrate_dest_beacon_policy_rejected`,
+            `migrate_dest_custody_hash_rejected`, `migrate_dest_seed_policy_rejected`,
+            `migrate_dest_old_governance_ref_rejected`, `migrate_dest_old_app_signer_script_rejected`). Một hash 28 byte
+            KHÁC mà script không có handler `spend` thì vẫn được nhận, và hồ sơ ở đó không bao giờ tiêu
+            được nữa. Validator không tự đối chiếu hash đích với blueprint được (nó không biết
             mã của script đích). Việc đó thuộc QUY TRÌNH DUYỆT DI TRÚ: người duyệt phải so
             `new_registry_hash` với hash trong `plutus.json` của bản registry mới TRƯỚC khi ký. Không
             có lớp mã nào thay được bước đó (mục M-DEST của khối chú thích đầu tệp @ `registry.ak`).
 
-M-ADDR    util.has_no_stake_part(reg_out.address)   (v2.1)               (`:294`)
+M-ADDR    util.has_no_stake_part(reg_out.address)   (v2.1)
           ⇒ cùng lỗ với U-ADDR, và ĐẮT HƠN ở đây: hồ sơ vừa rời quyền tài phán này, nên nếu nó hạ cánh
             ở biến thể stake của registry MỚI thì bên tiếp nhận quét địa chỉ enterprise sẽ thấy MỘT SỔ
             TRỐNG, và không đường nào ở đây gọi nó về được nữa (M-ADDR @ `registry.ak`).
 
-M-ID      platform.identity_preserved(entry_in, entry_out)  — SÁU trường (`:300`)
-M-STATUS  entry_out.status == entry_in.status                            (`:302`)
+M-FORWARD entry_out = platform.entry_from_migrated(datum đích)
+          ⇒ đọc `entry_field_count` (13) trường ĐẦU theo vị trí, bỏ qua trường nối ở ĐUÔI; thiếu trường,
+            chèn ở đầu, hay sai constructor tag thì từ chối. Ép kiểu thẳng `PlatformEntry` ở đây thì
+            Aiken kiểm khớp đúng số trường, và registry đang chạy sẽ từ chối mọi lược đồ sau có thêm
+            trường — trong khi di trú là đường nâng lược đồ duy nhất.
+          > Trường thêm KHÔNG được kiểm ở đây: nghĩa của nó thuộc registry đích. Datum mang nhiều trường
+            hơn lược đồ của registry đích thì hồ sơ kẹt ở đích, nên người duyệt phải so cả số trường
+            lẫn `new_registry_hash` trước khi ký.
+
+M-ID      platform.identity_preserved(entry_in, entry_out)  — SÁU trường
+M-STATUS  entry_out.status == entry_in.status
           ⇒ chống Retire trá hình: di trú KHÔNG phải cửa gỡ niêm yết.
-M-VER     new_spec_version > entry_in.spec_version                       (`:304`)
-            ∧ entry_out.spec_version == new_spec_version                 (`:305`)
+M-VER     new_spec_version > entry_in.spec_version
+            ∧ entry_out.spec_version == new_spec_version
           ⇒ chỉ TIẾN, và datum ra phải khai đúng phiên bản đã tuyên trong redeemer.
-M-MUT     platform.mutable_fields_valid(entry_out)                       (`:308`)
+M-MUT     platform.mutable_fields_valid(entry_out)
           ⇒ thiếu dòng này, nhánh CỨU tự ghi ra hồ sơ khoá chết (gov rỗng / cut_bps ngoài dải) ở
             registry mới — nhánh cứu tự tạo lại đúng cái nó sinh ra để cứu (mục M-MUT của khối chú thích đầu tệp @ `registry.ak`).
 
-M-GOVSELF-OUT entry_out.governance_ref != new_registry_hash              (`:314`)
-            ∧ entry_out.governance_ref != own_hash                       (`:315`)
+M-GOVSELF-OUT entry_out.governance_ref != new_registry_hash
+            ∧ entry_out.governance_ref != own_hash
           ⇒ hai biến thể của cùng lỗ U-GOVSELF-OUT, cả hai đều có PoC PASS trước bản vá:
             · `== new_registry_hash` (PoC `poc_new_b`) ⇒ hồ sơ BRICK NGAY khi tới registry mới, vì
               validator mới mang cùng ràng buộc S-GOVSELF trên datum VÀO;
@@ -647,15 +662,15 @@ M-SIGNSELF-OUT entry_out.app_signer != Script(new_registry_hash)
             ∧ entry_out.app_signer != Script(own_hash)                  (`app_signer_not_script` @ `platform.ak`)
           ⇒ di trú chặn cả hash registry mới lẫn cũ, như M-GOVSELF-OUT. Off-chain: `MIG-SIGNSELF-OUT`.
 
-M-GOV2    entry_out.governance_ref == entry_in.governance_ref            (`:320-323`)
+M-GOV2    entry_out.governance_ref == entry_in.governance_ref
             ∨ governance_consented(tx, entry_out.governance_ref)
           ⇒ cùng luật U-GOV2. Thiếu nó, Migrate là CỬA SAU đi vòng qua U-GOV2: M-GOV chỉ đòi ref CŨ,
             M-ID không gồm `governance_ref`, M-MUT chỉ ép ĐỘ DÀI 28. Ca `migrate_gov_ref_change_ok`
             PASS trước bản vá chính là lỗ đó (mục M-GOV2 của khối chú thích đầu tệp @ `registry.ak`).
 
-M-SHAPE   shape_custodial(entry_in) == shape_custodial(entry_out)        (`:325`)
-M-NFT     beacon NFT có ở cả vào lẫn ra                                  (`:328-329`)
-M-VALUE   util.value_not_drained(reg_in.value, reg_out.value)            (`:332`)
+M-SHAPE   shape_custodial(entry_in) == shape_custodial(entry_out)
+M-NFT     beacon NFT có ở cả vào lẫn ra
+M-VALUE   util.value_not_drained(reg_in.value, reg_out.value)
 
 KHÔNG ép U-TERMINAL ở nhánh này — CỐ Ý.
 else fail — KHÔNG xoá hồ sơ (retire = status, không spend-burn — PK5).
@@ -801,8 +816,10 @@ ES modules, Lucid Evolution (gương `Treasury/offchain`). Bốn nhóm hàm:
   > còn lại (van quy trình, không mật mã) — xem GAP-2/GAP-4 §7.
 - `getPlatform(platform_id)` / `findPlatform(platforms, id)` — đọc/tìm một entry (findPlatform trả cái
   ĐẦU — KHÔNG an toàn khi `duplicate` → kiểm `findDuplicatePlatformIds` trước).
-- `reconcileWithCustody(entry)` — đọc custody datum của `instance_id`, đối soát `(cut_bps, accepted_assets,
-  governance_ref)`; custody là chuẩn (PK7) → cảnh báo nếu entry lệch.
+- Đối soát `(cut_bps, accepted_assets)` với custody datum của `instance_id`: **SDK chưa có hàm này**
+  (`verifyEntryAgainstCustody` chỉ kiểm NFT kho và script hash). Bên tích hợp tự so; custody là chuẩn
+  (PK7), entry lệch thì cảnh báo. KHÔNG so `governance_ref`: hai
+  trường trùng tên nhưng khác nghĩa (`CONTRACT.md` §2).
 
 `decodePlatformEntry` / `encodePlatformEntry` — schema `Data.Object`/`Data.Enum` **khớp ĐÚNG** Constr
 order §2 (**13 trường**, status enum 0/1/2 — `decodePlatformEntry` / `encodePlatformEntry` @
@@ -997,7 +1014,8 @@ người audit luôn hỏi.
 - Nên công bố script dưới dạng **reference script** khi deploy, để giao dịch không phải mang cả mã.
 
 **Bố cục lưu trữ (datum).** Thứ tự trường `PlatformEntry` là **hợp đồng liên bên** (Plutus Data mã hoá
-theo vị trí). Thêm trường **chỉ được nối vào cuối**, và chỉ kèm tăng `spec_version` + một đường di trú.
+theo vị trí). Thêm trường **chỉ được nối vào cuối**, và chỉ kèm tăng `spec_version` + một lần di trú
+sang registry mới (M-FORWARD nhận datum đích có trường nối đuôi).
 Chèn giữa hay đổi thứ tự = phá mọi bên đang decode.
 
 **Lỗ hổng thường gặp — đối chiếu**

@@ -11,6 +11,21 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
 
 ---
 
+## 2026-12-25 — di trú chặn năm đích chết và nhận trường nối đuôi; tách con trỏ kho khỏi `governance_ref`
+
+- **Đổi gì.**
+  - `M-DEST`: `new_registry_hash` trùng `beacon_policy`, `custody_hash`, `seed_policy`, `governance_ref` hoặc `app_signer` dạng Script của hồ sơ vào thì bị từ chối (`migrate_destination_distinct` trong `platform.ak`). Off-chain soi cùng luật ở `planMigrateEntry`, mã `MIG-DEST`.
+  - `M-FORWARD`: nhánh `MigrateEntry` đọc 13 trường đầu của datum đích theo vị trí và cho phép trường nối ở đuôi (`entry_from_migrated`). Cửa đúc và `UpdateEntry` vẫn đòi khớp đúng 13 trường.
+  - `onboardPlatform` nhận tham số bắt buộc `custodyPointerPolicy` (policy id của NFT con trỏ quản trị) và ghi nó vào `governance_ref` của datum kho. `config.governanceRef` (script hash cổng đồng thuận) chỉ đi vào hồ sơ. Khai trùng nhau, trùng `custodyHash`, `seedPolicy`, `registryHash` hay `beaconPolicy`, hoặc sai 28 byte thì ném `ONBOARD-POINTER`. Đặc tả, chuẩn đăng ký và mẫu hồ sơ ghi rõ đây là hai giá trị khác nhau.
+  - Tổng mã ràng buộc trong `Specs/Tech-Spec.md`: 49 lên 50.
+  - `scripts/04_e2e_preprod.ts` thêm ca di trú (đích là registry thứ hai), bàn giao cổng quản trị, hồ sơ không kho, giả chủ, mint chéo, ghi đè dòng đã thu hồi, ô hồ sơ giả; đọc lại sổ sau khi gửi.
+- **Vì sao.** Năm hash nằm sẵn trong hồ sơ đều không phải registry, hồ sơ tới đó là mất beacon vĩnh viễn. Khớp đúng số trường ở nhánh di trú khiến lược đồ sau không thêm được trường nào mà vẫn đưa hồ sơ cũ sang được. Kho của LAMP so `governance_ref` trong datum với policy con trỏ (MagicLampEco/LAMP#399), nên bộ dựng ghi script hash vào đó là dựng ra một kho không bao giờ chi được.
+- **Cái gì gãy.**
+  - Script hash `registry` đổi (`f4fc7341…` thành `ebc8b8e9…`); policy beacon sau khi áp tham số đổi theo vì nó nhận `registry_hash`. Mã `registry_beacon` chưa áp tham số không đổi. Chưa có bản triển khai chính thức nên không hồ sơ nào kẹt.
+  - Bên gọi `onboardPlatform` phải truyền thêm `custodyPointerPolicy`; TypeScript báo lỗi biên dịch khi thiếu.
+  - Kho đã dựng thử bằng bộ cũ không chi được, phải dựng lại.
+  - Trường nối đuôi không được validator cũ kiểm. Bên ký di trú phải so hash đích và số trường với blueprint của bản mới: gửi datum 14 trường tới một registry đọc 13 trường thì ô kẹt.
+
 ## 2026-12-22 — E2E Preprod có hạn chờ xác nhận, đọc đúng lỗi thẩm định của Cnode, tự so đối chứng mint (#54)
 
 - **Đổi gì.**

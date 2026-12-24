@@ -1246,6 +1246,25 @@ export function planMigrateEntry(params: MigrateParams): MigratePlan {
       `MIG-DEST: new_registry_hash == own_hash (${ownHash}) — di trú phải sang validator KHÁC`,
     );
   }
+  // Gương `migrate_destination_distinct` @ platform.ak: năm hash script nằm sẵn trong hồ sơ VÀO đều đủ 28
+  // byte và đều không phải registry. Hồ sơ KHÔNG KHO có custody/seed rỗng nên hai vế đó tự thoả.
+  const scriptHashesInEntry: [string, string][] = [
+    ["beacon_policy", entryIn.beacon_policy],
+    ["custody_hash", entryIn.custody_hash],
+    ["seed_policy", entryIn.seed_policy],
+    ["governance_ref", entryIn.governance_ref],
+  ];
+  if (entryIn.app_signer.kind === "Script") scriptHashesInEntry.push(["app_signer", entryIn.app_signer.hash]);
+  for (const [field, hash] of scriptHashesInEntry) {
+    if (newHash === normHex(hash)) {
+      throw new Error(
+        `MIG-DEST: new_registry_hash == ${field} của hồ sơ (${newHash}) — đó không phải registry, `
+        + `hồ sơ tới đó là kẹt vĩnh viễn`,
+      );
+    }
+  }
+  // M-FORWARD: on-chain nhận datum đích có thêm trường ở ĐUÔI. Hàm này chỉ dựng lược đồ 13
+  // trường hiện hành; SDK của lược đồ sau tự mã hoá trường thêm của nó.
   // M-VER: phiên bản lược đồ phải TĂNG.
   if (newSpecVersion <= entryIn.spec_version) {
     throw new Error(

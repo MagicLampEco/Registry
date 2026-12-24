@@ -34,6 +34,7 @@
 //     ⇒ Bản nào đặt TIỀN CỌC hay bất kỳ giá trị nào vào ô hồ sơ phải cân lại chỗ này
 //     TRƯỚC, không được kế thừa câu "nó trơ".
 
+use aiken/builtin
 use aiken/collection/list
 use aiken/primitive/bytearray
 use cardano/address.{Credential, Script, VerificationKey}
@@ -128,7 +129,7 @@ pub type PlatformEntry {
   custody_hash    : ByteArray,        // script hash custody.ak của platform
   seed_policy     : ByteArray,        // policy NFT authenticity custody (custody_seed)
   beacon_policy   : ByteArray,        // policy beacon NFT — tự khai, ép khớp lúc mint (R-POLICY)
-  governance_ref  : ByteArray,        // script hash DAO/committee gác release (LUÔN 28 byte)
+  governance_ref  : ByteArray,        // script hash cổng đồng thuận DAO/committee (LUÔN 28 byte)
   accepted_assets : List<AssetKey>,   // assets platform thu (LAMP/ADA/token)
   cut_bps         : Int,              // protocol_cut_bps của instance
   // ⚠ TÊN TRƯỜNG NÓI SAI ĐƠN VỊ — giữ tên vì đó là hợp đồng với off-chain (đổi tên =
@@ -140,7 +141,7 @@ pub type PlatformEntry {
   status          : PlatformStatus,
   // LỜI KHAI "platform này dùng những NỀN nào của hệ" — cờ bit, ý nghĩa từng bit ở
   // `substrate_flags_max`. Nối vào ĐUÔI (Plutus Data đọc theo vị trí ⇒ chèn giữa phá mọi
-  // bên đọc); đây là trường thứ 12 (trường thứ 13 `app_signer` nối tiếp sau nó) và cửa sổ thêm trường đóng ở lần deploy ĐẦU
+  // bên đọc); đây là trường thứ 12 (trường thứ 13 `app_signer` nối tiếp sau nó) và thêm trường về sau tốn một lần di trú MỌI hồ sơ
   // (`validators/arity_poc_test.ak` đo: soft-cast của Aiken kiểm KHỚP ĐÚNG ARITY).
   //
   // VÌ SAO MỘT `Int` CHỨ KHÔNG BỐN `Bool`. Bốn `Bool` tiêu bốn ô arity và hết đường mở
@@ -366,6 +367,43 @@ pub fn app_signer_not_script(e: PlatformEntry, h: ByteArray) -> Bool {
 /// độc lập.
 pub fn governed_fields_changed(a: PlatformEntry, b: PlatformEntry) -> Bool {
   a.governance_ref != b.governance_ref || a.accepted_assets != b.accepted_assets || a.cut_bps != b.cut_bps || a.substrate_flags != b.substrate_flags || a.app_signer != b.app_signer
+}
+
+/// Đích di trú không phải một trong năm hash script nằm sẵn trong hồ sơ VÀO (M-DEST):
+/// `beacon_policy`, `custody_hash`, `seed_policy`, `governance_ref`, và `h` khi `app_signer`
+/// là `Script(h)`. Cả năm đủ 28 byte nên lọt phép kiểm độ dài, và không cái nào là registry:
+/// hồ sơ hạ cánh ở đó là kẹt.
+/// Hai hash cuối đọc ở hồ sơ VÀO: hồ sơ RA đã có M-GOVSELF-OUT / M-SIGNSELF-OUT chặn, nhưng
+/// di trú kèm bàn giao `governance_ref` hoặc `app_signer` thì giá trị CŨ thoát hai chốt đó.
+/// `app_signer = VerificationKey(h)` trùng byte thì cho qua (không gian băm khác).
+///
+/// ⚠ KHÔNG chứng minh đích chạy được — chỉ loại các giá trị dễ chép nhầm nhất. Một hash 28
+/// byte lạ vẫn qua; so nó với blueprint của bản registry mới là việc của người ký di trú.
+pub fn migrate_destination_distinct(
+  e: PlatformEntry,
+  new_registry_hash: ByteArray,
+) -> Bool {
+  new_registry_hash != e.beacon_policy && new_registry_hash != e.custody_hash && new_registry_hash != e.seed_policy && new_registry_hash != e.governance_ref && app_signer_not_script(e, new_registry_hash)
+}
+
+/// Số trường của `PlatformEntry` ở lược đồ hiện hành. Đổi lược đồ thì đổi số này — bài
+/// `entry_field_count_matches_schema` trong `arity_poc_test.ak` đỏ nếu quên.
+pub const entry_field_count: Int = 13
+
+/// Đọc hồ sơ ở datum ĐÍCH của một lần di trú (M-FORWARD): lấy đúng `entry_field_count`
+/// trường ĐẦU theo vị trí rồi ép kiểu đầy đủ, bỏ qua trường nối thêm ở đuôi.
+///
+/// VÌ SAO KHÔNG `expect entry_out: PlatformEntry = od`: ép kiểu của Aiken kiểm KHỚP ĐÚNG số
+/// trường (`arity_poc_test.ak`), mà di trú là đường nâng lược đồ DUY NHẤT ⇒ bản registry đang
+/// chạy sẽ từ chối mọi lược đồ sau có thêm trường, và mọi hồ sơ kẹt lại ở lược đồ cũ.
+///
+/// Trường thêm KHÔNG được kiểm ở đây: validator này không biết nghĩa của nó. Thiếu trường,
+/// sai kiểu, hay sai constructor tag thì phép ép kiểu ở dưới từ chối như cũ.
+pub fn entry_from_migrated(d: Data) -> PlatformEntry {
+  let Pair(tag, fields) = builtin.un_constr_data(d)
+  expect entry: PlatformEntry =
+    builtin.constr_data(tag, list.take(fields, entry_field_count))
+  entry
 }
 
 /// Có đúng 1 token (policy, name) trong value (beacon NFT hiện diện).
