@@ -98,13 +98,14 @@
 // ÉP (MigrateEntry — đưa hồ sơ sang registry validator mới):
 //   M-SIG/M-GOV   authority ký VÀ platform đồng thuận (di trú = ra khỏi quyền tài phán
 //                 của validator này, platform phải đồng ý).
-//   M-DEST        new_registry_hash ĐÚNG 28 BYTE, ≠ own_hash, và ≠ ba hash nằm sẵn trong hồ
-//                 sơ (`beacon_policy`, `custody_hash`, `seed_policy`); đúng 1 input ở own_hash;
+//   M-DEST        new_registry_hash ĐÚNG 28 BYTE, ≠ own_hash, và ≠ năm hash script nằm sẵn
+//                 trong hồ sơ vào (`beacon_policy`, `custody_hash`, `seed_policy`,
+//                 `governance_ref`, `app_signer` dạng Script); đúng 1 input ở own_hash;
 //                 đúng 1 output ở Script(new_registry_hash). Ràng buộc 28 byte loại được
 //                 rác ĐỘ DÀI SAI (`#"00"`, `#""`): `is_at_script` chỉ so bytes, nên thiếu
 //                 nó thì beacon NFT + min-ADA bay tới một địa chỉ không thể là script.
 //                 ⚠ ĐỌC ĐÚNG SỨC MẠNH: đây KHÔNG phải bằng chứng "đích là một registry
-//                 chạy được". Ba hash vừa kê là ba chỗ dễ chép nhầm nhất và bị chặn; một
+//                 chạy được". Năm hash vừa kê là các chỗ dễ chép nhầm nhất và bị chặn; một
 //                 hash 28 byte KHÁC mà không có handler `spend` thì vẫn được nhận, và hồ
 //                 sơ ở đó KHÔNG BAO GIỜ tiêu được nữa. Validator KHÔNG thể tự đối chiếu
 //                 hash đích với blueprint (nó không biết mã của script đích); việc đó
@@ -322,8 +323,9 @@ validator registry(registry_authority: ByteArray) {
         // tới #"00" là "hợp lệ" ⇒ beacon NFT bay vào địa chỉ không thể tồn tại.
         expect bytearray.length(new_registry_hash) == platform.script_hash_len
         expect new_registry_hash != own_hash
-        // Ba hash còn lại nằm sẵn trong hồ sơ, đều 28 byte và đều KHÔNG phải registry:
-        // `beacon_policy` và `seed_policy` là policy đúc, `custody_hash` là kho. Hồ sơ hạ
+        // Năm hash script nằm sẵn trong hồ sơ vào, đều 28 byte và đều KHÔNG phải registry:
+        // `beacon_policy` và `seed_policy` là policy đúc, `custody_hash` là kho,
+        // `governance_ref` là cổng đồng thuận, `app_signer` là script ký của app. Hồ sơ hạ
         // cánh ở đó thì không đường nào ở đây gọi nó về. Xem `migrate_destination_distinct`
         // để biết phép này KHÔNG bắt được gì.
         expect platform.migrate_destination_distinct(entry_in, new_registry_hash)

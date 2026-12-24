@@ -20,7 +20,7 @@
 //
 // Bước "gap đã biết" (cũng không gửi): những việc mà sổ quyết định ghi là validator CỐ Ý không
 // chặn (trùng `platform_id` khi authority ký, hai hồ sơ khai chung một kho, di trú tới một script
-// lạ ngoài ba hash nằm trong hồ sơ) hoặc đang có issue mở. Kỳ vọng hiện tại là ĐƯỢC NHẬN; khi bản vá gộp thì kết quả lật thành GAP-CLOSED,
+// lạ ngoài năm hash nằm trong hồ sơ) hoặc đang có issue mở. Kỳ vọng hiện tại là ĐƯỢC NHẬN; khi bản vá gộp thì kết quả lật thành GAP-CLOSED,
 // và tệp kết quả ghi rõ lật chiều nào. (app_signer trỏ script nội bộ từng là gap #48; đóng ở #50,
 // nay là bước tấn công A-R9…A-R11.)
 //
@@ -865,13 +865,19 @@ async function main(): Promise<void> {
   await migrateAttack("A-M13", "Đổi platform_id khi di trú", [A, G], "M-ID", { entry: next({ platform_id: otherId }) });
   await migrateAttack("A-M14", "Retire trá hình qua di trú", [A, G], "M-STATUS", { entry: next({ status: "Retired" }) });
   await migrateAttack("A-M15", "Đổi governance_ref sang cổng thứ hai mà cổng mới không chạy", [A, G], "M-GOV2", { entry: next({ governance_ref: secondRef }) });
+  await probe({ id: "A-M17", title: "Đích là cổng quản trị CŨ, kèm bàn giao sang cổng thứ hai (cả hai cổng đều chạy)",
+    builder: "migrateTx + collectFrom(cổng thứ hai)", signers: [A, G, X], expect: "reject",
+    checkpoint: "registry.spend MigrateEntry M-DEST `migrate_destination_distinct` (governance_ref vào)" },
+    () => migrateTx({ hash: govRef, entry: next({ governance_ref: secondRef }) })
+      .collectFrom([secondUtxo]).attach.SpendingValidator(secondScript)
+      .pay.ToAddress(secondAddr, { lovelace: 2_000_000n }).addSignerKey(secondPkh));
   const fields = (encodePlatformEntry(next()) as Constr<Data>).fields;
   await migrateAttack("A-M16", "Datum đích thiếu trường cuối (12 trường)", [A, G], "M-FORWARD `entry_from_migrated`", {
     cbor: Data.to(new Constr(0, fields.slice(0, 12))) });
   await probe({ id: "F1", title: "Datum đích thêm trường thứ 14 ở đuôi: lược đồ sau di trú được", builder: "migrateTx(cbor 14 trường)",
     signers: [A, G], expect: "accept-unsent", checkpoint: "M-FORWARD. Không gửi: registry đích của bản thử đọc 13 trường nên ô sẽ kẹt" },
     () => migrateTx({ cbor: Data.to(new Constr(0, [...fields, 0n])) }));
-  await probe({ id: "G3", title: "Di trú tới một script lạ ngoài ba hash của hồ sơ (gap đã biết)", builder: "migrateTx(hash=cổng của danh tính thứ hai)",
+  await probe({ id: "G3", title: "Di trú tới một script lạ ngoài năm hash của hồ sơ (gap đã biết)", builder: "migrateTx(hash=cổng của danh tính thứ hai)",
     signers: [A, G], expect: "gap-accept", checkpoint: "M-DEST không biết đích có phải registry không; hai bên ký tự so hash đích" },
     () => migrateTx({ hash: secondRef }));
 
@@ -1027,6 +1033,7 @@ async function main(): Promise<void> {
   console.log("\nKhoá còn lại sau E2E (không tự thu hồi):");
   console.log(`   ô hồ sơ ${movedA.txHash}#${movedA.outputIndex} (và hồ sơ thứ hai): ${movedA.assets.lovelace ?? 0n} lovelace — `
     + "KHOÁ VĨNH VIỄN (beacon cấm đốt, Retired cấm Update; Migrate chỉ dời chỗ khoá)");
+  console.log("   ô hồ sơ GIẢ của S10 ở địa chỉ registry cũ: KHOÁ VĨNH VIỄN (beacon tự đúc không qua được U-NFT/M-NFT)");
   console.log(`   ô kho giả: thu hồi được bằng chữ ký authority (native all[sig])`);
   console.log(`   ô quản trị: thu hồi được bằng khoá quản trị (native sig)`);
 }

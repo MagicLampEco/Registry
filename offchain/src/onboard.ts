@@ -131,6 +131,21 @@ export function onboardPlatform(params: OnboardParams): OnboardPlan {
       + "dùng chung một giá trị là khai nhầm một trong hai",
     );
   }
+  // Bốn hash khác bên gọi cầm sẵn trên tay; cái nào cũng không phải policy NFT con trỏ quản trị.
+  const otherHashes: [string, string][] = [
+    ["custodyHash", params.custodyHash],
+    ["seedPolicy", params.seedPolicy],
+    ["scripts.registryHash", scripts.registryHash],
+    ["scripts.beaconPolicy", scripts.beaconPolicy],
+  ];
+  for (const [name, hash] of otherHashes) {
+    if (pointerPolicy === normHex(hash)) {
+      throw new Error(
+        `ONBOARD-POINTER: custodyPointerPolicy == ${name} (${pointerPolicy}) — đó không phải policy `
+        + "NFT con trỏ quản trị, kho dựng ra sẽ không bao giờ chi được",
+      );
+    }
+  }
 
   // ── BƯỚC 1: dựng kho ──────────────────────────────────────────────────────
   const custodyDatumIn: CustodyDatum = {

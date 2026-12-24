@@ -369,16 +369,21 @@ pub fn governed_fields_changed(a: PlatformEntry, b: PlatformEntry) -> Bool {
   a.governance_ref != b.governance_ref || a.accepted_assets != b.accepted_assets || a.cut_bps != b.cut_bps || a.substrate_flags != b.substrate_flags || a.app_signer != b.app_signer
 }
 
-/// Đích di trú không phải một trong ba hash nằm sẵn trong hồ sơ (M-DEST). Cả ba đủ 28 byte
-/// nên lọt phép kiểm độ dài, và không cái nào là registry: hồ sơ hạ cánh ở đó là kẹt.
+/// Đích di trú không phải một trong năm hash script nằm sẵn trong hồ sơ VÀO (M-DEST):
+/// `beacon_policy`, `custody_hash`, `seed_policy`, `governance_ref`, và `h` khi `app_signer`
+/// là `Script(h)`. Cả năm đủ 28 byte nên lọt phép kiểm độ dài, và không cái nào là registry:
+/// hồ sơ hạ cánh ở đó là kẹt.
+/// Hai hash cuối đọc ở hồ sơ VÀO: hồ sơ RA đã có M-GOVSELF-OUT / M-SIGNSELF-OUT chặn, nhưng
+/// di trú kèm bàn giao `governance_ref` hoặc `app_signer` thì giá trị CŨ thoát hai chốt đó.
+/// `app_signer = VerificationKey(h)` trùng byte thì cho qua (không gian băm khác).
 ///
-/// ⚠ KHÔNG chứng minh đích chạy được — chỉ loại ba giá trị dễ chép nhầm nhất. Một hash 28
+/// ⚠ KHÔNG chứng minh đích chạy được — chỉ loại các giá trị dễ chép nhầm nhất. Một hash 28
 /// byte lạ vẫn qua; so nó với blueprint của bản registry mới là việc của người ký di trú.
 pub fn migrate_destination_distinct(
   e: PlatformEntry,
   new_registry_hash: ByteArray,
 ) -> Bool {
-  new_registry_hash != e.beacon_policy && new_registry_hash != e.custody_hash && new_registry_hash != e.seed_policy
+  new_registry_hash != e.beacon_policy && new_registry_hash != e.custody_hash && new_registry_hash != e.seed_policy && new_registry_hash != e.governance_ref && app_signer_not_script(e, new_registry_hash)
 }
 
 /// Số trường của `PlatformEntry` ở lược đồ hiện hành. Đổi lược đồ thì đổi số này — bài

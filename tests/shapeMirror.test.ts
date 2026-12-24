@@ -420,10 +420,14 @@ describe("LỆCH 2 · governance_ref != hash của chính registry (R-GOVSELF / 
     }
   });
 
-  it("di trú tới registry đích == governance_ref → MIG-GOVSELF-DEST (nay NÉM)", () => {
-    // ⚠ CA NÀY ĐÃ LẬT, cùng lý do với ca trên: validator có M-GOVSELF-OUT
-    // (`entry_out.governance_ref != new_registry_hash`, registry.ak:314).
-    expect(() => mig({ newRegistryHash: GOV_REF })).toThrow(/MIG-GOVSELF-DEST/);
+  it("di trú kèm đổi governance_ref thành chính registry đích → MIG-GOVSELF-DEST", () => {
+    // Gương M-GOVSELF-OUT (soi hồ sơ RA). Giá trị trùng nằm ở hồ sơ VÀO thì M-DEST chặn trước.
+    const dest = "88".repeat(28);
+    expect(() => mig({
+      newRegistryHash: dest, newGovernanceRef: dest,
+      governanceProof: { spends: [{ scriptHash: GOV_REF }, { scriptHash: dest }] },
+    })).toThrow(/MIG-GOVSELF-DEST/);
+    expect(() => mig({ newRegistryHash: GOV_REF })).toThrow(/MIG-DEST: new_registry_hash == governance_ref/);
   });
 });
 
@@ -860,11 +864,12 @@ describe("app_signer trỏ script nội bộ — gương on-chain #48", () => {
 
   // `planMigrateEntry` chở `app_signer` nguyên từ entryIn (không có tham số đổi nó), nên ca có
   // thật là hồ sơ đang trỏ `Script(X)` rồi di trú SANG registry X — registry cũ không biết X.
-  it("planMigrateEntry: Script(đích) / Script(cũ) ⟹ MIG-SIGNSELF-OUT; Script ngoài qua", () => {
+  // Trùng với đích thì M-DEST chặn trước (soi hồ sơ VÀO); trùng registry cũ thì M-SIGNSELF-OUT.
+  it("planMigrateEntry: Script(đích) ⟹ MIG-DEST; Script(cũ) ⟹ MIG-SIGNSELF-OUT; Script ngoài qua", () => {
     const dest = "88".repeat(28);
     const out = (app_signer: { kind: "VerificationKey" | "Script"; hash: string }) =>
       mig({ entryIn: { ...custodialEntry(), app_signer } });
-    expect(() => out(sc(dest))).toThrow(/MIG-SIGNSELF-OUT/);
+    expect(() => out(sc(dest))).toThrow(/MIG-DEST: new_registry_hash == app_signer/);
     expect(() => out(sc(REGISTRY_HASH))).toThrow(/MIG-SIGNSELF-OUT/);
     expect(out(sc("cd".repeat(28))).entryOut.app_signer).toEqual(sc("cd".repeat(28)));
   });

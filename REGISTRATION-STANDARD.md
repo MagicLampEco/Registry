@@ -650,8 +650,8 @@ Vì sao là một dòng luật chứ không phải một trường trong hồ s�
   tiêu chỗ đó đã bị `governance_ref` của chính dịch vụ gác. Thêm một trường DID không khép được
   vòng: DID không phải payment credential, vẫn phải phân giải sang địa chỉ ở ngoài chuỗi, tức thêm
   một chặng phải tin mà chưa ai nhận giữ.
-- Thêm một trường sau lần deploy đầu tốn **một lần di trú cho mỗi hồ sơ**, và trường đã thêm thì không
-  gỡ được. Một dòng luật thì sửa được sau deploy, hồi tố cho mọi hồ sơ, và tốn 0 giao dịch.
+- Thêm một trường sau lần deploy đầu tốn **một lần di trú cho mỗi hồ sơ**, và trường đã thêm thì coi như
+  không gỡ được (di trú đọc 13 trường đầu theo vị trí, nên lược đồ sau chỉ nối đuôi). Một dòng luật thì sửa được sau deploy, hồi tố cho mọi hồ sơ, và tốn 0 giao dịch.
 - Người nhận thưởng khi ấy được gác bằng cổng quản trị của chính họ, chặt hơn một chuỗi ký tự nằm
   trong datum mà một chữ ký quyền đăng ký sửa được.
 

@@ -2067,7 +2067,7 @@ test revive_keeps_app_signer_by_governance_ok() {
 }
 
 // ════════════════════════════════════════════════════════════
-// 33. M-DEST — đích di trú là một trong BA hash nằm sẵn trong hồ sơ. Cả ba đủ 28 byte và
+// 33. M-DEST — đích di trú là một trong NĂM hash nằm sẵn trong hồ sơ. Cả năm đủ 28 byte và
 //     khác own_hash. So với `migrate_active_ok` mỗi bài đổi ĐÚNG MỘT thứ: hash đích.
 // ════════════════════════════════════════════════════════════
 fn migrate_to(dest: ByteArray) -> Bool {
@@ -2083,7 +2083,7 @@ fn migrate_to(dest: ByteArray) -> Bool {
   run_migrate(entry_in(), dest, 3, tx)
 }
 
-// Chứng dương của khuôn: cùng khuôn, đích là registry mới ⇒ qua. Không có nó thì ba bài dưới
+// Chứng dương của khuôn: cùng khuôn, đích là registry mới ⇒ qua. Không có nó thì các bài dưới
 // có thể đỏ vì khuôn hỏng chứ không vì M-DEST.
 test migrate_dest_new_registry_ok() {
   migrate_to(new_reg_sh)
@@ -2099,6 +2099,46 @@ test migrate_dest_custody_hash_rejected() fail {
 
 test migrate_dest_seed_policy_rejected() fail {
   migrate_to(seed_policy)
+}
+
+// Hai hash còn lại chỉ lọt khi di trú KÈM bàn giao: giá trị ở hồ sơ RA đã đổi nên
+// M-GOVSELF-OUT / M-SIGNSELF-OUT không thấy trùng. Khuôn dưới bàn giao cả hai trường, cổng
+// cũ và cổng mới đều chạy; mỗi bài chỉ đổi hash đích.
+fn migrate_with_handover(dest: ByteArray, app_signer_in: Credential) -> Bool {
+  let e_in = PlatformEntry { ..entry_in(), app_signer: app_signer_in }
+  let e_out =
+    PlatformEntry {
+      ..e_in,
+      spec_version: 3,
+      governance_ref: new_governance_ref,
+      app_signer: VerificationKey(app_signer_hash),
+    }
+  let out = util.mk_output(util.script_address(dest), with_nft(platform_id), e_out)
+  let tx =
+    upd_tx(
+      [reg_input(own_ref(), platform_id, e_in), gov_input(), new_gov_input()],
+      [out],
+      assets.zero,
+      [authority],
+    )
+  run_migrate(e_in, dest, 3, tx)
+}
+
+test migrate_dest_new_registry_with_handover_ok() {
+  migrate_with_handover(new_reg_sh, Script(app_signer_script_hash))
+}
+
+test migrate_dest_old_governance_ref_rejected() fail {
+  migrate_with_handover(governance_ref, Script(app_signer_script_hash))
+}
+
+test migrate_dest_old_app_signer_script_rejected() fail {
+  migrate_with_handover(app_signer_script_hash, Script(app_signer_script_hash))
+}
+
+// Khoá (VerificationKey) trùng byte với đích thì qua: hai không gian băm khác nhau.
+test migrate_dest_equals_app_signer_key_bytes_ok() {
+  migrate_with_handover(new_reg_sh, VerificationKey(new_reg_sh))
 }
 
 // ════════════════════════════════════════════════════════════
@@ -2159,6 +2199,20 @@ test migrate_appended_field_identity_tamper_rejected() fail {
 test migrate_prepended_field_rejected() fail {
   let e_out = PlatformEntry { ..entry_in(), spec_version: 3 }
   migrate_raw_datum(builtin.constr_data(0, [extra_field(), ..entry_fields(e_out)]))
+}
+
+// 34g. Có trường nối đuôi nhưng trường thứ 13 (app_signer) sai kiểu → từ chối.
+test migrate_appended_field_bad_prefix_type_rejected() fail {
+  let e_out = PlatformEntry { ..entry_in(), spec_version: 3 }
+  migrate_raw_datum(
+    builtin.constr_data(
+      0,
+      list.concat(
+        list.take(entry_fields(e_out), 12),
+        [builtin.i_data(5), extra_field()],
+      ),
+    ),
+  )
 }
 
 // 34f. Đường Update KHÔNG được nới: datum ra 14 trường ở chính registry này → từ chối, vì

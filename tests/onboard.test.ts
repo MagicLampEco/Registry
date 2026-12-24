@@ -75,6 +75,10 @@ describe("onboardPlatform — 2 bước", () => {
     ["27 byte", "9a".repeat(27)],
     ["trùng cổng đồng thuận của hồ sơ", cfg.governanceRef],
     ["trùng cổng đồng thuận, viết hoa", cfg.governanceRef.toUpperCase()],
+    ["trùng custodyHash", "34".repeat(28)],
+    ["trùng seedPolicy", seedPolicy],
+    ["trùng registryHash", scriptsFor(cfg).registryHash],
+    ["trùng beaconPolicy", scriptsFor(cfg).beaconPolicy],
   ])("ONBOARD-POINTER: con trỏ kho %s → ném TRƯỚC khi gọi planSeed", (_label, pointer) => {
     let called = false;
     expect(() => onboardPlatform({

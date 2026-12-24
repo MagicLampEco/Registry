@@ -119,6 +119,28 @@ describe("planMigrateEntry — từ chối", () => {
       .toThrow(/MIG-DEST/);
   });
 
+  it("M-DEST: đích == governance_ref CŨ, kèm bàn giao sang cổng mới → MIG-DEST", () => {
+    const old = entry().governance_ref;
+    const fresh = "c7".repeat(28);
+    const handover = {
+      newGovernanceRef: fresh,
+      governanceProof: { spends: [{ scriptHash: old }, { scriptHash: fresh }] },
+    };
+    expect(() => planMigrateEntry(migParams({ ...handover, newRegistryHash: old })))
+      .toThrow(/MIG-DEST: new_registry_hash == governance_ref/);
+    expect(() => planMigrateEntry(migParams(handover))).not.toThrow();
+  });
+
+  it("M-DEST: đích == app_signer dạng Script → MIG-DEST; dạng khoá trùng byte thì không", () => {
+    const hash = "d8".repeat(28);
+    expect(() => planMigrateEntry(migParams({
+      entryIn: entry({ app_signer: { kind: "Script", hash } }), newRegistryHash: hash,
+    }))).toThrow(/MIG-DEST: new_registry_hash == app_signer/);
+    expect(() => planMigrateEntry(migParams({
+      entryIn: entry({ app_signer: { kind: "VerificationKey", hash } }), newRegistryHash: hash,
+    }))).not.toThrow();
+  });
+
   it("M-DEST: hash đích rỗng → MIG-DEST", () => {
     expect(() => planMigrateEntry(migParams({ newRegistryHash: "" }))).toThrow(/MIG-DEST/);
   });

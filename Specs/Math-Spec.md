@@ -158,7 +158,8 @@ mang một withdrawal từ `Script(G)` (`util.ak`).
 M-SIG      A ∈ tx.extra_signatories
 M-GOV      governance_consented(tx, e_in.governance_ref)
 M-DEST     |new_registry_hash| = 28 ∧ new_registry_hash ≠ H_reg
-           ∧ new_registry_hash ∉ {e_in.beacon_policy, e_in.custody_hash, e_in.seed_policy}
+           ∧ new_registry_hash ∉ {e_in.beacon_policy, e_in.custody_hash, e_in.seed_policy, e_in.governance_ref}
+           ∧ e_in.app_signer ≠ Script(new_registry_hash)
            ∧ đúng 1 input ở Script(H_reg) ∧ đúng 1 output ở Script(new_registry_hash)
 M-FORWARD  e_out = 13 trường ĐẦU của datum đích; datum đích có thể có thêm trường ở đuôi
 M-MINT-0   tx.mint = ∅
@@ -307,12 +308,12 @@ U-GOV/M-GOV hỏi. Hai giá trị khác nhau là trạng thái đúng.
 
 > **T-TERMINAL-U.** Không giao dịch `UpdateEntry` nào chi tiêu được một entry có `σ(e_in) = Retired`.
 
-*Chứng minh.* U-TERMINAL (`registry.ak:204`). ∎
+*Chứng minh.* U-TERMINAL (nhánh `UpdateEntry` @ `registry.ak`). ∎
 
 > **T-MIGRATE.** `MigrateEntry` **được** chi tiêu entry `Retired`, và với mọi giao dịch di trú qua
 > được: `Id(e_out) = Id(e_in)` ∧ `σ(e_out) = σ(e_in)` ∧ `v(e_out) > v(e_in)` ∧ đích ≠ `H_reg`.
 
-*Chứng minh.* Nhánh Migrate không gọi U-TERMINAL (`registry.ak:135-137`). Ba đẳng thức là M-ID,
+*Chứng minh.* Nhánh Migrate không gọi U-TERMINAL (mục "KHÔNG ép U-TERMINAL" của khối chú thích đầu tệp @ `registry.ak`). Ba đẳng thức là M-ID,
 M-STATUS, M-VER; đích khác là M-DEST. ∎
 
 **Vì sao M-STATUS bắt buộc.** Không có nó, di trú thành một đường `Retire` trá hình bỏ qua U-GOV.
@@ -381,7 +382,7 @@ khoá `A` (trừ T5), **không** phá được blake2b-224 hay Ed25519.
 | T12 | Hồi sinh một hồ sơ `Retired` qua đường Update | U-TERMINAL | **chặn** |
 | T13 | Dùng di trú làm đường `Retire` trá hình, né U-GOV | M-STATUS | **chặn** |
 | T14 | Di trú vòng về chính mình / hạ `spec_version` | M-DEST, M-VER | **chặn** |
-| T14b | Di trú tới một trong ba hash nằm sẵn trong hồ sơ (`beacon_policy`, `custody_hash`, `seed_policy`) | M-DEST | **chặn** |
+| T14b | Di trú tới một trong năm hash script nằm sẵn trong hồ sơ vào (`beacon_policy`, `custody_hash`, `seed_policy`, `governance_ref`, `app_signer` dạng Script), kể cả khi cùng lúc bàn giao hai trường cuối | M-DEST | **chặn** |
 | T14c | Di trú tới một script 28 byte lạ không có handler `spend`, hoặc tới registry dùng lược đồ khác số trường với datum đích | — | **không chặn được**: validator không biết mã của đích. Cần cả authority lẫn platform ký; người duyệt so hash với `plutus.json` và số trường của bản mới trước khi ký |
 | T15 | **Đăng ký trùng `pid`** với một platform đã có | — | **không chặn được on-chain** — xem §14 L1 |
 | T16 | Đặt ô hồ sơ ở **biến thể stake** của `H_reg` (cùng payment credential, khác địa chỉ) để nó TÀNG HÌNH với `utxosAt(<địa chỉ enterprise>)` | R-ADDR, U-ADDR, M-ADDR (v2.1) | **chặn** |
