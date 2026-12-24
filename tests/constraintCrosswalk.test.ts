@@ -24,8 +24,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** Mã ràng buộc: một chữ cái cửa (R đăng ký · U cập nhật · M di trú · S chung), gạch ngang, tên hoa. */
-const CODE_RE = /\b[RSUM]-[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*\b/g;
+/** Mã ràng buộc: một chữ cái cửa (R đăng ký · U cập nhật · M di trú · C đóng · S chung), gạch ngang, tên hoa. */
+const CODE_RE = /\b[RSUMC]-[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*\b/g;
 
 /**
  * Mã xuất hiện ở on-chain nhưng KHÔNG phải một ràng buộc. Mỗi dòng phải nói vì sao.
@@ -67,10 +67,10 @@ const specCodes = codesIn(specText);
 const offchainCodes = codesIn(offchainText);
 
 describe("đối chiếu mã ràng buộc on-chain ↔ đặc tả ↔ off-chain", () => {
-  it("phép quét đo được: tập mã on-chain không rỗng và đủ cả ba cửa", () => {
+  it("phép quét đo được: tập mã on-chain không rỗng và đủ cả bốn cửa", () => {
     // Trạng thái MÙ phải đỏ: đổi tên thư mục hay đổi cách viết mã thì tập rỗng, và mọi bài dưới xanh
     // vì "không có mã nào thiếu".
-    for (const gate of ["R-", "U-", "M-"]) {
+    for (const gate of ["R-", "U-", "M-", "C-"]) {
       expect(onchainCodes.filter((c) => c.startsWith(gate)).length, `cửa ${gate}`).toBeGreaterThan(5);
     }
   });

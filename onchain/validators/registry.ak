@@ -15,7 +15,7 @@
 // `extra_signatories: []` là ĐI QUA. Xem khối đính chính đầy đủ ở
 // `lib/magiclamp/registry/platform.ak:19`.
 //
-// ÉP (chung cả hai nhánh):
+// ÉP (chung cả ba nhánh):
 //   S-GOVSELF `entry_in.governance_ref != own_hash`. LỖ ĐÃ CHẶN: `governance_consented`
 //             quét MỌI tx.inputs tìm input ở Script(governance_ref), mà ô hồ sơ đang chi
 //             tiêu LUÔN nằm ở Script(own_hash) ⇒ một hồ sơ khai `governance_ref = hash
@@ -77,7 +77,7 @@
 //             platform cho đồng thuận MỘT LẦN là ghi được `entry_out.governance_ref =
 //             own_hash`; tx đó ĐƯỢC NHẬN, và từ giây đó ô hồ sơ KHÔNG spend được bằng bất
 //             kỳ đường nào (Update chết ở S-GOVSELF, Migrate cũng chết ở đúng dòng đó)
-//             ⇒ beacon NFT + min-ADA khoá vĩnh viễn ⇒ phá thẳng PK5 "beacon sống suốt đời".
+//             ⇒ beacon NFT + min-ADA khoá vĩnh viễn (CloseEntry cũng chết ở S-GOVSELF).
 //   U-GOV2    ĐỔI `governance_ref` = BÀN GIAO HAI CHIỀU: đòi đồng thuận của CẢ ref cũ LẪN
 //             ref mới. Chỉ đòi ref cũ thì bên đương nhiệm (hoặc authority cùng bên, xem
 //             giả định v1 ở util.ak) chỉ định được một cổng quản trị mà KHÔNG AI chứng
@@ -147,37 +147,59 @@
 //   M-SHAPE       KHÔNG đổi hạng hình dạng (như U-SHAPE).
 //   M-NFT         beacon NFT có ở cả input lẫn output.   M-VALUE  như U-VALUE.
 //   KHÔNG ép U-TERMINAL: hồ sơ Retired PHẢI di trú được — đó chính là lỗ đang vá
-//   (trước v2, xoay quyền đăng ký làm hồ sơ Retired kẹt vĩnh viễn, phá cam kết
-//   "beacon sống suốt đời, dấu vết kiểm toán không đứt").
+//   (trước v2, xoay quyền đăng ký làm hồ sơ Retired kẹt vĩnh viễn, registry đời mới không
+//   đọc được dòng đã thu hồi).
+//
+// ÉP (CloseEntry — đóng hồ sơ đã Retired, đốt beacon, trả ADA):
+//   C-RETIRED  chỉ hồ sơ `Retired`. Active/Paused phải qua Retire trước (authority VÀ quản
+//              trị), nên không ai đóng thẳng được một hồ sơ đang niêm yết.
+//   C-GOV      đồng thuận quản trị của chính platform. KHÔNG đòi authority: authority đã ký
+//              lúc Retire, và đòi thêm một chữ ký ở đây thì mất khoá authority (hay authority
+//              im lặng) là ADA của platform kẹt lại — đúng cái nhánh này sinh ra để gỡ.
+//   C-SINGLE   đúng 1 input ở own_hash, và 0 output ở own_hash.
+//   C-BURN     tx.mint là ĐÚNG beacon của hồ sơ, lượng −1, không gì khác. Vế "không gì khác"
+//              còn chặn hai hồ sơ (kể cả ở hai đời registry) đóng chung một tx rồi cùng
+//              trỏ vào một khoản trả.
+//   C-NFT      ô vào mang đúng beacon của nó.
+//   C-RETURN   lovelace RÒNG vào Script(governance_ref) (ra − vào) ≥ toàn bộ lovelace của ô
+//              hồ sơ. Tính ròng vì cổng quản trị thường tự tiêu-và-tái-tạo ô của mình trong
+//              chính tx này: đếm "có một ô ra đủ lớn" thì ô tái tạo ấy thoả thay, còn ADA của
+//              hồ sơ về túi người dựng tx. Phí do ví trả, không trừ vào khoản này.
+//   ⚠ KHÔNG kiểm được trên chuỗi: Script(governance_ref) có nhánh `spend` hay không. Cổng chỉ
+//   có nhánh withdraw thì ADA trả về đó nằm chết ⇒ SDK bắt người gọi khai trước khi dựng tx.
+//   ⚠ Đóng xong thì `platform_id` không còn token trên chuỗi. Phát hiện đúc lại một id đã
+//   đóng thuộc KHÂU DUYỆT (tra lịch sử mint của asset), cùng chỗ với tính duy nhất của id.
 //
 // ⚠ GIẢ ĐỊNH LOAD-BEARING (chốt: KHÔNG vá bằng mã ở v2): MẤT KHOÁ AUTHORITY ⇒ TOÀN SỔ
 // ĐÔNG CỨNG. U-SIG và M-SIG đều đòi ĐÚNG `registry_authority` được nướng vào tham số, kể
 // cả nhánh cứu MigrateEntry (M-SIG đòi authority CŨ). Mất khoá là không hồ sơ nào cập
-// nhật hay di trú được nữa. Đường đóng đúng là chuyển `registry_authority` sang một
-// script nhiều chữ ký / DAO, KHÔNG phải thêm luật ở đây.
+// nhật hay di trú được nữa (hồ sơ đã Retired vẫn đóng được: CloseEntry không đòi authority).
+// Đường đóng đúng là chuyển `registry_authority` sang một script nhiều chữ ký / DAO, KHÔNG phải thêm luật ở đây.
 //
 // ⚠ HỒI TỐ HAI TẦNG NGƯỢC NHAU (nói ra để đợt sau không quên): đổi TRƯỜNG trong datum
 // thì hồi tố được nhưng tốn một chữ ký cho mỗi hồ sơ; đổi THAM SỐ validator thì đổi
 // script hash, tức KHÔNG hồi tố — phải di trú từng hồ sơ. Hôm nay chưa có hồ sơ nào
 // trên chuỗi nên chưa phải trả giá.
 //
-// else fail — KHÔNG xóa entry (retire = status, không spend-burn).
+// else fail.
 
 use aiken/collection/list
 use aiken/primitive/bytearray
 use cardano/assets
 use cardano/transaction.{InlineDatum, OutputReference, Transaction}
-use magiclamp/registry/platform.{Active, MigrateEntry, Paused, PlatformEntry,
-  RegistryRedeemer, Retired, UpdateEntry}
+use magiclamp/registry/platform.{
+  Active, CloseEntry, MigrateEntry, Paused, PlatformEntry, RegistryRedeemer,
+  Retired, UpdateEntry,
+}
 use magiclamp/registry/util
 
 /// registry parameterized CHỈ bởi registry_authority (v2 — bỏ beacon_policy).
 validator registry(registry_authority: ByteArray) {
   spend(
-    datum_opt : Option<PlatformEntry>,
-    redeemer  : RegistryRedeemer,
-    own_ref   : OutputReference,
-    tx        : Transaction,
+    datum_opt: Option<PlatformEntry>,
+    redeemer: RegistryRedeemer,
+    own_ref: OutputReference,
+    tx: Transaction,
   ) {
     expect Some(entry_in) = datum_opt
     let own_addr = util.own_address(own_ref, tx.inputs)
@@ -187,7 +209,7 @@ validator registry(registry_authority: ByteArray) {
 
     // S-GOVSELF: cổng đồng thuận KHÔNG được tự thoả. Ô hồ sơ đang chi tiêu luôn nằm ở
     // Script(own_hash) ⇒ nếu governance_ref == own_hash thì governance_consented là hằng
-    // True vĩnh viễn và mọi rào "hai bên" biến mất. Áp cho CẢ HAI nhánh.
+    // True vĩnh viễn và mọi rào "hai bên" biến mất. Áp cho MỌI nhánh.
     expect entry_in.governance_ref != own_hash
 
     when redeemer is {
@@ -234,11 +256,24 @@ validator registry(registry_authority: ByteArray) {
         // `platform.app_signer_valid`, nhưng own_hash chỉ validator biết.
         expect platform.app_signer_not_script(entry_out, own_hash)
         // U-SHAPE: không đổi hạng có-kho ↔ không-kho.
-        expect platform.shape_custodial(entry_in) == platform.shape_custodial(entry_out)
+        expect
+          platform.shape_custodial(entry_in) == platform.shape_custodial(
+            entry_out,
+          )
 
         // U-NFT: beacon NFT bảo toàn ở in & out (entry "thật" mang NFT).
-        expect platform.has_one_nft(reg_in.value, beacon_policy, entry_in.platform_id)
-        expect platform.has_one_nft(reg_out.value, beacon_policy, entry_out.platform_id)
+        expect
+          platform.has_one_nft(
+            reg_in.value,
+            beacon_policy,
+            entry_in.platform_id,
+          )
+        expect
+          platform.has_one_nft(
+            reg_out.value,
+            beacon_policy,
+            entry_out.platform_id,
+          )
 
         // U-VALUE: không rút bớt khỏi ô hồ sơ.
         expect util.value_not_drained(reg_in.value, reg_out.value)
@@ -328,7 +363,8 @@ validator registry(registry_authority: ByteArray) {
         // `governance_ref` là cổng đồng thuận, `app_signer` là script ký của app. Hồ sơ hạ
         // cánh ở đó thì không đường nào ở đây gọi nó về. Xem `migrate_destination_distinct`
         // để biết phép này KHÔNG bắt được gì.
-        expect platform.migrate_destination_distinct(entry_in, new_registry_hash)
+        expect
+          platform.migrate_destination_distinct(entry_in, new_registry_hash)
         expect util.count_inputs_at_script(tx.inputs, own_hash) == 1
         expect util.count_outputs_at_script(tx.outputs, new_registry_hash) == 1
         let reg_in = util.input_at_script(tx.inputs, own_hash)
@@ -401,14 +437,64 @@ validator registry(registry_authority: ByteArray) {
             util.governance_consented(tx, entry_out.governance_ref),
           }
         // M-SHAPE: không đổi hạng có-kho ↔ không-kho.
-        expect platform.shape_custodial(entry_in) == platform.shape_custodial(entry_out)
+        expect
+          platform.shape_custodial(entry_in) == platform.shape_custodial(
+            entry_out,
+          )
 
         // M-NFT: beacon NFT có ở cả input lẫn output.
-        expect platform.has_one_nft(reg_in.value, beacon_policy, entry_in.platform_id)
-        expect platform.has_one_nft(reg_out.value, beacon_policy, entry_out.platform_id)
+        expect
+          platform.has_one_nft(
+            reg_in.value,
+            beacon_policy,
+            entry_in.platform_id,
+          )
+        expect
+          platform.has_one_nft(
+            reg_out.value,
+            beacon_policy,
+            entry_out.platform_id,
+          )
 
         // M-VALUE: không rút bớt khỏi ô hồ sơ.
         expect util.value_not_drained(reg_in.value, reg_out.value)
+
+        True
+      }
+
+      CloseEntry -> {
+        // C-RETIRED: chỉ hồ sơ đã gỡ niêm yết.
+        expect entry_in.status == Retired
+
+        // C-GOV: platform đồng thuận.
+        expect util.governance_consented(tx, entry_in.governance_ref)
+
+        // C-SINGLE: một hồ sơ vào, không hồ sơ nào ra.
+        expect util.count_inputs_at_script(tx.inputs, own_hash) == 1
+        expect util.count_outputs_at_script(tx.outputs, own_hash) == 0
+        let reg_in = util.input_at_script(tx.inputs, own_hash)
+
+        // C-NFT: ô vào là hồ sơ thật (mang beacon của chính nó).
+        expect
+          platform.has_one_nft(
+            reg_in.value,
+            beacon_policy,
+            entry_in.platform_id,
+          )
+
+        // C-BURN: cả tx chỉ mint/burn đúng một thứ — beacon này, lượng −1.
+        expect
+          tx.mint == assets.from_asset(beacon_policy, entry_in.platform_id, -1)
+
+        // C-RETURN: ròng vào cổng quản trị ≥ toàn bộ lovelace của ô hồ sơ.
+        let gov_in =
+          util.lovelace_at_script(
+            list.map(tx.inputs, fn(i) { i.output }),
+            entry_in.governance_ref,
+          )
+        let gov_out =
+          util.lovelace_at_script(tx.outputs, entry_in.governance_ref)
+        expect gov_out - gov_in >= assets.lovelace_of(reg_in.value)
 
         True
       }

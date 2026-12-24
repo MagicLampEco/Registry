@@ -86,7 +86,9 @@ hay đánh số lại một cái là phá bên còn lại — mà **không test 
 | `PlatformStatus` | `Retired` | 2 | **xoá** — xem "Retired còn sống" dưới đây |
 | `RegistryRedeemer` | `UpdateEntry` | 0 | đổi số |
 | `RegistryRedeemer` | `MigrateEntry { new_registry_hash, new_spec_version }` | 1 | đổi số, đổi thứ tự hai trường |
+| `RegistryRedeemer` | `CloseEntry` | 2 | đổi số |
 | `RegistryBeaconRedeemer` | `RegisterPlatform` | 0 | đổi số |
+| `RegistryBeaconRedeemer` | `BurnBeacon` | 1 | đổi số |
 
 Nguồn: `onchain/lib/magiclamp/registry/platform.ak`. Kiểm bằng
 `grep -n 'pub type PlatformStatus' -A6 onchain/lib/magiclamp/registry/platform.ak`.
@@ -120,7 +122,7 @@ nếu luật ở nhánh di trú đổi.
 
 | Tên asset | Là gì | Không được |
 |---|---|---|
-| `platform_id` | tên asset của beacon NFT dưới policy `registry_beacon` | tái cấp cho platform khác — beacon không đốt được (PK5), nên một `platform_id` đã cấp là cấp vĩnh viễn |
+| `platform_id` | tên asset của beacon NFT dưới policy `registry_beacon` | tái cấp cho platform khác. Chuỗi KHÔNG ép: hồ sơ đã đóng thì beacon đã đốt, authority ký là đúc lại được. Khâu duyệt tra lịch sử mint trước khi ký |
 | `instance_id` | tên asset của NFT xác thực kho (thuộc Treasury) | đổi — nó nằm trong bộ sáu trường định danh bất biến |
 
 ### `Retired` nghe như chết nhưng còn sống
@@ -129,10 +131,11 @@ Ba điều dễ hiểu nhầm, và cả ba đều dẫn tới quyết định sa
 
 1. **`Retired` không đóng quỹ.** Nó chỉ ẩn hồ sơ khỏi sổ mặc định. Kho vẫn thu và chi bình thường
    qua cổng quản trị riêng của nó. Ai nói "Retired = quỹ đóng" là sai. (PK10 / `Math-Spec.md` §7.)
-2. **Beacon NFT của hồ sơ `Retired` vẫn tồn tại vĩnh viễn.** Không có đường đốt. Đó là chủ ý: dấu vết
-   kiểm toán không đứt, và `platform_id` không bị tái cấp.
+2. **Beacon NFT của hồ sơ `Retired` vẫn còn cho tới khi platform đóng hồ sơ.** `CloseEntry` đốt nó và trả
+   toàn bộ lovelace của ô về `Script(governance_ref)`; chỉ cần đồng thuận của platform. Hồ sơ `Active` và
+   `Paused` không đóng được. (`Tech-Spec.md` §4.3.)
 3. **Hồ sơ `Retired` vẫn phải di trú được.** Từ v2, `MigrateEntry` **cố ý không** ép `U-TERMINAL` —
-   nếu ép thì xoay quyền đăng ký sẽ làm mọi hồ sơ `Retired` kẹt vĩnh viễn. Ai "dọn dẹp" bằng cách
+   nếu ép thì xoay quyền đăng ký sẽ làm mọi hồ sơ `Retired` kẹt ở validator cũ. Ai "dọn dẹp" bằng cách
    thêm lại ràng buộc đó vào nhánh di trú là mở lại đúng cái lỗ v2 vừa vá.
    Kiểm: `grep -n 'KHÔNG ép U-TERMINAL' onchain/validators/registry.ak`.
 

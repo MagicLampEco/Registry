@@ -12,8 +12,9 @@ use aiken/collection/list
 use aiken/interval.{Finite, IntervalBound, IntervalBoundType}
 use cardano/address.{Address, Credential, Inline, Script, VerificationKey}
 use cardano/assets.{Value}
-use cardano/transaction.{InlineDatum, Input, NoDatum, Output, OutputReference,
-  Transaction}
+use cardano/transaction.{
+  InlineDatum, Input, NoDatum, Output, OutputReference, Transaction,
+}
 
 /// Address của chính UTxO đang spend.
 pub fn own_address(own_ref: OutputReference, inputs: List<Input>) -> Address {
@@ -81,11 +82,17 @@ pub fn is_vk(addr: Address) -> Bool {
 
 // ── Đếm/tìm theo SCRIPT HASH (chống double-satisfaction) ──
 
-pub fn count_inputs_at_script(inputs: List<Input>, script_hash: ByteArray) -> Int {
+pub fn count_inputs_at_script(
+  inputs: List<Input>,
+  script_hash: ByteArray,
+) -> Int {
   list.count(inputs, fn(x) { is_at_script(x.output.address, script_hash) })
 }
 
-pub fn count_outputs_at_script(outputs: List<Output>, script_hash: ByteArray) -> Int {
+pub fn count_outputs_at_script(
+  outputs: List<Output>,
+  script_hash: ByteArray,
+) -> Int {
   list.count(outputs, fn(x) { is_at_script(x.address, script_hash) })
 }
 
@@ -96,7 +103,8 @@ pub fn input_at_script(inputs: List<Input>, script_hash: ByteArray) -> Output {
 }
 
 pub fn output_at_script(outputs: List<Output>, script_hash: ByteArray) -> Output {
-  expect Some(o) = list.find(outputs, fn(x) { is_at_script(x.address, script_hash) })
+  expect Some(o) =
+    list.find(outputs, fn(x) { is_at_script(x.address, script_hash) })
   o
 }
 
@@ -106,17 +114,17 @@ pub fn output_at_script(outputs: List<Output>, script_hash: ByteArray) -> Output
 // trong đúng 1 output.
 
 pub fn count_outputs_with_token(
-  outputs : List<Output>,
-  policy  : ByteArray,
-  name    : ByteArray,
+  outputs: List<Output>,
+  policy: ByteArray,
+  name: ByteArray,
 ) -> Int {
   list.count(outputs, fn(o) { assets.quantity_of(o.value, policy, name) >= 1 })
 }
 
 pub fn output_with_token(
-  outputs : List<Output>,
-  policy  : ByteArray,
-  name    : ByteArray,
+  outputs: List<Output>,
+  policy: ByteArray,
+  name: ByteArray,
 ) -> Output {
   expect Some(o) =
     list.find(outputs, fn(o) { assets.quantity_of(o.value, policy, name) >= 1 })
@@ -229,7 +237,10 @@ pub fn current_time_bucket(tx: Transaction) -> Int {
 /// bằng mã. Rào hai bên chỉ có nghĩa thật khi platform vận hành `governance_ref` riêng.
 pub fn governance_consented(tx: Transaction, governance_ref: ByteArray) -> Bool {
   let spent =
-    list.any(tx.inputs, fn(i) { is_at_script(i.output.address, governance_ref) })
+    list.any(
+      tx.inputs,
+      fn(i) { is_at_script(i.output.address, governance_ref) },
+    )
   let withdrawn =
     list.any(
       tx.withdrawals,
@@ -248,6 +259,22 @@ fn credential_is_script(cred: Credential, script_hash: ByteArray) -> Bool {
   }
 }
 
+/// Tổng lovelace của các ô ở một script hash (theo payment credential, gồm cả biến thể
+/// stake). Dùng cho phép tính RÒNG của C-RETURN: ra − vào ≥ phần phải trả.
+pub fn lovelace_at_script(outputs: List<Output>, script_hash: ByteArray) -> Int {
+  list.foldl(
+    outputs,
+    0,
+    fn(o, acc) {
+      if is_at_script(o.address, script_hash) {
+        acc + assets.lovelace_of(o.value)
+      } else {
+        acc
+      }
+    },
+  )
+}
+
 // ── Bảo toàn value của ô hồ sơ ──
 
 /// Ô hồ sơ KHÔNG được rút bớt: native asset giữ nguyên hệt (beacon NFT không rời, không
@@ -255,8 +282,9 @@ fn credential_is_script(cred: Credential, script_hash: ByteArray) -> Bool {
 /// Hôm nay sổ chưa giữ giá trị nên đây là ràng buộc dự phòng; bản sau đặt tiền cọc đăng
 /// ký vào chính ô hồ sơ thì thiếu nó là lỗ rút tiền ngay.
 ///
-/// ⚠ GIỚI HẠN ĐÃ BIẾT — CỐ Ý GIỮ, KHÔNG ĐƯỢC XOÁ: chỉ cho lovelace TĂNG ⇒ ADA dư ai đó
-/// gửi nhầm vào ô hồ sơ là KẸT VĨNH VIỄN, không có đường rút. Đây là đánh đổi có chủ ý:
+/// ⚠ GIỚI HẠN ĐÃ BIẾT — CỐ Ý GIỮ, KHÔNG ĐƯỢC XOÁ: chỉ cho lovelace TĂNG ⇒ ADA dư gộp vào
+/// ô hồ sơ nằm lại đó tới khi hồ sơ `Retired` rồi đóng bằng `CloseEntry` (trả hết về
+/// `Script(governance_ref)`); trước lúc đó không có đường rút. Đây là đánh đổi có chủ ý:
 /// mở đường rút là mở đúng cái lỗ tệ hơn (authority tự rút giá trị khỏi ô hồ sơ, và về
 /// sau là rút tiền cọc đăng ký). Ai định "vá" chỗ này phải trả lời được: ai ký lệnh rút,
 /// và làm sao phân biệt "ADA gửi nhầm" với "tiền cọc".
@@ -288,14 +316,14 @@ pub fn vk_address(pkh: ByteArray) -> Address {
 pub fn mk_output(addr: Address, value: Value, datum: Data) -> Output {
   Output {
     address: addr,
-    value: value,
+    value,
     datum: InlineDatum(datum),
     reference_script: None,
   }
 }
 
 pub fn mk_output_no_datum(addr: Address, value: Value) -> Output {
-  Output { address: addr, value: value, datum: NoDatum, reference_script: None }
+  Output { address: addr, value, datum: NoDatum, reference_script: None }
 }
 
 pub fn mk_input(ref: OutputReference, out: Output) -> Input {

@@ -198,15 +198,17 @@ thứ tự status **on-chain** (trước đây chỉ là chính sách authority 
 | **Register** | mint beacon NFT(name=`platform_id`) + tạo entry UTxO ở `registry`, status=`Active` | `registry_beacon` | R-MINT-1/R-SIG/R-OUT-1/R-WF/R-NAME/**R-BIND**; **entry well-formed + Active + trỏ custody THẬT** |
 | **Update status** | đổi `status` (Active/Paused/Retired) và/hoặc mutable fields | `registry` (UpdateEntry) | U-SIG/U-SINGLE/U-NFT/U-ID/U-MUT/U-MINT-0/**U-TERMINAL**; **identity 6 field bất biến + Retired terminal** |
 | **Migrate** | đưa hồ sơ sang registry validator MỚI, tăng `spec_version`; nhận cả hồ sơ `Retired`; datum đích được thêm trường ở đuôi (M-FORWARD) | `registry` (MigrateEntry) | authority **và** đồng thuận của platform; giữ nguyên 6 field định danh và `status` |
+| **Close** | đóng hồ sơ đã `Retired`: tiêu ô hồ sơ, đốt beacon, trả toàn bộ lovelace về `Script(governance_ref)` | `registry` (CloseEntry) + `registry_beacon` (BurnBeacon) | C-RETIRED/C-GOV/C-SINGLE/C-NFT/C-BURN/C-RETURN/R-BURN; chỉ cần đồng thuận của platform, **không** cần authority |
 
 **Ngữ nghĩa status:**
 - **`Active`** — platform đang thu/chi bình thường; được hiển thị trong discover mặc định.
 - **`Paused`** — tạm dừng niêm yết (vd đang bảo trì/điều tra); custody vẫn tồn tại, nhưng discover lọc ra.
   Đảo ngược được (`Paused → Active`).
 - **`Retired`** — ngừng hẳn niêm yết; **trạng thái CUỐI, không revive** (U-TERMINAL ép on-chain: entry
-  Retired không spend/update được nữa → không Retired→Active). **KHÔNG xóa entry** (retire = đổi status
-  trong datum, KHÔNG spend-burn beacon). Beacon sống suốt vòng đời → lịch sử platform tra được, audit
-  không mất dấu.
+  Retired không `UpdateEntry` được nữa → không Retired→Active). Retire tự nó KHÔNG đốt beacon; hồ sơ `Retired`
+  còn hai đường: di trú (Migrate) hoặc đóng (Close).
+- **Đã đóng** — không phải một giá trị `status`: ô hồ sơ và beacon không còn trên chuỗi. Lịch sử tra bằng
+  lịch sử mint của asset `(beacon_policy, platform_id)`.
 
 > ⛔ **F7 (vá lần 2 — reconcile): `status` là NHÃN DISCOVERY, KHÔNG phải van chặn dòng tiền.** Registry
 > **KHÔNG gác custody on-chain** — `registry.ak` (UpdateEntry) chỉ ép U-* về ENTRY (identity/mutable/NFT/
@@ -220,14 +222,14 @@ thứ tự status **on-chain** (trước đây chỉ là chính sách authority 
 > ép `entry.status == Active`). Đánh đổi: thêm một reference input mỗi tx custody + ràng buộc vòng đời
 > custody↔registry. Hiện v1 **KHÔNG** làm — status thuần là nhãn niêm yết.
 
-> **Vì sao retire = status, KHÔNG burn beacon (first-principles):** burn beacon = mất bản ghi platform
-> từng tồn tại → đứt audit trail + một `platform_id` có thể bị tái cấp cho platform khác (lẫn lịch sử).
-> Giữ beacon + đặt `status=Retired` = supply NFT bất biến, lý luận an toàn đơn giản (cấm burn ở cả
-> `registry_beacon` else-fail lẫn `registry` U-MINT-0), `platform_id` không tái dùng. Đồng nhất triết lý
-> "no-burn" của LAMP/Treasury ở tầng registry.
+> **Vì sao đốt beacon khi đóng (chốt 2026-12-25).** Bản trước giữ beacon mãi, và mỗi hồ sơ `Retired` khoá
+> khoảng 2 ADA không ai lấy lại được. Đổi lại nó giữ hai thứ: dấu vết kiểm toán và việc `platform_id` không
+> tái cấp. Dấu vết vẫn còn vì giao dịch đúc, retire và đốt nằm trên chuỗi. Còn việc không tái cấp thì chuỗi
+> chưa từng ép: authority ký là đúc trùng được cả khi hồ sơ cũ còn sống (§3.2). Vậy khâu duyệt gác cả hai ca,
+> bằng cách tra lịch sử mint trước khi ký ([`../REGISTRATION-STANDARD.md`](../REGISTRATION-STANDARD.md) §5).
 
-**KHÔNG có cửa hủy-đăng-ký (un-register).** Registry chỉ tiến trạng thái (Active⇄Paused→Retired), không
-xóa. Đây là cố ý: một sổ niêm yết phải **chỉ thêm/đổi-trạng-thái**, không được rò bản ghi.
+**Không có cửa xoá một hồ sơ đang sống.** Đóng đòi `Retired`, mà `→ Retired` đòi cả authority lẫn platform.
+Authority không tự đóng được hồ sơ của ai, và platform không tự đóng được khi chưa qua Retire.
 
 ---
 
@@ -323,7 +325,7 @@ minh, và giới hạn** nằm ở [`Math-Spec.md`](./Math-Spec.md) — bản n�
 | **PK2** | Beacon-per-platform dưới một policy chung; discover = quét policy. KHÔNG sổ trung tâm. | Math §7 PK2 — T-INDEP |
 | **PK3** | Có kiểm duyệt: `registry_authority` ký mọi register/update. Gác **niêm yết**, KHÔNG gác **value**. | Math §7 PK3 — T-SEPARATE |
 | **PK4** | Định danh **SÁU** field bất biến (v2 thêm `beacon_policy`). Đổi = platform mới. | Math §7 PK4 — T-ID6 |
-| **PK5** | Rút niêm yết = đổi nhãn, KHÔNG đốt beacon. Beacon sống suốt đời. | Math §7 PK5 — T-SUPPLY |
+| **PK5** | Rút niêm yết = đổi nhãn. Beacon chỉ bị đốt khi platform đóng hồ sơ đã `Retired`, và ADA của ô về cổng quản trị. | Math §7 PK5 — T-SUPPLY, T-RETURN |
 | **PK6** | Mỗi platform một `governance_ref` RIÊNG — khuyến nghị tách quyền, không phải ràng buộc máy. | Math §7 PK6 |
 | **PK7** | Kho là nguồn chân lý cho `(cut_bps, accepted_assets)`; entry là bản sao niêm yết. | Math §7 PK7 |
 | **PK8** | Đăng ký buộc trỏ tới một kho **đang tồn tại** (R-BIND) — KHÔNG phải phép xác thực kho là thật. | Math §7 PK8, §14 L3 |

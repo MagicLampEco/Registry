@@ -11,6 +11,22 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
 
 ---
 
+## 2026-12-25 — đóng hồ sơ đã Retired: đốt beacon, trả ADA về cổng quản trị
+
+- **Đổi gì.**
+  - `registry` thêm nhánh `CloseEntry` (constr 2), sáu mã `C-RETIRED`, `C-GOV`, `C-SINGLE`, `C-NFT`, `C-BURN`, `C-RETURN`. Chỉ hồ sơ `Retired` đóng được, chỉ cần đồng thuận của `governance_ref`, không cần authority. Lovelace ròng vào `Script(governance_ref)` phải đủ toàn bộ lovelace của ô hồ sơ.
+  - `registry_beacon` thêm nhánh `BurnBeacon` (constr 1), mã `R-BURN`: đúng một token, đúng −1.
+  - PK5 đổi: trước đây cấm đốt beacon, nay beacon bị đốt khi đóng hồ sơ. `T-SUPPLY` viết lại, thêm `T-RETURN`.
+  - SDK thêm `planCloseEntry`. Đồng thuận bằng withdrawal thì người gọi phải khai `governanceSpendable: true`, thiếu thì ném `CLS-SPENDABLE`.
+  - Chuẩn đăng ký §5 thêm bước tra lịch sử mint của `(beacon_policy, platform_id)` trước khi ký.
+  - Tổng mã ràng buộc: 50 lên 57.
+- **Vì sao.** Mỗi hồ sơ `Retired` khoá khoảng 2 ADA không ai lấy lại được. Không đòi authority ở bước đóng, vì authority đã ký lúc Retire và mất khoá authority thì không được làm kẹt ADA của platform.
+- **Cái gì gãy.**
+  - Script hash cả hai validator đổi: `registry` `ebc8b8e9…` thành `554f2a74…`, `registry_beacon` (chưa áp tham số) `c8c78a56…` thành `1728b100…`. Chưa có bản triển khai chính thức nên không hồ sơ nào phải di trú.
+  - `RegistryRedeemer` và `RegistryBeaconRedeemer` thêm constructor ở cuối. Bộ giải mã chỉ biết hai nhánh cũ sẽ gặp constr lạ.
+  - Ai dựa vào "beacon còn sống thì `platform_id` chưa bị cấp lại" phải đổi cách kiểm: tên đã đóng không còn token, phải tra lịch sử mint.
+  - Quét ô đang sống không còn thấy hồ sơ đã đóng.
+
 ## 2026-12-25 — di trú chặn năm đích chết và nhận trường nối đuôi; tách con trỏ kho khỏi `governance_ref`
 
 - **Đổi gì.**

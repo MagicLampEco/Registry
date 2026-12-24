@@ -19,57 +19,74 @@ use aiken/builtin
 use aiken/collection/list
 use cardano/address.{Credential, Script, VerificationKey}
 use cardano/assets
-use cardano/transaction.{Input, Output, OutputReference, Transaction, placeholder}
-use magiclamp/registry/platform.{Active, MigrateEntry, Paused, PlatformEntry,
-  Retired, UpdateEntry}
-use registry
+use cardano/transaction.{
+  Input, Output, OutputReference, Transaction, placeholder,
+}
+use magiclamp/registry/platform.{
+  Active, CloseEntry, MigrateEntry, Paused, PlatformEntry, PlatformStatus,
+  Retired, UpdateEntry,
+}
 use magiclamp/registry/types.{AssetKey}
 use magiclamp/registry/util
+use registry
 
 // ── Hằng số test ──
-const beacon_policy: assets.PolicyId = #"b3acb3acb3acb3acb3acb3acb3acb3acb3acb3acb3acb3acb3acb3ac"
+const beacon_policy: assets.PolicyId =
+  #"b3acb3acb3acb3acb3acb3acb3acb3acb3acb3acb3acb3acb3acb3ac"
 
 const authority: ByteArray = #"a07a01"
 
 // script hash registry validator (param own_ref trỏ vào input ở đây).
-const reg_sh: ByteArray = #"4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f"
+const reg_sh: ByteArray =
+  #"4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f"
 
 // script hash registry validator MỚI (đích di trú).
-const new_reg_sh: ByteArray = #"7e777e777e777e777e777e777e777e777e777e777e777e777e777e77"
+const new_reg_sh: ByteArray =
+  #"7e777e777e777e777e777e777e777e777e777e777e777e777e777e77"
 
 // stake credential dùng dựng BIẾN THỂ STAKE của một script hash — cùng payment
 // credential, khác địa chỉ (U-ADDR / M-ADDR).
-const stake_sh: ByteArray = #"57a4e57a57a4e57a57a4e57a57a4e57a57a4e57a57a4e57a57a4e57a"
+const stake_sh: ByteArray =
+  #"57a4e57a57a4e57a57a4e57a57a4e57a57a4e57a57a4e57a57a4e57a"
 
 const platform_id: ByteArray = #"706b"
 
 const instance_id: ByteArray = #"abcd"
 
-const custody_hash: ByteArray = #"c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+const custody_hash: ByteArray =
+  #"c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
 
-const seed_policy: ByteArray = #"5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed"
+const seed_policy: ByteArray =
+  #"5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed"
 
-const governance_ref: ByteArray = #"99999999999999999999999999999999999999999999999999999999"
+const governance_ref: ByteArray =
+  #"99999999999999999999999999999999999999999999999999999999"
 
 // Cổng quản trị MỚI (đích bàn giao ở U-GOV2).
-const new_governance_ref: ByteArray = #"88888888888888888888888888888888888888888888888888888888"
+const new_governance_ref: ByteArray =
+  #"88888888888888888888888888888888888888888888888888888888"
 
-const lamp_policy: ByteArray = #"1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b"
+const lamp_policy: ByteArray =
+  #"1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b"
 
 const lamp_name: ByteArray = #"4c414d50"
 
 // governance_ref dài SAI (27 và 29 byte) — script hash Cardano luôn 28.
-const gov_27: ByteArray = #"999999999999999999999999999999999999999999999999999999"
+const gov_27: ByteArray =
+  #"999999999999999999999999999999999999999999999999999999"
 
 const gov_29: ByteArray =
   #"9999999999999999999999999999999999999999999999999999999999"
 
 // Khoá ký vận hành của app (`app_signer`): 28 byte = đúng hình dạng; 27 byte = sai.
-const app_signer_hash: ByteArray = #"abababababababababababababababababababababababababababab"
+const app_signer_hash: ByteArray =
+  #"abababababababababababababababababababababababababababab"
 
-const app_signer_hash_27: ByteArray = #"ababababababababababababababababababababababababababab"
+const app_signer_hash_27: ByteArray =
+  #"ababababababababababababababababababababababababababab"
 
-const app_signer_script_hash: ByteArray = #"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+const app_signer_script_hash: ByteArray =
+  #"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
 
 // Lời khai NỀN: bit 0 PhoenixKey · bit 1 MAGIC · bit 2 LampNet · bit 3 VeData.
 // 15 = bốn nền đủ; 7 = thiếu VeData (một lời khai KHÁC, vẫn hợp hình dạng).
@@ -78,19 +95,22 @@ const substrate_all_four: Int = 15
 const substrate_no_vedata: Int = 7
 
 fn accepted() -> List<AssetKey> {
-  [AssetKey { policy: #"", name: #"" }, AssetKey { policy: lamp_policy, name: lamp_name }]
+  [
+    AssetKey { policy: #"", name: #"" },
+    AssetKey { policy: lamp_policy, name: lamp_name },
+  ]
 }
 
 // Entry input (đã đăng ký, status Active, lược đồ v2).
 fn entry_in() -> PlatformEntry {
   PlatformEntry {
     spec_version: platform.spec_version_v2,
-    platform_id: platform_id,
-    instance_id: instance_id,
-    custody_hash: custody_hash,
-    seed_policy: seed_policy,
-    beacon_policy: beacon_policy,
-    governance_ref: governance_ref,
+    platform_id,
+    instance_id,
+    custody_hash,
+    seed_policy,
+    beacon_policy,
+    governance_ref,
     accepted_assets: accepted(),
     cut_bps: 1000,
     created_epoch: 5,
@@ -113,7 +133,10 @@ fn with_nft(name: ByteArray) -> assets.Value {
 
 // Input entry ở SCRIPT registry (mang beacon NFT + datum).
 fn reg_input(ref: OutputReference, name: ByteArray, e: PlatformEntry) -> Input {
-  util.mk_input(ref, util.mk_output(util.script_address(reg_sh), with_nft(name), e))
+  util.mk_input(
+    ref,
+    util.mk_output(util.script_address(reg_sh), with_nft(name), e),
+  )
 }
 
 // Output entry ở SCRIPT registry (mang beacon NFT + datum).
@@ -172,16 +195,16 @@ fn entry_half_shape() -> PlatformEntry {
 
 // Dựng tx cập nhật: inputs, outputs, mint, ký authority (extra_signatories).
 fn upd_tx(
-  inputs   : List<Input>,
-  outputs  : List<Output>,
-  mint     : assets.Value,
-  signers  : List<ByteArray>,
+  inputs: List<Input>,
+  outputs: List<Output>,
+  mint: assets.Value,
+  signers: List<ByteArray>,
 ) -> Transaction {
   Transaction {
     ..placeholder,
-    inputs: inputs,
-    outputs: outputs,
-    mint: mint,
+    inputs,
+    outputs,
+    mint,
     extra_signatories: signers,
   }
 }
@@ -191,10 +214,10 @@ fn run(datum: PlatformEntry, tx: Transaction) -> Bool {
 }
 
 fn run_migrate(
-  datum       : PlatformEntry,
-  dest        : ByteArray,
-  new_version : Int,
-  tx          : Transaction,
+  datum: PlatformEntry,
+  dest: ByteArray,
+  new_version: Int,
+  tx: Transaction,
 ) -> Bool {
   registry.registry.spend(
     authority,
@@ -275,7 +298,11 @@ test update_identity_tamper_beacon_policy() fail {
 test update_drop_beacon_nft() fail {
   let e_out = PlatformEntry { ..entry_in(), status: Paused }
   let out =
-    util.mk_output(util.script_address(reg_sh), assets.from_lovelace(2_000_000), e_out)
+    util.mk_output(
+      util.script_address(reg_sh),
+      assets.from_lovelace(2_000_000),
+      e_out,
+    )
   let tx =
     upd_tx(
       [reg_input(own_ref(), platform_id, entry_in())],
@@ -334,7 +361,12 @@ test update_double_entry() fail {
   let in1 = reg_input(own_ref(), platform_id, entry_in())
   let in2 = reg_input(util.mk_ref(1), platform_id, entry_in())
   let tx =
-    upd_tx([in1, in2], [reg_output(platform_id, e_out)], assets.zero, [authority])
+    upd_tx(
+      [in1, in2],
+      [reg_output(platform_id, e_out)],
+      assets.zero,
+      [authority],
+    )
   run(entry_in(), tx)
 }
 
@@ -490,7 +522,8 @@ test update_governance_ref_with_consent() {
   let tx =
     upd_tx(
       [
-        reg_input(own_ref(), platform_id, entry_in()), gov_input(),
+        reg_input(own_ref(), platform_id, entry_in()),
+        gov_input(),
         new_gov_input(),
       ],
       [reg_output(platform_id, e_out)],
@@ -525,7 +558,9 @@ test update_retire_wrong_governance() fail {
     util.mk_input(
       util.mk_ref(5),
       util.mk_output_no_datum(
-        util.script_address(#"11111111111111111111111111111111111111111111111111111111"),
+        util.script_address(
+          #"11111111111111111111111111111111111111111111111111111111",
+        ),
         assets.from_lovelace(2_000_000),
       ),
     )
@@ -564,7 +599,8 @@ test update_drain_lovelace() fail {
   let out =
     util.mk_output(
       util.script_address(reg_sh),
-      assets.from_lovelace(1_000_000) |> assets.add(beacon_policy, platform_id, 1),
+      assets.from_lovelace(1_000_000)
+        |> assets.add(beacon_policy, platform_id, 1),
       e_out,
     )
   let tx =
@@ -597,8 +633,7 @@ test update_drain_token() fail {
 // 13. MigrateEntry — đường di trú sang registry validator MỚI.
 // ════════════════════════════════════════════════════════════
 // 13a. Di trú một hồ sơ RETIRED (pass) — CHÍNH LÀ LỖ ĐANG VÁ: trước v2, hồ sơ Retired
-//      kẹt vĩnh viễn khi xoay quyền đăng ký, phá cam kết "beacon sống suốt đời, dấu vết
-//      kiểm toán không đứt".
+//      kẹt ở validator cũ khi xoay quyền đăng ký.
 test migrate_retired_ok() {
   let e_in = PlatformEntry { ..entry_in(), status: Retired }
   let e_out = PlatformEntry { ..e_in, spec_version: 3 }
@@ -709,7 +744,11 @@ test migrate_dest_is_self() fail {
 //     Chọn custody_hash (trỏ kho khác = platform khác).
 test migrate_identity_tamper() fail {
   let e_out =
-    PlatformEntry { ..entry_in(), spec_version: 3, custody_hash: #"deaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddead" }
+    PlatformEntry {
+      ..entry_in(),
+      spec_version: 3,
+      custody_hash: #"deaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddead",
+    }
   let tx =
     upd_tx(
       [reg_input(own_ref(), platform_id, entry_in()), gov_input()],
@@ -778,7 +817,8 @@ test migrate_drain_lovelace() fail {
   let out =
     util.mk_output(
       util.script_address(new_reg_sh),
-      assets.from_lovelace(1_000_000) |> assets.add(beacon_policy, platform_id, 1),
+      assets.from_lovelace(1_000_000)
+        |> assets.add(beacon_policy, platform_id, 1),
       e_out,
     )
   let tx =
@@ -972,11 +1012,12 @@ test migrate_cut_bps_out_of_range() fail {
 // 21. M-DEST 28 byte — đích di trú phải là script hash THẬT.
 //     PoC từng PASS: `poc_migrate_dest_hash_1_byte`. `is_at_script` chỉ so bytes ⇒ di trú
 //     tới #"00" là "hợp lệ" ⇒ beacon NFT + min-ADA bay tới địa chỉ script KHÔNG TỒN TẠI
-//     và KHÔNG THỂ tồn tại ⇒ mất beacon vĩnh viễn, phá PK5 "beacon sống suốt đời".
+//     và KHÔNG THỂ tồn tại ⇒ mất beacon và ADA vĩnh viễn.
 // ════════════════════════════════════════════════════════════
 test migrate_dest_hash_1_byte() fail {
   let e_out = PlatformEntry { ..entry_in(), spec_version: 3 }
-  let out = util.mk_output(util.script_address(#"00"), with_nft(platform_id), e_out)
+  let out =
+    util.mk_output(util.script_address(#"00"), with_nft(platform_id), e_out)
   let tx =
     upd_tx(
       [reg_input(own_ref(), platform_id, entry_in()), gov_input()],
@@ -1226,7 +1267,6 @@ test migrate_half_shape_clear_assets() fail {
   run_migrate(entry_in(), new_reg_sh, 3, tx)
 }
 
-
 // 23f'. Hồ sơ VÀO nửa vời được "chữa" thành CÓ KHO qua đường DI TRÚ (fail) — canh ĐÚNG
 //       M-SHAPE. Đối xứng bắt buộc với 23d': Migrate ghi được đúng những trường Update ghi
 //       được, nên hở một cửa là hở cả hai (bài học M-GOV2, registry.ak:124).
@@ -1251,8 +1291,8 @@ test migrate_shape_repair_from_half_shape_rejected() fail {
 // ════════════════════════════════════════════════════════════
 // 24a. Update ghi governance_ref = own_hash (fail). Đây là ca NGHIÊM TRỌNG: tx này chỉ
 //      cần authority ký + platform đồng thuận MỘT LẦN, và sau nó ô hồ sơ KHÔNG spend được
-//      bằng bất kỳ đường nào (Update lẫn Migrate đều chết ở S-GOVSELF trên datum VÀO)
-//      ⇒ beacon NFT + min-ADA khoá vĩnh viễn ⇒ phá PK5 "beacon sống suốt đời".
+//      bằng bất kỳ đường nào (Update, Migrate, Close đều chết ở S-GOVSELF trên datum VÀO)
+//      ⇒ beacon NFT + min-ADA khoá vĩnh viễn.
 //      ⚠ U-GOV2 KHÔNG bắt được ca này: entry input nằm ở Script(reg_sh) nên nó tự thoả
 //      "đồng thuận của ref mới" — đúng lý do phải có một dòng riêng cho own_hash.
 test update_gov_ref_to_own_hash_rejected() fail {
@@ -1281,7 +1321,8 @@ test migrate_gov_ref_to_new_registry_rejected() fail {
   let tx =
     upd_tx(
       [
-        reg_input(own_ref(), platform_id, entry_in()), gov_input(),
+        reg_input(own_ref(), platform_id, entry_in()),
+        gov_input(),
         script_input(8, new_reg_sh),
       ],
       [new_reg_output(platform_id, e_out)],
@@ -1320,7 +1361,11 @@ test migrate_gov_ref_change_ok() {
     }
   let tx =
     upd_tx(
-      [reg_input(own_ref(), platform_id, entry_in()), gov_input(), new_gov_input()],
+      [
+        reg_input(own_ref(), platform_id, entry_in()),
+        gov_input(),
+        new_gov_input(),
+      ],
       [new_reg_output(platform_id, e_out)],
       assets.zero,
       [authority],
@@ -1563,7 +1608,10 @@ test update_gov_ref_is_custody_hash_rejected() fail {
   let e_out = PlatformEntry { ..entry_gov_is_custody(), status: Retired }
   let tx =
     upd_tx(
-      [reg_input(own_ref(), platform_id, entry_gov_is_custody()), custody_input()],
+      [
+        reg_input(own_ref(), platform_id, entry_gov_is_custody()),
+        custody_input(),
+      ],
       [reg_output(platform_id, e_out)],
       assets.zero,
       [authority],
@@ -1577,7 +1625,10 @@ test migrate_gov_ref_is_custody_hash_rejected() fail {
   let e_out = PlatformEntry { ..entry_gov_is_custody(), spec_version: 3 }
   let tx =
     upd_tx(
-      [reg_input(own_ref(), platform_id, entry_gov_is_custody()), custody_input()],
+      [
+        reg_input(own_ref(), platform_id, entry_gov_is_custody()),
+        custody_input(),
+      ],
       [new_reg_output(platform_id, e_out)],
       assets.zero,
       [authority],
@@ -1835,10 +1886,7 @@ test update_app_signer_wrong_length_rejected() fail {
 //      biến thể của `Credential` đều hợp lệ.
 test update_app_signer_script_credential_ok() {
   let e_out =
-    PlatformEntry {
-      ..entry_in(),
-      app_signer: Script(app_signer_script_hash),
-    }
+    PlatformEntry { ..entry_in(), app_signer: Script(app_signer_script_hash) }
   let tx =
     upd_tx(
       [reg_input(own_ref(), platform_id, entry_in()), gov_input()],
@@ -1852,10 +1900,7 @@ test update_app_signer_script_credential_ok() {
 // 31c. Đổi `app_signer` mà CHỈ có chữ ký authority (fail) — thuộc nhóm đồng thuận.
 test update_app_signer_authority_only_rejected() fail {
   let e_out =
-    PlatformEntry {
-      ..entry_in(),
-      app_signer: Script(app_signer_script_hash),
-    }
+    PlatformEntry { ..entry_in(), app_signer: Script(app_signer_script_hash) }
   let tx =
     upd_tx(
       [reg_input(own_ref(), platform_id, entry_in())],
@@ -2072,7 +2117,8 @@ test revive_keeps_app_signer_by_governance_ok() {
 // ════════════════════════════════════════════════════════════
 fn migrate_to(dest: ByteArray) -> Bool {
   let e_out = PlatformEntry { ..entry_in(), spec_version: 3 }
-  let out = util.mk_output(util.script_address(dest), with_nft(platform_id), e_out)
+  let out =
+    util.mk_output(util.script_address(dest), with_nft(platform_id), e_out)
   let tx =
     upd_tx(
       [reg_input(own_ref(), platform_id, entry_in()), gov_input()],
@@ -2113,7 +2159,8 @@ fn migrate_with_handover(dest: ByteArray, app_signer_in: Credential) -> Bool {
       governance_ref: new_governance_ref,
       app_signer: VerificationKey(app_signer_hash),
     }
-  let out = util.mk_output(util.script_address(dest), with_nft(platform_id), e_out)
+  let out =
+    util.mk_output(util.script_address(dest), with_nft(platform_id), e_out)
   let tx =
     upd_tx(
       [reg_input(own_ref(), platform_id, e_in), gov_input(), new_gov_input()],
@@ -2152,7 +2199,11 @@ fn entry_fields(e: PlatformEntry) -> List<Data> {
 
 fn migrate_raw_datum(datum_out: Data) -> Bool {
   let out =
-    util.mk_output(util.script_address(new_reg_sh), with_nft(platform_id), datum_out)
+    util.mk_output(
+      util.script_address(new_reg_sh),
+      with_nft(platform_id),
+      datum_out,
+    )
   let tx =
     upd_tx(
       [reg_input(own_ref(), platform_id, entry_in()), gov_input()],
@@ -2189,7 +2240,8 @@ test migrate_wrong_constructor_rejected() fail {
 
 // 34d. Trường nối đuôi KHÔNG che được việc đổi định danh ở 13 trường đầu (M-ID).
 test migrate_appended_field_identity_tamper_rejected() fail {
-  let e_out = PlatformEntry { ..entry_in(), spec_version: 3, instance_id: #"ffff" }
+  let e_out =
+    PlatformEntry { ..entry_in(), spec_version: 3, instance_id: #"ffff" }
   migrate_raw_datum(
     builtin.constr_data(0, list.concat(entry_fields(e_out), [extra_field()])),
   )
@@ -2198,7 +2250,9 @@ test migrate_appended_field_identity_tamper_rejected() fail {
 // 34e. Trường CHÈN Ở ĐẦU (không phải nối đuôi) làm lệch vị trí → từ chối.
 test migrate_prepended_field_rejected() fail {
   let e_out = PlatformEntry { ..entry_in(), spec_version: 3 }
-  migrate_raw_datum(builtin.constr_data(0, [extra_field(), ..entry_fields(e_out)]))
+  migrate_raw_datum(
+    builtin.constr_data(0, [extra_field(), ..entry_fields(e_out)]),
+  )
 }
 
 // 34g. Có trường nối đuôi nhưng trường thứ 13 (app_signer) sai kiểu → từ chối.
@@ -2224,9 +2278,239 @@ test update_appended_field_rejected() fail {
   let tx =
     upd_tx(
       [reg_input(own_ref(), platform_id, entry_in())],
-      [util.mk_output(util.script_address(reg_sh), with_nft(platform_id), datum_out)],
+      [
+        util.mk_output(
+          util.script_address(reg_sh),
+          with_nft(platform_id),
+          datum_out,
+        ),
+      ],
       assets.zero,
       [authority],
     )
   run(entry_in(), tx)
+}
+
+// ════════════════════════════════════════════════════════════
+// 35. CloseEntry — hồ sơ Retired: đốt beacon, trả ADA về Script(governance_ref). Khuôn dưới
+//     là đường xuôi; mỗi bài bác đổi ĐÚNG MỘT thứ so với `close_retired_ok`.
+// ════════════════════════════════════════════════════════════
+// Ô cổng quản trị (input của `gov_input`) tái tạo với `lovelace` tuỳ ca.
+fn gov_return(lovelace: Int) -> Output {
+  util.mk_output_no_datum(
+    util.script_address(governance_ref),
+    assets.from_lovelace(lovelace),
+  )
+}
+
+fn gov_input_lovelace() -> Int {
+  assets.lovelace_of(gov_input().output.value)
+}
+
+fn close_burn() -> assets.Value {
+  assets.from_asset(beacon_policy, platform_id, -1)
+}
+
+fn retired_entry() -> PlatformEntry {
+  PlatformEntry { ..entry_in(), status: Retired }
+}
+
+fn run_close(e_in: PlatformEntry, tx: Transaction) -> Bool {
+  registry.registry.spend(authority, Some(e_in), CloseEntry, own_ref(), tx)
+}
+
+// Không chữ ký nào trong tx: C-GOV là cổng duy nhất, authority không cần có mặt.
+fn close_with(
+  e_in: PlatformEntry,
+  inputs: List<Input>,
+  outputs: List<Output>,
+  mint: assets.Value,
+) -> Bool {
+  run_close(e_in, upd_tx(inputs, outputs, mint, []))
+}
+
+fn close_status(s: PlatformStatus) -> Bool {
+  let e = PlatformEntry { ..entry_in(), status: s }
+  close_with(
+    e,
+    [reg_input(own_ref(), platform_id, e), gov_input()],
+    [gov_return(gov_input_lovelace() + 2_000_000)],
+    close_burn(),
+  )
+}
+
+fn close_outputs(outputs: List<Output>) -> Bool {
+  close_with(
+    retired_entry(),
+    [reg_input(own_ref(), platform_id, retired_entry()), gov_input()],
+    outputs,
+    close_burn(),
+  )
+}
+
+fn close_mint(mint: assets.Value) -> Bool {
+  close_with(
+    retired_entry(),
+    [reg_input(own_ref(), platform_id, retired_entry()), gov_input()],
+    [gov_return(gov_input_lovelace() + 2_000_000)],
+    mint,
+  )
+}
+
+test close_retired_ok() {
+  close_status(Retired)
+}
+
+test close_active_rejected() fail {
+  close_status(Active)
+}
+
+test close_paused_rejected() fail {
+  close_status(Paused)
+}
+
+// Trả bằng một ô RIÊNG, ô cổng quản trị tái tạo nguyên giá trị: tổng ròng như nhau.
+test close_return_in_separate_output_ok() {
+  close_outputs([gov_return(gov_input_lovelace()), gov_return(2_000_000)])
+}
+
+// Cổng đồng thuận bằng withdrawal: không input nào ở cổng, ròng = ô trả.
+fn close_by_withdrawal(returned: Int) -> Bool {
+  let tx =
+    upd_tx(
+      [reg_input(own_ref(), platform_id, retired_entry())],
+      [gov_return(returned)],
+      close_burn(),
+      [],
+    )
+  run_close(
+    retired_entry(),
+    Transaction { ..tx, withdrawals: [Pair(Script(governance_ref), 0)] },
+  )
+}
+
+test close_by_withdrawal_ok() {
+  close_by_withdrawal(2_000_000)
+}
+
+test close_return_short_one_lovelace_rejected() fail {
+  close_by_withdrawal(1_999_999)
+}
+
+// C-GOV: chữ ký authority MỘT MÌNH không đóng được hồ sơ của platform.
+test close_authority_only_rejected() fail {
+  run_close(
+    retired_entry(),
+    upd_tx(
+      [reg_input(own_ref(), platform_id, retired_entry())],
+      [gov_return(2_000_000)],
+      close_burn(),
+      [authority],
+    ),
+  )
+}
+
+// C-RETURN tính RÒNG: ô cổng quản trị tái tạo nguyên giá trị (≥ 2 ADA) KHÔNG thay được khoản
+// trả. Bỏ vế "ra − vào" thì bài này qua và ADA của hồ sơ về túi người dựng tx.
+test close_governance_continuation_is_not_return_rejected() fail {
+  let rich_gov =
+    util.mk_input(
+      util.mk_ref(9),
+      util.mk_output_no_datum(
+        util.script_address(governance_ref),
+        assets.from_lovelace(5_000_000),
+      ),
+    )
+  close_with(
+    retired_entry(),
+    [reg_input(own_ref(), platform_id, retired_entry()), rich_gov],
+    [gov_return(5_000_000)],
+    close_burn(),
+  )
+}
+
+test close_return_to_wallet_rejected() fail {
+  close_outputs(
+    [
+      gov_return(gov_input_lovelace()),
+      util.mk_output_no_datum(
+        util.vk_address(authority),
+        assets.from_lovelace(2_000_000),
+      ),
+    ],
+  )
+}
+
+test close_without_burn_rejected() fail {
+  close_mint(assets.zero)
+}
+
+test close_mint_instead_of_burn_rejected() fail {
+  close_mint(assets.from_asset(beacon_policy, platform_id, 1))
+}
+
+test close_burn_other_platform_id_rejected() fail {
+  close_mint(assets.from_asset(beacon_policy, #"706c", -1))
+}
+
+// Đốt kèm một beacon THỨ HAI: hai hồ sơ đóng chung một khoản trả.
+test close_burn_second_token_rejected() fail {
+  close_mint(close_burn() |> assets.add(beacon_policy, #"706c", -1))
+}
+
+test close_with_foreign_mint_rejected() fail {
+  close_mint(close_burn() |> assets.add(lamp_policy, lamp_name, 1))
+}
+
+// Ô vào không mang beacon của nó (ô rác ai đó gửi tới địa chỉ registry).
+test close_input_without_beacon_rejected() fail {
+  close_with(
+    retired_entry(),
+    [reg_input(own_ref(), #"706c", retired_entry()), gov_input()],
+    [gov_return(gov_input_lovelace() + 2_000_000)],
+    close_burn(),
+  )
+}
+
+test close_two_entries_rejected() fail {
+  close_with(
+    retired_entry(),
+    [
+      reg_input(own_ref(), platform_id, retired_entry()),
+      reg_input(util.mk_ref(7), #"706c", retired_entry()),
+      gov_input(),
+    ],
+    [gov_return(gov_input_lovelace() + 4_000_000)],
+    close_burn(),
+  )
+}
+
+// Đóng mà để lại một ô ở địa chỉ registry: hồ sơ ma không beacon.
+test close_leaves_registry_output_rejected() fail {
+  close_outputs(
+    [
+      gov_return(gov_input_lovelace() + 2_000_000),
+      util.mk_output(
+        util.script_address(reg_sh),
+        assets.from_lovelace(2_000_000),
+        retired_entry(),
+      ),
+    ],
+  )
+}
+
+// Đốt beacon ở hai nhánh kia vẫn bị cấm (U-MINT-0 / M-MINT-0), kể cả với hồ sơ Retired.
+test migrate_with_burn_rejected() fail {
+  let e_out = PlatformEntry { ..retired_entry(), spec_version: 3 }
+  run_migrate(
+    retired_entry(),
+    new_reg_sh,
+    3,
+    upd_tx(
+      [reg_input(own_ref(), platform_id, retired_entry()), gov_input()],
+      [new_reg_output(platform_id, e_out)],
+      close_burn(),
+      [authority],
+    ),
+  )
 }

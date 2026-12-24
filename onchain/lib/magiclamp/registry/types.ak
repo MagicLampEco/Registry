@@ -14,6 +14,6 @@
 /// Asset được nhận (đa thuê bao). Chỉ dùng (policy, name).
 /// ADA: policy = #"" , name = #"".
 pub type AssetKey {
-  policy : ByteArray,
-  name   : ByteArray,
+  policy: ByteArray,
+  name: ByteArray,
 }

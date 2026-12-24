@@ -130,7 +130,13 @@ R-BIND     ∃ r ∈ tx.reference_inputs : quantity(val(r), e.seed_policy, e.ins
                                        ∧ r.address = Script(e.custody_hash)
 ```
 
-Mọi mục đích khác (kể cả **đốt**) → `fail` (`registry_beacon.ak:202-204`).
+**`BurnBeacon`** (constr 1):
+
+```
+R-BURN     tokens(tx.mint, P_b) = { t ↦ −1 }  với đúng một t
+```
+
+Mọi mục đích khác → `fail`.
 
 ### 5.2 `UpdateEntry` (chi tiêu — `registry(A)`, constr 0)
 
@@ -172,6 +178,21 @@ M-VALUE    như U-VALUE
 
 **KHÔNG** ép `U-TERMINAL` ở nhánh này — cố ý, xem T-MIGRATE.
 
+### 5.4 `CloseEntry` (chi tiêu — constr 2)
+
+Ký hiệu `G = e_in.governance_ref`, `ℓ(X)` là tổng lovelace của tập ô `X`.
+
+```
+C-RETIRED  σ(e_in) = Retired
+C-GOV      governance_consented(tx, G)
+C-SINGLE   đúng 1 input ở Script(H_reg) ∧ 0 output ở Script(H_reg)
+C-NFT      quantity(val(in), e_in.beacon_policy, pid) = 1
+C-BURN     tx.mint = { (e_in.beacon_policy, pid) ↦ −1 }
+C-RETURN   ℓ(outputs @ Script(G)) − ℓ(inputs @ Script(G)) ≥ ℓ(in)
+```
+
+**KHÔNG** đòi `A` ký: `A` đã ký ở bước `→ Retired` (U-SIG).
+
 ---
 
 ## §6. Tính chất cần chứng minh
@@ -183,7 +204,8 @@ M-VALUE    như U-VALUE
 | T-CUSTODY | Sổ không giữ giá trị ngoài beacon NFT + ADA tối thiểu | PK1 |
 | T-INDEP | Hai đăng ký khác `pid` không tranh chấp UTxO nào | PK2 |
 | T-ID6 | Sáu trường định danh bất biến trên **mọi** đường chi tiêu | PK4 |
-| T-SUPPLY | Cung beacon đơn điệu không giảm (không có đường đốt) | PK5 |
+| T-SUPPLY | Cung beacon chỉ giảm khi đóng một hồ sơ `Retired` có đồng thuận của platform | PK5 |
+| T-RETURN | Đóng hồ sơ trả đủ lovelace của ô về cổng quản trị | PK5 |
 | T-CONSENT | Thay đổi không đảo ngược được đòi cả A lẫn G | PK9 mở rộng |
 | T-MIGRATE | Di trú bảo toàn định danh + trạng thái, và mở được cho `Retired` | PK5, PK9 |
 | T-SEPARATE | A không chi được giá trị; G không niêm yết được | PK3 |
@@ -249,7 +271,7 @@ R-SIG đòi `A`. ∎
 > `Id = (platform_id, instance_id, custody_hash, seed_policy, beacon_policy, created_epoch)`.
 
 *Chứng minh.* U-ID và M-ID cùng gọi `platform.identity_preserved`, hàm này so đúng sáu trường
-(`platform.ak`). Không có nhánh redeemer thứ ba. ∎
+(`platform.ak`). Nhánh redeemer còn lại, `CloseEntry`, không sinh `e_out` (C-SINGLE). ∎
 
 **Vì sao thêm `beacon_policy` vào bộ định danh (v2).** `registry` v2 đọc `beacon_policy` từ **datum**
 thay vì từ tham số validator. Nếu trường này đổi được thì U-NFT/M-NFT bị dắt mũi: kẻ chi tiêu khai
@@ -259,16 +281,32 @@ khoá nó **mãi** về sau. Hai ràng buộc này phải đi cùng nhau — thi
 `spec_version` **không** thuộc `Id`: nó bất biến ở nhánh Update (U-VER) và **tăng nghiêm ngặt** ở
 nhánh Migrate (M-VER).
 
-### PK5 — Rút niêm yết = đổi nhãn, KHÔNG đốt
+### PK5 — Rút niêm yết = đổi nhãn; đốt beacon chỉ khi đóng hồ sơ đã rút
 
-> **T-SUPPLY.** Với mọi `pid`, tổng cung asset `(P_b, pid)` là hàm **không giảm** theo thời gian.
+> **T-SUPPLY.** Xét beacon `(P_b, pid)` nằm trong một ô hồ sơ ở registry thuộc họ validator này. Giao dịch
+> làm giảm cung của nó đúng 1 khi và chỉ khi nó qua nhánh `CloseEntry` với `σ(e_in) = Retired` và
+> `governance_consented(tx, G)`.
 
-*Chứng minh.* Đốt đòi `tx.mint` âm ở policy `P_b` ⇒ chạy `registry_beacon`. Nhánh duy nhất được
-định nghĩa là `Mint` với `RegisterPlatform`, và R-MINT-1 ép `tokens(tx.mint, P_b) = { pid ↦ 1 }`
-(lượng dương). Mọi mục đích khác rơi vào `else(_) { fail }` (`registry_beacon.ak:202-204`). Thêm
-nữa U-MINT-0 và M-MINT-0 cấm mint/đốt trong lúc chi tiêu. Vậy không có đường giảm cung. ∎
+*Chứng minh.* R-OUT-1 đặt beacon vào ô ở `Script(H_reg)`; U-NFT và M-NFT giữ nó trong ô hồ sơ qua mọi
+`UpdateEntry`/`MigrateEntry`. Vậy đốt beacon buộc phải tiêu ô hồ sơ, tức chạy `registry.spend`. U-MINT-0
+và M-MINT-0 đòi `tx.mint = ∅`, nên hai nhánh đó không đốt được. Còn `CloseEntry`: C-BURN ép lượng đúng −1
+của đúng asset, C-RETIRED và C-GOV cho hai điều kiện. Chiều ngược: `CloseEntry` qua thì C-BURN đúng. ∎
 
-*Hệ quả:* dấu vết kiểm toán không đứt; một `pid` đã cấp không bao giờ trống chỗ để cấp lại.
+*Phạm vi.* Định lý dừng ở registry thuộc họ này. Hồ sơ di trú sang một validator khác (đích lạ, M-DEST chỉ
+loại năm hash) thì validator đó quyết việc đốt, vì R-BURN không kiểm ô bị tiêu nằm ở đâu.
+
+> **T-RETURN.** Mọi giao dịch `CloseEntry` qua được làm số dư lovelace ở `Script(G)` tăng ít nhất `ℓ(in)`.
+
+*Chứng minh.* C-RETURN là đúng phát biểu đó, và `G ≠ H_reg` (S-GOVSELF) nên ô hồ sơ không bị tính vào
+`ℓ(inputs @ Script(G))`. C-SINGLE cho đúng một ô hồ sơ mỗi giao dịch, nên không có khoản trả nào được hai
+hồ sơ cùng dùng. ∎
+
+T-RETURN nói ADA **về tới** cổng, không nói cổng **tiêu được** nó: validator không thấy `Script(G)` có
+nhánh `spend` hay không.
+
+*Hệ quả.* Dấu vết kiểm toán nằm ở lịch sử giao dịch (đúc, retire, đốt), không ở một ô còn sống. Một `pid`
+đã đóng có cung 0 và `A` đúc lại được, nên tính duy nhất theo thời gian là việc của khâu duyệt, cùng chỗ với
+P-UNIQUE (§14 L1).
 
 ### PK6 — Mỗi platform một `governance_ref` riêng (khuyến nghị)
 
@@ -320,7 +358,8 @@ M-STATUS, M-VER; đích khác là M-DEST. ∎
 
 **Lỗ mà nhánh này vá.** Trước v2 không có đường di trú: datum không có trường phiên bản, redeemer
 không có nhánh, và output bị ép về đúng script hash cũ. Xoay quyền đăng ký ⇒ mọi hồ sơ `Retired`
-**kẹt vĩnh viễn**, phá thẳng cam kết PK5 "beacon sống suốt đời, dấu vết kiểm toán không đứt".
+**kẹt** ở validator cũ. `CloseEntry` (§5.4) nay cho hồ sơ `Retired` một đường ra khác, nhưng đóng là mất hồ
+sơ; di trú vẫn là đường duy nhất giữ hồ sơ khi đổi validator.
 
 ### PK10 — `status` là NHÃN NIÊM YẾT, KHÔNG phải van khoá tiền
 
@@ -429,12 +468,12 @@ nào ra đời ở chỗ không quét tới), U-ADDR là cửa sửa, M-ADDR là
 
 | Đại lượng | Bất biến | Ràng buộc ép |
 |---|---|---|
-| cung `(P_b, pid)` | không giảm; tăng ≤ 1 mỗi giao dịch | R-MINT-1, `else fail`, U-MINT-0, M-MINT-0 |
+| cung `(P_b, pid)` | +1 ở `Register`, −1 ở `Close`, hằng ở Update/Migrate | R-MINT-1, R-BURN, C-BURN, U-MINT-0, M-MINT-0 |
 | `\|tokens(tx.mint, P_b)\|` | = 1 tại `Register` | R-MINT-1 |
 | `\|policies(tx.mint)\|` | = 1 tại `Register` | R-MINT-2 |
 | `cut_bps` | 0 ≤ cut_bps ≤ 10000 | R-WF, U-MUT |
 | `val_nat` của ô hồ sơ | hằng | R-VALUE, U-VALUE, M-VALUE |
-| `lovelace` của ô hồ sơ | không giảm | U-VALUE, M-VALUE |
+| `lovelace` của ô hồ sơ | không giảm cho tới khi đóng; đóng thì về cổng quản trị | U-VALUE, M-VALUE, C-RETURN |
 | `spec_version` | hằng ở Update, tăng nghiêm ngặt ở Migrate | U-VER, M-VER |
 | `Id(e)` | hằng suốt đời hồ sơ | R-* (đặt) + U-ID + M-ID |
 
@@ -990,10 +1029,10 @@ tách sẵn hai thứ đó ("kiểm được ≠ không sửa được"); chỗ 
    đốt" có lợi nhuận dương với **mọi** tham số, và chặn được bằng đúng ba thứ — biên nhận do bên
    **không hưởng lợi** ký, thách thức có phát hiện thật, cổng danh tính cho node. Không thứ nào
    trong ba là một trường datum. Bản đồ do chính bên hưởng lợi khai, đặt lên chuỗi, chỉ làm **lời
-   khai sai thành bất biến** — và tốn ADA vĩnh viễn: ở N=100 cặp, min-ADA ô hồ sơ ước lượng ~29 ADA
+   khai sai thành bất biến** — và giữ ADA suốt thời gian hồ sơ còn niêm yết: ở N=100 cặp, min-ADA ô hồ sơ ước lượng ~29 ADA
    so với ~1,5–2 ADA hôm nay, khoá cứng vì `value_not_drained` (`util.ak:263-267`) chỉ cho lovelace
    **tăng**. Thêm thread từng cái một là O(N²) ExUnit, và vượt trần kích thước tx thì hồ sơ **không
-   spend được nữa** — gạch chết mang theo beacon, phá thẳng PK5.
+   spend được nữa** — gạch chết mang theo beacon và ADA.
 3. **Không validator nào ở LAMP đọc entry này để quyết đích chi** (đo 2026-08-30):
    `LAMP/Distribution/onchain/validators/claim_account.ak:117` dùng `tx.reference_inputs` để lấy
    beacon **của Distribution**, không phải entry Registry; đích chi là `util.vk_address(t_owner)`

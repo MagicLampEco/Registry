@@ -1416,6 +1416,22 @@ nào để đem ra soi. Nên:
 - Từ chối theo **R3** phải nêu **dòng khai nào** sai và **bằng chứng nào** cho thấy nó sai. Từ chối
   không nêu được hai thứ đó thì không phải một quyết định R3.
 
+### Tra tên trước khi ký
+
+Ở bước (2), trước khi ký mint beacon, người giữ quyền đăng ký tra **lịch sử mint** của asset
+`(beacon_policy, platform_id)`: `asset_history` của Koios, hoặc `/assets/{asset}/history` của Blockfrost.
+
+- Chưa từng đúc: ký được.
+- Đang có một beacon sống, hoặc từng đúc rồi đốt (hồ sơ cũ đã đóng): **không ký**. Tên đó đã có hồ sơ.
+- Không tra được (cổng lỗi, chưa đồng bộ): **không ký**. Không đo được thì không phải là "chưa từng đúc".
+
+Đây không phải mã từ chối thứ tư. Tệp hồ sơ của một platform đã đóng **ở lại** `Registrations/`, nên ai khai
+lại tên đó thì trùng khít với nó và rơi vào **R1**. Bước tra này bắt ca tệp cũ bị xoá hoặc chưa từng được
+gộp: thấy lịch sử mint mà không có tệp thì dựng lại tệp trước, rồi R1 áp như thường.
+
+Tra dưới **mọi** `beacon_policy` mà sổ từng dùng: đổi bản validator là đổi policy, còn tên thì vẫn là tên đó.
+Quét ô đang sống (`discoverPlatforms`) không thay được bước này, vì hồ sơ đã đóng không còn ô nào.
+
 ### Hồ sơ bị từ chối thì **tệp** đi đâu
 
 Chuẩn bản trước không nói, và chỗ không nói ấy có hậu quả đo được: bộ chấm quét **mọi** `.md` trong
@@ -1439,7 +1455,11 @@ mã từ chối (R1/R2/R3), ngày, và câu giải thích đã trả cho bên n�
 - **Sáu trường còn lại đổi được**: `status`, `governance_ref`, `accepted_assets`, `cut_bps`,
   `substrate_flags`, `app_signer`.
 - **Vòng đời một chiều**: `Active ⇄ Paused → Retired`. `Retired` là trạng thái cuối, không hồi sinh.
-  Entry không bao giờ bị xoá — lịch sử luôn tra được.
+  Hồ sơ `Retired` ở lại sổ cho tới khi platform đóng nó.
+- **Đóng hồ sơ lấy lại ADA.** Platform tự đóng hồ sơ đã `Retired` bằng đồng thuận quản trị của mình, không
+  cần quyền đăng ký ký. Beacon bị đốt, toàn bộ lovelace của ô về `Script(governance_ref)`. Hai điều phải
+  biết trước: cổng quản trị phải có nhánh **chi tiêu**, vì cổng chỉ nhận withdrawal thì ADA về đó nằm chết và
+  chuỗi không chặn; và tên đã đóng không cấp lại. Lịch sử vẫn tra được qua lịch sử mint của asset.
 - ⚠️ **Trạng thái là nhãn niêm yết, không phải van khoá tiền.** Đặt `Paused` hay `Retired` **không**
   dừng dòng thu/chi ở kho — kho vẫn vận hành qua cổng quản trị riêng của nó. Ai hiểu "Retired = quỹ
   đã đóng" là hiểu sai (`Specs/CONTRACT.md` bất biến PK10).
@@ -1467,14 +1487,15 @@ bên cùng ký.**
 | `substrate_flags` | quyền đăng ký **và** đồng thuận quản trị | đây là **lời khai** mà bên thứ ba dựa vào để tin platform; để ngoài nhóm thì một chữ ký sửa được lời khai của người khác |
 | `app_signer` | quyền đăng ký **và** đồng thuận quản trị | khoá mà validator ngoài đòi chữ ký theo để gắn lượt Engage vào app; để ngoài nhóm thì một chữ ký sửa được người được ký thay app |
 | di trú sang bản registry mới | quyền đăng ký **và** đồng thuận quản trị | di trú là đưa hồ sơ ra khỏi quyền tài phán của validator hiện tại |
+| đóng hồ sơ đã `Retired` | đồng thuận quản trị — **đủ** | quyền đăng ký đã ký ở bước `→ Retired`; ADA trong ô là của platform, không được kẹt vì thiếu một chữ ký của bên khác |
 
 **Đồng thuận quản trị** thể hiện on-chain bằng một trong hai cách, nhận cả hai để không ép platform
 theo đúng một kiểu tích hợp: giao dịch **chi tiêu một input** ở `Script(governance_ref)`, hoặc mang
 một **withdrawal** từ `Script(governance_ref)`.
 
 **Đường di trú.** Bản v1 không có: datum không có trường phiên bản, redeemer không có nhánh di trú,
-và validator ép output nằm ở chính script hash cũ — nên hồ sơ đã `Retired` sẽ **kẹt vĩnh viễn** khi
-xoay quyền đăng ký, phá thẳng cam kết "beacon sống suốt đời, dấu vết kiểm toán không đứt". Bản v2 có
+và validator ép output nằm ở chính script hash cũ — nên hồ sơ đã `Retired` sẽ **kẹt** khi
+xoay quyền đăng ký. Bản v2 có
 `spec_version` trong datum và nhánh `MigrateEntry`, và nhánh đó **cố ý không** áp ràng buộc trạng thái
 cuối — hồ sơ `Retired` phải di trú được. Nhánh này không đổi được `status`; nếu đổi được thì nó thành
 một đường `Retire` trá hình.
@@ -1510,7 +1531,7 @@ không lấy từ sổ này. Thiết kế nào đặt trọng lượng an toàn 
 |---|---|---|
 | Quyền đăng ký | Đang là **một khoá đơn**, chưa phải multisig hay DAO | Một khoá rò là chiếm được tên. Phải chuyển thành nhiều chữ ký trước khi lên mainnet. Đây cũng là đường đóng nốt giới hạn "Pause lặp" ở §6. |
 | **Hai thẩm quyền khác nhau** | "Quyền đăng ký" thực ra là hai: quyền gộp thay đổi vào repo này (bước 0) và khoá ký `registry_authority` on-chain (bước 2). Lộ trình nhiều chữ ký hiện chỉ nói tới cái thứ hai. | Cả hai đều phải siết trước mainnet. Một hồ sơ được gộp vào repo là bằng chứng xã hội "đã đăng ký vào hệ", dùng thuyết phục người dùng ngoài, dù chưa từng có beacon nào trên chuỗi. |
-| Tính duy nhất `platform_id` | Bảo đảm bằng **kỷ luật ký**, không bằng mật mã | Bên định tuyến phí phải tự kiểm trùng, không được tin sổ một cách mù quáng. |
+| Tính duy nhất `platform_id` | Bảo đảm bằng **kỷ luật ký**, không bằng mật mã. Gồm cả tên của hồ sơ đã đóng: beacon đã đốt nên chuỗi cho đúc lại (§5, *Tra tên trước khi ký*). | Bên định tuyến phí phải tự kiểm trùng, không được tin sổ một cách mù quáng. |
 | Neo biên nhận thu phí | Chưa neo on-chain | Không được dùng số liệu thu phí tự khai để cấp uy tín hay quyền biểu quyết — xem hạng `EV-0` ở §3. |
 | Tính duy nhất một-người-một-DID | Mức người và cả mức thiết bị đều **chưa ép**. Dẫn chứng, từng điểm `[NEEDS-EVIDENCE]`, kết luận tách theo mạng và phép đo ngày 2026-08-04 chỉ ghi ở §2.1, mục *Một người = một DID*; ô này không chép lại để hai bản không lệch nhau. Chủ dự án đã chốt "một người = một DID" là **yêu cầu cứng** (2026-08-06). Hình dạng tầng personhood: `PhoenixKey-Knowme-Math.md` §4.2 @ `ca13914` — một **tập mệnh đề** (`Attestation` có `kind` + `family`), không phải một thang số; cổng năng lực `can(d, c, τ)` hỏng-đóng, không nhánh mặc định. Hai bất biến ở đó quyết trực tiếp dòng này: **I-KNOW-17** — năng lực nhạy đòi mệnh đề từ **≥ 2 family**, đếm family chứ không đếm mệnh đề; và **I-KNOW-19** — tạo DID **không** đòi mệnh đề nào, năng lực mới bị khoá. Cũng ở đó (§4.2.4): mở khoá bằng sinh trắc trên máy thuộc family `PossessionDevice`, **không** phải bằng chứng thân thể, và mẫu sinh trắc **không so chéo máy**. Hệ quả cho dòng này: chưa family nào ở §4.2 phát biểu "một người chỉ có một DID trên toàn cầu", và §4.2.7 ghi rõ family `Embodiment` hôm nay **chưa nhà nào cấp được**. ⚠ Bản trước của ô này chép tập `{ did-chain, hardware-rooted-key, person-in-jurisdiction(…) }` từ một thư trao đổi 2026-08-14 — tập đó **đã bị §4.2 thay**, đừng chép lại. | Đừng dựng cơ chế chống Sybil dựa trên "hai DID phân biệt" — một máy ký chéo cho chính nó bằng script được. Rào kinh tế đỡ được **một phần**, không phải tất cả — đọc kỹ ranh giới này. Ràng buộc: phần thưởng phát ra mỗi epoch phải bị chặn trên bởi một phần **nhỏ hơn 1** của lượng MAGIC thực bị tiêu cùng epoch, phần dư về Treasury. Nó làm kẻ **tự tạo cầu giả** để farm luôn lỗ, kể cả khi tạo được vô hạn DID. Nhưng nó **im lặng** trước đường thứ hai: **không đốt gì cả, chỉ khai CUNG để lấy phần của lượng người khác đã đốt** — đường đó có lợi nhuận dương với mọi tỉ phần và mọi hệ số, và chỉ chặn được bằng biên nhận do bên **không hưởng lợi** ký, thách thức có phát hiện thật, và cổng DID cho node. Chứng minh và phản ví dụ: [`bench/DOI-CHIEU.md`](bench/DOI-CHIEU.md) §1. |
 | **Xếp hạng khám phá** | Whitepaper §8 bước 3 hứa *"thứ hạng tính theo **số người thật độc lập đã dùng**"*. Mệnh đề đó **chưa hiện thực được** vì nó cần đúng tầng personhood ở dòng trên. | Đây là chỗ **tiền không thay được danh tính**: rào kinh tế làm kẻ farm lỗ tiền, nhưng không làm thứ hạng đúng. Một bên chịu lỗ vẫn mua được thứ hạng. Mọi thứ hạng công bố trước khi có personhood đều theo một trục khác với trục đã hứa. |
