@@ -35,7 +35,7 @@
 // đợt sửa này vừa gỡ khỏi bảy chỗ khác.
 //
 //   U-SINGLE · C-SINGLE (registry.ak) — tx chỉ được chi tiêu ĐÚNG MỘT ô hồ sơ.
-//   U-MINT-0 (registry.ak:186) · M-MINT-0 (registry.ak:296) — `assets.is_zero(tx.mint)`.
+//   U-MINT-0 (registry.ak) · M-MINT-0 (registry.ak) — `assets.is_zero(tx.mint)`.
 //     Cả bốn đếm input / output / mint CỦA GIAO DỊCH. Mọi hàm trong tệp này là hàm THUẦN trả
 //     một `plan` (datum + value + redeemer + người phải ký) cho MỘT ô; nó không dựng giao dịch
 //     và không nhìn thấy giao dịch. Bốn ràng buộc này được NÓI RA trong `summary` để bên lắp
@@ -192,7 +192,7 @@ export function entryWellFormed(e: PlatformEntry): boolean {
 // `governance_ref` KHÔNG được là hash của chính validator registry: ô hồ sơ đang chi tiêu
 // luôn nằm ở Script(own_hash), nên `governance_consented` (quét tx.inputs tìm input ở
 // Script(governance_ref)) sẽ thành hằng True vĩnh viễn ⇒ authority một mình Retire / đổi
-// cut_bps / di trú được. Nguồn: registry_beacon.ak:133 (R-GOVSELF), registry.ak:174 (S-GOVSELF).
+// cut_bps / di trú được. Nguồn: registry_beacon.ak (R-GOVSELF), registry.ak (S-GOVSELF).
 
 export function governanceRefNotSelf(e: PlatformEntry, registryHash: string): boolean {
   return normHex(e.governance_ref) !== normHex(registryHash);
@@ -501,7 +501,7 @@ export interface RegisterPlan {
   requiredSigner: string;
   /**
    * UTxO kho tx PHẢI readFrom (R-BIND). `undefined` với hồ sơ KHÔNG KHO — hạng đó không có
-   * kho để đối chiếu, và on-chain cũng bỏ R-BIND cho nó (registry_beacon.ak:183-197).
+   * kho để đối chiếu, và on-chain cũng bỏ R-BIND cho nó (registry_beacon.ak).
    */
   custodyRef?: CustodyRef;
   /** Hạng hình dạng của hồ sơ — `false` = KHÔNG KHO. */
@@ -520,7 +520,7 @@ export interface RegisterParams {
    *
    * Thay cho hai tham số rời `beaconPolicy` + `registryHash?` của bản trước. `registryHash`
    * từng là TUỲ CHỌN, nên gương R-GOVSELF chỉ chạy khi bên gọi nhớ truyền — trong khi ràng
-   * buộc on-chain (registry_beacon.ak:133) là VÔ ĐIỀU KIỆN. Gói làm một bộ thì không còn
+   * buộc on-chain (R-GOVSELF @ registry_beacon.ak) là VÔ ĐIỀU KIỆN. Gói làm một bộ thì không còn
    * "quên một tham số" nữa: thiếu là `tsc` đỏ.
    */
   scripts: RegistryScripts;
@@ -550,7 +550,7 @@ export interface RegisterParams {
    */
   timeBucketWindow: TimeBucketWindow;
   /**
-   * R-GOVLIVE (registry_beacon.ak:138-165) — BẮT BUỘC, không phải tuỳ chọn.
+   * R-GOVLIVE (registry_beacon.ak) — BẮT BUỘC, không phải tuỳ chọn.
    *
    * Cổng quản trị của chính platform phải CHẠY THẬT ngay trong tx đăng ký: tx chi tiêu một
    * input ở `Script(governance_ref)`, HOẶC mang một withdrawal từ `Script(governance_ref)`.
@@ -673,7 +673,7 @@ export function planRegister(params: RegisterParams): RegisterPlan {
       + "Nửa vời bị từ chối ở CẢ hai phía",
     );
   }
-  // R-GOVSELF: cổng đồng thuận KHÔNG được là chính registry. VÔ ĐIỀU KIỆN (registry_beacon.ak:133)
+  // R-GOVSELF: cổng đồng thuận KHÔNG được là chính registry. VÔ ĐIỀU KIỆN (registry_beacon.ak)
   // — bản trước chỉ kiểm khi bên gọi nhớ truyền `registryHash`.
   if (!governanceRefNotSelf(entry, scripts.registryHash)) {
     throw new Error(
@@ -690,7 +690,7 @@ export function planRegister(params: RegisterParams): RegisterPlan {
       + `khoá ký này không bao giờ ký được`,
     );
   }
-  // R-GOVLIVE: cổng quản trị phải CHẠY THẬT trong chính tx đăng ký (registry_beacon.ak:165).
+  // R-GOVLIVE: cổng quản trị phải CHẠY THẬT trong chính tx đăng ký (registry_beacon.ak).
   const govKind = governanceConsentKind(params.governanceProof, entry.governance_ref);
   if (govKind === null) {
     throw new Error(
@@ -704,7 +704,7 @@ export function planRegister(params: RegisterParams): RegisterPlan {
   }
 
   // R-BIND: CHỈ ÁP CHO HỒ SƠ CÓ KHO — hạng KHÔNG KHO có ba trường đó rỗng, không có gì để
-  // đối chiếu (gương registry_beacon.ak:183-197).
+  // đối chiếu (gương registry_beacon.ak).
   const custodial = shapeCustodial(entry);
   if (custodial) {
     if (!custodyUtxo) {
@@ -749,7 +749,7 @@ export function planRegister(params: RegisterParams): RegisterPlan {
         + `(rút 0 lovelace là đủ — withdrawal không đụng tx.mint)`,
     `R-MINT-2:      tx đăng ký chỉ được mang ĐÚNG MỘT policy mint (beacon). Cổng quản trị mà `
       + `nhánh đồng thuận CẦN mint/burn thì KHÔNG đăng ký được — đổi sang withdraw-0 hoặc một `
-      + `nhánh spend không-mint (registry_beacon.ak:147-165)`,
+      + `nhánh spend không-mint (R-GOVLIVE @ registry_beacon.ak)`,
   ].join("\n");
 
   return {
@@ -794,7 +794,7 @@ export interface UpdateOptions {
   governanceConsent?: boolean;
   /**
    * Bằng chứng ĐẦY ĐỦ theo script hash (gương `util.governance_consented`). Bắt buộc khi tx
-   * đổi `governance_ref` — U-GOV2 (registry.ak:257-265) đòi CẢ ref cũ LẪN ref mới chạy thật
+   * đổi `governance_ref` — U-GOV2 (registry.ak) đòi CẢ ref cũ LẪN ref mới chạy thật
    * trong chính tx bàn giao. Cấp cùng `governanceConsent` cũng được: hai nguồn hợp lại cho
    * ref CŨ, còn ref MỚI chỉ nhận từ đây.
    */
@@ -831,7 +831,7 @@ export interface UpdatePlan {
    */
   governanceConsentRefs: string[];
   /**
-   * U-REVIVE (registry.ak:228-243): hồi sinh THUẦN TUÝ = Paused → Active và MỌI trường khác
+   * U-REVIVE (registry.ak): hồi sinh THUẦN TUÝ = Paused → Active và MỌI trường khác
    * y hệt. Ca duy nhất mà chữ ký `registry_authority` KHÔNG bắt buộc — đồng thuận quản trị
    * của chính platform cũng đủ, để authority không biến `Paused` thành gỡ vĩnh viễn bằng
    * cách đơn giản là không bao giờ ký lại. TRUE ⇒ `requiredSigner` là MỘT trong hai đường,
@@ -965,7 +965,7 @@ export function planUpdateEntry(
   }
 
   // S-GOVSELF: cổng đồng thuận không được là chính registry (áp cho CẢ HAI nhánh spend).
-  // VÔ ĐIỀU KIỆN (registry.ak:174) — bản trước chỉ kiểm khi có `opts.ownRegistryHash`.
+  // VÔ ĐIỀU KIỆN (S-GOVSELF @ registry.ak) — bản trước chỉ kiểm khi có `opts.ownRegistryHash`.
   if (!governanceRefNotSelf(entryIn, scripts.registryHash)) {
     throw new Error(
       `UPD-GOVSELF: entryIn.governance_ref (${normHex(entryIn.governance_ref)}) == own_hash — `
@@ -1022,7 +1022,7 @@ export function planUpdateEntry(
       + "cut_bps∈[0,10000]) hoặc KHÔNG KHO (accepted_assets rỗng, cut_bps=0). Nửa vời bị cấm",
     );
   }
-  // U-GOVSELF-OUT (registry.ak:212): nửa còn lại của S-GOVSELF, nay đã CÓ trên chuỗi.
+  // U-GOVSELF-OUT (registry.ak): nửa còn lại của S-GOVSELF, nay đã CÓ trên chuỗi.
   // `mutableFieldsValid` chỉ ép ĐỘ DÀI 28 mà own_hash dài đúng 28 ⇒ thiếu dòng này thì một tx
   // hợp lệ (authority ký + platform đồng thuận một lần) ghi được `governance_ref = own_hash`
   // và ô hồ sơ KHOÁ VĨNH VIỄN. Builder NÉM, không cảnh báo: validator từ chối thẳng.
@@ -1031,7 +1031,7 @@ export function planUpdateEntry(
       `UPD-GOVSELF-OUT: cập nhật này ghi entryOut.governance_ref == own_hash `
       + `(${normHex(scripts.registryHash)}) — cổng đồng thuận tự thoả vĩnh viễn, và hồ sơ KẸT: `
       + `mọi lần chi tiêu SAU đều chết ở S-GOVSELF (cả Update lẫn Migrate). Validator đã chặn `
-      + `tại registry.ak:212 — đổi giá trị này trước khi ký`,
+      + `tại U-GOVSELF-OUT (registry.ak) — đổi giá trị này trước khi ký`,
     );
   }
   // U-SIGNSELF-OUT (#48): app_signer ra không được là Script(own_hash).
@@ -1041,7 +1041,7 @@ export function planUpdateEntry(
       + `withdraw, khoá ký này không bao giờ ký được`,
     );
   }
-  // U-SHAPE: KHÔNG đổi hạng có-kho ↔ không-kho (registry.ak:218). Đổi hạng = đổi bản chất
+  // U-SHAPE: KHÔNG đổi hạng có-kho ↔ không-kho (registry.ak). Đổi hạng = đổi bản chất
   // dịch vụ ⇒ phải đăng ký mới. (U-ID đã khoá ba trường custody nên chỉ còn đường đổi qua
   // accepted_assets/cut_bps — U-MUT bắt phần lớn, dòng này khoá phần còn lại và nói rõ lý do.)
   if (shapeCustodial(entryIn) !== shapeCustodial(entryOut)) {
@@ -1062,7 +1062,7 @@ export function planUpdateEntry(
       + "authority chỉ đủ cho Active ↔ Paused (gỡ niêm yết — đảo ngược được)",
     );
   }
-  // U-GOV2 (registry.ak:257-265): ĐỔI governance_ref = BÀN GIAO HAI CHIỀU. Ref CŨ đã bị U-GOV
+  // U-GOV2 (registry.ak): ĐỔI governance_ref = BÀN GIAO HAI CHIỀU. Ref CŨ đã bị U-GOV
   // đòi ở trên; dòng này đòi thêm ref MỚI phải CHẠY ĐƯỢC ngay trong chính tx bàn giao. Không
   // có nó, "đồng thuận quản trị" của MỌI việc sau đó treo vào một hash chưa ai chứng minh là
   // script sống — ép 28 byte là guard cú pháp, không phải bằng chứng tồn tại.
@@ -1093,7 +1093,7 @@ export function planUpdateEntry(
   // `PlatformEntry` mà quên chỗ này thì `tsc` KHÔNG kêu, không bài kiểm cũ nào đỏ, và điều kiện
   // chỉ LỎNG ra — tức một hồi sinh KÈM đổi trường mới được gọi là "thuần tuý", nên đi lọt mà
   // không cần chữ ký authority. On-chain đã ăn đúng lỗi này một lần rồi vá bằng phép so CẢ BẢN
-  // GHI: `entry_out == PlatformEntry { ..entry_in, status: Active }` (registry.ak:252-256).
+  // GHI: `entry_out == PlatformEntry { ..entry_in, status: Active }` (registry.ak).
   // Bản off-chain nay gương đúng hình dạng đó — dựng bản ghi ĐÍCH rồi so mọi khoá, nên trường
   // thứ 14 thêm sau này TỰ ĐỘNG vào luật, không ai phải nhớ.
   const reviveTarget: PlatformEntry = { ...normEntry(entryIn), status: "Active" };
@@ -1117,7 +1117,7 @@ export function planUpdateEntry(
       : `Authority:   ${normHex(registryAuthority)} (phải ký)`,
     `Đồng thuận quản trị: ${needsGovernanceConsent ? "BẮT BUỘC (thay đổi không đảo ngược được)" : "không cần (đảo ngược được)"}`,
     `U-MINT-0:    giao dịch cập nhật KHÔNG được mint hay burn BẤT CỨ GÌ `
-      + `(assets.is_zero(tx.mint), registry.ak:186). Luật ở đây CHẶT HƠN ở cửa đăng ký: `
+      + `(assets.is_zero(tx.mint), U-MINT-0 @ registry.ak). Luật ở đây CHẶT HƠN ở cửa đăng ký: `
       + `R-MINT-2 còn cho tx đăng ký mang đúng MỘT policy (beacon), nhánh này cấm sạch. `
       + `Cổng quản trị mà nhánh đồng thuận CẦN mint/burn thì KHÔNG dùng được ở đây — `
       + `đổi sang withdraw-0 hoặc một nhánh spend không-mint`,
@@ -1182,7 +1182,7 @@ export interface MigrateParams {
   newGovernanceRef?: string;
   /**
    * Bằng chứng theo script hash (gương `util.governance_consented`). Bắt buộc khi
-   * `newGovernanceRef` khác ref cũ — M-GOV2 (registry.ak:316-323).
+   * `newGovernanceRef` khác ref cũ — M-GOV2 (registry.ak).
    */
   governanceProof?: GovernanceProof;
   /**
@@ -1227,7 +1227,7 @@ export function planMigrateEntry(params: MigrateParams): MigratePlan {
   const ownHash = normHex(scripts.registryHash);
   const newHash = normHex(newRegistryHash);
 
-  // S-GOVSELF: cổng đồng thuận không được là chính registry đang giữ hồ sơ (registry.ak:174 —
+  // S-GOVSELF: cổng đồng thuận không được là chính registry đang giữ hồ sơ (registry.ak —
   // ép TRƯỚC khi rẽ nhánh, nên áp cả ở đường di trú).
   if (!governanceRefNotSelf(entryIn, ownHash)) {
     throw new Error(
@@ -1237,7 +1237,7 @@ export function planMigrateEntry(params: MigrateParams): MigratePlan {
   }
   // M-DEST: đích phải là SCRIPT HASH THẬT (ĐÚNG 28 byte) và KHÁC chính mình. Thiếu ràng buộc
   // 28 byte thì di trú tới #"00" là "hợp lệ" ⇒ beacon NFT + min-ADA bay tới một địa chỉ script
-  // KHÔNG TỒN TẠI và KHÔNG THỂ tồn tại ⇒ mất beacon vĩnh viễn (registry.ak:270).
+  // KHÔNG TỒN TẠI và KHÔNG THỂ tồn tại ⇒ mất beacon vĩnh viễn (registry.ak).
   if (!isScriptHash28(newHash)) {
     throw new Error(
       `MIG-DEST: new_registry_hash (${newHash || "(rỗng)"}) không phải script hash 28 byte — `
@@ -1303,7 +1303,7 @@ export function planMigrateEntry(params: MigrateParams): MigratePlan {
   if (!identityPreserved(entryIn, entryOut)) {
     throw new Error("MIG-ID: sáu trường định danh bị đổi khi di trú — cấm");
   }
-  // M-MUT: datum ĐÍCH vẫn hợp lệ (registry.ak:306). Thiếu dòng này, nhánh CỨU tự ghi ra hồ sơ
+  // M-MUT: datum ĐÍCH vẫn hợp lệ (registry.ak). Thiếu dòng này, nhánh CỨU tự ghi ra hồ sơ
   // khoá chết ở registry mới (governance_ref rác / cut_bps ngoài dải / hình dạng nửa vời) —
   // tức nhánh cứu tạo lại đúng cái nó sinh ra để cứu.
   if (!mutableFieldsValid(entryOut)) {
@@ -1312,7 +1312,7 @@ export function planMigrateEntry(params: MigrateParams): MigratePlan {
       + "ĐÚNG MỘT hạng hình dạng — CÓ KHO hoặc KHÔNG KHO, không nửa vời)",
     );
   }
-  // M-GOVSELF-OUT (registry.ak:314-315) — hai biến thể, nay đã CÓ trên chuỗi, builder NÉM.
+  // M-GOVSELF-OUT (registry.ak) — hai biến thể, nay đã CÓ trên chuỗi, builder NÉM.
   //  · == new_registry_hash ⇒ hồ sơ BRICK NGAY khi tới registry mới (validator mới mang cùng
   //    ràng buộc S-GOVSELF trên datum VÀO).
   //  · == own_hash ⇒ không brick, nhưng "đồng thuận" về sau chỉ còn nghĩa "có ai đó tiêu một
@@ -1321,14 +1321,14 @@ export function planMigrateEntry(params: MigrateParams): MigratePlan {
     throw new Error(
       `MIG-GOVSELF-DEST: entryOut.governance_ref == registry hash ĐÍCH (${newHash}) — ở registry `
       + `mới, S-GOVSELF từ chối MỌI lần chi tiêu ⇒ beacon kẹt vĩnh viễn. Validator đã chặn tại `
-      + `registry.ak:314 — đổi governance_ref trước khi di trú`,
+      + `M-GOVSELF-OUT (registry.ak) — đổi governance_ref trước khi di trú`,
     );
   }
   if (normHex(entryOut.governance_ref) === ownHash) {
     throw new Error(
       `MIG-GOVSELF-OWN: entryOut.governance_ref == registry hash CŨ (${ownHash}) — không brick, `
       + `nhưng "đồng thuận quản trị" của hồ sơ về sau chỉ còn nghĩa "có ai đó tiêu một ô hồ sơ `
-      + `bất kỳ ở registry cũ", tức thủ tục rỗng. Validator đã chặn tại registry.ak:315`,
+      + `bất kỳ ở registry cũ", tức thủ tục rỗng. Validator đã chặn tại M-GOVSELF-OUT (registry.ak)`,
     );
   }
   // M-SIGNSELF-OUT (#48): app_signer đích không được là Script của registry MỚI lẫn CŨ.
@@ -1338,7 +1338,7 @@ export function planMigrateEntry(params: MigrateParams): MigratePlan {
       + `không có nhánh withdraw, khoá ký này không bao giờ ký được`,
     );
   }
-  // M-GOV2 (registry.ak:316-323): đổi governance_ref khi di trú = BÀN GIAO HAI CHIỀU, cùng
+  // M-GOV2 (registry.ak): đổi governance_ref khi di trú = BÀN GIAO HAI CHIỀU, cùng
   // luật với U-GOV2. M-GOV trên kia đã đòi ref CŨ; đây đòi thêm ref MỚI chạy được ngay trong
   // tx di trú. Thiếu nó, Migrate là cửa sau đi vòng qua đúng U-GOV2.
   const governanceHandover =
@@ -1353,7 +1353,7 @@ export function planMigrateEntry(params: MigrateParams): MigratePlan {
       + `thêm — bỏ trống newGovernanceRef`,
     );
   }
-  // M-SHAPE: không đổi hạng có-kho ↔ không-kho (registry.ak:324).
+  // M-SHAPE: không đổi hạng có-kho ↔ không-kho (registry.ak).
   if (shapeCustodial(entryIn) !== shapeCustodial(entryOut)) {
     throw new Error("MIG-SHAPE: di trú đổi hạng hình dạng — cấm");
   }
@@ -1380,7 +1380,7 @@ export function planMigrateEntry(params: MigrateParams): MigratePlan {
     `Authority:     ${normHex(registryAuthority)} (phải ký)`,
     `Đồng thuận quản trị: BẮT BUỘC (M-GOV)`,
     `M-MINT-0:      giao dịch di trú KHÔNG được mint hay burn BẤT CỨ GÌ `
-      + `(assets.is_zero(tx.mint), registry.ak:296). Luật ở đây CHẶT HƠN ở cửa đăng ký: `
+      + `(assets.is_zero(tx.mint), M-MINT-0 @ registry.ak). Luật ở đây CHẶT HƠN ở cửa đăng ký: `
       + `R-MINT-2 còn cho tx đăng ký mang đúng MỘT policy (beacon), nhánh này cấm sạch. `
       + `Cổng quản trị mà nhánh đồng thuận CẦN mint/burn thì KHÔNG dùng được ở đây — `
       + `đổi sang withdraw-0 hoặc một nhánh spend không-mint`,

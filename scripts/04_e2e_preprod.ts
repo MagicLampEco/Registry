@@ -1106,10 +1106,14 @@ async function main(): Promise<void> {
         .collectFrom([secondUtxo3]).attach.SpendingValidator(secondScript)
         .pay.ToAddress(secondAddr, { lovelace: (secondUtxo3.assets.lovelace ?? 0n) + lovelaceB }).addSignerKey(secondPkh);
     });
-  await closeAttack("A-C11", "Đốt bằng redeemer đăng ký thay cho BurnBeacon", [X], "registry_beacon.mint R-MINT-1 (`qty == 1`)",
-    () => closeTx({ ...closeB(), burnRedeemer: registerPlatformRedeemerToCbor() }));
+  await closeAttack("A-C11", "Đốt bằng redeemer đăng ký thay cho BurnBeacon, authority của policy cũng ký", [A, X], "registry_beacon.mint R-MINT-1 (`qty == 1`)",
+    // Authority phải ký, nếu không `R-SIG` trượt trước và `R-MINT-1` không được chạy tới.
+    () => closeTx({ ...closeB(), burnRedeemer: registerPlatformRedeemerToCbor(), signer: authPkh }));
   await probe({ id: "A-C12", title: "Đúc lậu một beacon qua nhánh BurnBeacon, authority cũng ký", builder: "lucid trực tiếp",
-    signers: [A, X], expect: "reject", checkpoint: "registry_beacon.mint R-BURN (`qty == -1`)" },
+    signers: [A, X], expect: "reject",
+    // Token vừa đúc luôn nằm ở một ô ra nên vế này trượt trước `qty == -1`; vế lượng do bài
+    // `burn_redeemer_cannot_mint_rejected` canh.
+    checkpoint: "registry_beacon.mint R-BURN (không ô ra nào còn mang beacon)" },
     () => lucid.newTx().mintAssets({ [otherUnit]: 1n }, burnBeaconRedeemerToCbor()).attach.MintingPolicy(beaconMint)
       .pay.ToAddress(walletAddr, { [otherUnit]: 1n }).addSignerKey(authPkh).addSignerKey(secondPkh));
 
