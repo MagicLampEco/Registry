@@ -4,7 +4,8 @@
 //      output ở ví thường (fail); entry.platform_id ≠ NFT name (fail);
 //      beacon_policy khai sai (fail); spec_version ≠ 2 (fail); ô hồ sơ mang token lạ
 //      (fail); created_epoch ngoài cửa sổ hiệu lực / range không gọn 1 epoch (fail);
-//      entry KHÔNG well-formed các kiểu (fail); burn (mint âm) (fail); R-BIND (fail).
+//      entry KHÔNG well-formed các kiểu (fail); R-BIND (fail);
+//      nhánh BurnBeacon: đốt đúng 1 (pass), đốt sai lượng / đúc qua nhánh đốt (fail).
 //
 // Phong cách mirror custody_seed_test.ak: mint test + self-ref NFT, placeholder tx,
 // authority vkh đặt trong extra_signatories.
@@ -14,41 +15,51 @@ use aiken/interval.{Finite, Interval, IntervalBound}
 use cardano/address.{Credential, Script, VerificationKey}
 use cardano/assets
 use cardano/transaction.{Input, Output, Transaction, ValidityRange, placeholder}
-use magiclamp/registry/platform.{Active, Paused, PlatformEntry, RegisterPlatform}
-use registry_beacon
+use magiclamp/registry/platform.{
+  Active, BurnBeacon, Paused, PlatformEntry, RegisterPlatform,
+}
 use magiclamp/registry/types.{AssetKey}
 use magiclamp/registry/util
+use registry_beacon
 
 // ── Hằng số test ──
-const beacon_policy: assets.PolicyId = #"b3acb3acb3acb3acb3acb3acb3acb3acb3acb3acb3acb3acb3acb3ac"
+const beacon_policy: assets.PolicyId =
+  #"b3acb3acb3acb3acb3acb3acb3acb3acb3acb3acb3acb3acb3acb3ac"
 
 // registry_authority (committee→DAO) — vkh ký mỗi đăng ký.
 const authority: ByteArray = #"a07a01"
 
 // script hash registry validator (entry UTxO PHẢI sống ở đây — R-OUT-1 v2).
-const reg_sh: ByteArray = #"4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f"
+const reg_sh: ByteArray =
+  #"4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f4e6f"
 
 // stake credential dùng dựng BIẾN THỂ STAKE của `reg_sh` — cùng payment credential,
 // khác địa chỉ (R-ADDR).
-const stake_sh: ByteArray = #"57a4e57a57a4e57a57a4e57a57a4e57a57a4e57a57a4e57a57a4e57a"
+const stake_sh: ByteArray =
+  #"57a4e57a57a4e57a57a4e57a57a4e57a57a4e57a57a4e57a57a4e57a"
 
 const platform_id: ByteArray = #"706b"
 
 const instance_id: ByteArray = #"abcd"
 
-const custody_hash: ByteArray = #"c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+const custody_hash: ByteArray =
+  #"c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
 
-const seed_policy: ByteArray = #"5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed"
+const seed_policy: ByteArray =
+  #"5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed"
 
-const governance_ref: ByteArray = #"99999999999999999999999999999999999999999999999999999999"
+const governance_ref: ByteArray =
+  #"99999999999999999999999999999999999999999999999999999999"
 
-const lamp_policy: ByteArray = #"1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b"
+const lamp_policy: ByteArray =
+  #"1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b1a3b"
 
 // Policy id ĐÚNG 28 byte nhưng KHÁC policy beacon thật. Cần một giá trị đúng độ dài để
 // cô lập R-POLICY khỏi R-WF: R-WF ép `beacon_policy` dài 28 byte, nên một giá trị ngắn
 // (vd #"dead") chết ở R-WF chứ không ở R-POLICY — bài khi đó mang tên một chốt mà canh
 // một chốt khác.
-const fake_beacon_policy: ByteArray = #"facefacefacefacefacefacefacefacefacefacefacefacefaceface"
+const fake_beacon_policy: ByteArray =
+  #"facefacefacefacefacefacefacefacefacefacefacefacefaceface"
 
 const lamp_name: ByteArray = #"4c414d50"
 
@@ -57,14 +68,18 @@ const lamp_name: ByteArray = #"4c414d50"
 const reg_epoch: Int = 5
 
 // Khoá ký vận hành của app (`app_signer`): 28 byte = đúng hình dạng; 27 byte = sai.
-const app_signer_hash: ByteArray = #"abababababababababababababababababababababababababababab"
+const app_signer_hash: ByteArray =
+  #"abababababababababababababababababababababababababababab"
 
-const app_signer_hash_27: ByteArray = #"ababababababababababababababababababababababababababab"
+const app_signer_hash_27: ByteArray =
+  #"ababababababababababababababababababababababababababab"
 
-const app_signer_script_hash: ByteArray = #"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+const app_signer_script_hash: ByteArray =
+  #"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
 
 // governance_ref dài SAI (27 và 29 byte) — script hash Cardano luôn 28.
-const gov_27: ByteArray = #"999999999999999999999999999999999999999999999999999999"
+const gov_27: ByteArray =
+  #"999999999999999999999999999999999999999999999999999999"
 
 const gov_29: ByteArray =
   #"9999999999999999999999999999999999999999999999999999999999"
@@ -73,7 +88,10 @@ const gov_29: ByteArray =
 const substrate_all_four: Int = 15
 
 fn accepted() -> List<AssetKey> {
-  [AssetKey { policy: #"", name: #"" }, AssetKey { policy: lamp_policy, name: lamp_name }]
+  [
+    AssetKey { policy: #"", name: #"" },
+    AssetKey { policy: lamp_policy, name: lamp_name },
+  ]
 }
 
 // Entry well-formed mặc định (happy): spec_version v2, platform_id == NFT name,
@@ -82,12 +100,12 @@ fn accepted() -> List<AssetKey> {
 fn entry() -> PlatformEntry {
   PlatformEntry {
     spec_version: platform.spec_version_v2,
-    platform_id: platform_id,
-    instance_id: instance_id,
-    custody_hash: custody_hash,
-    seed_policy: seed_policy,
-    beacon_policy: beacon_policy,
-    governance_ref: governance_ref,
+    platform_id,
+    instance_id,
+    custody_hash,
+    seed_policy,
+    beacon_policy,
+    governance_ref,
     accepted_assets: accepted(),
     cut_bps: 1000,
     created_epoch: reg_epoch,
@@ -101,7 +119,10 @@ fn entry() -> PlatformEntry {
 // validity_range GỌN trong ô e (lower = e*ms, upper = (e+1)*ms − 1, CẢ HAI bao gồm) —
 // đúng quy ước get_time_bucket_bounded.
 fn bucket_range(e: Int) -> ValidityRange {
-  interval.between(e * util.ms_per_time_bucket, ( e + 1 ) * util.ms_per_time_bucket - 1)
+  interval.between(
+    e * util.ms_per_time_bucket,
+    ( e + 1 ) * util.ms_per_time_bucket - 1,
+  )
 }
 
 // validity_range với biên trên LOẠI TRỪ tại mốc `hi` — đúng cách ledger mã hoá
@@ -132,7 +153,10 @@ fn entry_output(name: ByteArray, e: PlatformEntry) -> Output {
 // (sp, iid) qty 1. Custody phải seed TRƯỚC đăng ký (onboard 2 bước).
 fn custody_ref(sh: ByteArray, sp: ByteArray, iid: ByteArray) -> Input {
   let value = assets.from_lovelace(2_000_000) |> assets.add(sp, iid, 1)
-  util.mk_input(util.mk_ref(9), util.mk_output_no_datum(util.script_address(sh), value))
+  util.mk_input(
+    util.mk_ref(9),
+    util.mk_output_no_datum(util.script_address(sh), value),
+  )
 }
 
 // Reference custody hợp lệ cho entry mặc định: Script(custody_hash) mang (seed_policy, instance_id).
@@ -157,40 +181,40 @@ fn gov_input() -> Input {
 // Dựng tx đăng ký: mint NFT, outputs, reference custody, ký authority, validity_range
 // GỌN trong epoch đăng ký mặc định, kèm input chứng minh cổng quản trị chạy.
 fn reg_tx(
-  mint    : assets.Value,
-  outputs : List<Output>,
-  refs    : List<Input>,
-  signers : List<ByteArray>,
+  mint: assets.Value,
+  outputs: List<Output>,
+  refs: List<Input>,
+  signers: List<ByteArray>,
 ) -> Transaction {
   reg_tx_in_range(mint, outputs, refs, signers, bucket_range(reg_epoch))
 }
 
 // Bản có kiểm soát validity_range (dùng cho các ca R-EPOCH).
 fn reg_tx_in_range(
-  mint    : assets.Value,
-  outputs : List<Output>,
-  refs    : List<Input>,
-  signers : List<ByteArray>,
-  range   : ValidityRange,
+  mint: assets.Value,
+  outputs: List<Output>,
+  refs: List<Input>,
+  signers: List<ByteArray>,
+  range: ValidityRange,
 ) -> Transaction {
   reg_tx_full(mint, outputs, refs, signers, range, [gov_input()])
 }
 
 // Bản có kiểm soát CẢ tx.inputs (dùng cho các ca R-GOVLIVE).
 fn reg_tx_full(
-  mint    : assets.Value,
-  outputs : List<Output>,
-  refs    : List<Input>,
-  signers : List<ByteArray>,
-  range   : ValidityRange,
-  inputs  : List<Input>,
+  mint: assets.Value,
+  outputs: List<Output>,
+  refs: List<Input>,
+  signers: List<ByteArray>,
+  range: ValidityRange,
+  inputs: List<Input>,
 ) -> Transaction {
   Transaction {
     ..placeholder,
-    inputs: inputs,
-    outputs: outputs,
+    inputs,
+    outputs,
     reference_inputs: refs,
-    mint: mint,
+    mint,
     extra_signatories: signers,
     validity_range: range,
   }
@@ -198,7 +222,11 @@ fn reg_tx_full(
 
 fn run(tx: Transaction) -> Bool {
   registry_beacon.registry_beacon.mint(
-    authority, reg_sh, RegisterPlatform, beacon_policy, tx,
+    authority,
+    reg_sh,
+    RegisterPlatform,
+    beacon_policy,
+    tx,
   )
 }
 
@@ -243,7 +271,8 @@ test register_no_authority_sig() fail {
 // ════════════════════════════════════════════════════════════
 test register_mint_two() fail {
   // output mang đủ 2 NFT để qua R-OUT-1 (count==1) → cô lập nguyên nhân = qty.
-  let value = assets.from_lovelace(2_000_000) |> assets.add(beacon_policy, platform_id, 2)
+  let value =
+    assets.from_lovelace(2_000_000) |> assets.add(beacon_policy, platform_id, 2)
   let out = util.mk_output(util.script_address(reg_sh), value, entry())
   let tx = reg_tx(beacon_mint(platform_id, 2), [out], [], [authority])
   run(tx)
@@ -253,7 +282,8 @@ test register_mint_two() fail {
 // 4. MINT 2 ASSET NAME CÙNG POLICY (fail) — dict.size > 1 (R-MINT-1).
 // ════════════════════════════════════════════════════════════
 test register_mint_two_names() fail {
-  let mint = beacon_mint(platform_id, 1) |> assets.add(beacon_policy, #"ffff", 1)
+  let mint =
+    beacon_mint(platform_id, 1) |> assets.add(beacon_policy, #"ffff", 1)
   let tx = reg_tx(mint, [entry_output(platform_id, entry())], [], [authority])
   run(tx)
 }
@@ -266,7 +296,13 @@ test register_mint_two_names() fail {
 //     registry.ak không có quyền tài phán (không U-SIG, không U-ID, không U-NFT).
 test register_output_foreign_script() fail {
   let foreign =
-    util.mk_output(util.script_address(#"beefbeefbeefbeefbeefbeefbeefbeefbeefbeefbeefbeefbeefbeef"), with_nft(platform_id), entry())
+    util.mk_output(
+      util.script_address(
+        #"beefbeefbeefbeefbeefbeefbeefbeefbeefbeefbeefbeefbeefbeef",
+      ),
+      with_nft(platform_id),
+      entry(),
+    )
   let tx =
     reg_tx(
       beacon_mint(platform_id, 1),
@@ -385,8 +421,7 @@ test register_spec_version_wrong() fail {
 // 6d. R-VALUE — ô hồ sơ mang thêm TOKEN LẠ (fail).
 // ════════════════════════════════════════════════════════════
 test register_output_extra_token() fail {
-  let value =
-    with_nft(platform_id) |> assets.add(#"f0f0", #"00", 7)
+  let value = with_nft(platform_id) |> assets.add(#"f0f0", #"00", 7)
   let out = util.mk_output(util.script_address(reg_sh), value, entry())
   let tx =
     reg_tx(beacon_mint(platform_id, 1), [out], [custody_ref_ok()], [authority])
@@ -475,62 +510,110 @@ test register_epoch_other_epoch_ok() {
 // 7a. instance_id rỗng.
 test register_not_wellformed_instance_empty() fail {
   let e = PlatformEntry { ..entry(), instance_id: #"" }
-  let tx = reg_tx(beacon_mint(platform_id, 1), [entry_output(platform_id, e)], [], [authority])
+  let tx =
+    reg_tx(
+      beacon_mint(platform_id, 1),
+      [entry_output(platform_id, e)],
+      [],
+      [authority],
+    )
   run(tx)
 }
 
 // 7b. custody_hash rỗng.
 test register_not_wellformed_custody_empty() fail {
   let e = PlatformEntry { ..entry(), custody_hash: #"" }
-  let tx = reg_tx(beacon_mint(platform_id, 1), [entry_output(platform_id, e)], [], [authority])
+  let tx =
+    reg_tx(
+      beacon_mint(platform_id, 1),
+      [entry_output(platform_id, e)],
+      [],
+      [authority],
+    )
   run(tx)
 }
 
 // 7c. seed_policy rỗng.
 test register_not_wellformed_seed_empty() fail {
   let e = PlatformEntry { ..entry(), seed_policy: #"" }
-  let tx = reg_tx(beacon_mint(platform_id, 1), [entry_output(platform_id, e)], [], [authority])
+  let tx =
+    reg_tx(
+      beacon_mint(platform_id, 1),
+      [entry_output(platform_id, e)],
+      [],
+      [authority],
+    )
   run(tx)
 }
 
 // 7d. governance_ref rỗng.
 test register_not_wellformed_gov_empty() fail {
   let e = PlatformEntry { ..entry(), governance_ref: #"" }
-  let tx = reg_tx(beacon_mint(platform_id, 1), [entry_output(platform_id, e)], [], [authority])
+  let tx =
+    reg_tx(
+      beacon_mint(platform_id, 1),
+      [entry_output(platform_id, e)],
+      [],
+      [authority],
+    )
   run(tx)
 }
 
 // 7e. accepted_assets rỗng.
 test register_not_wellformed_accepted_empty() fail {
   let e = PlatformEntry { ..entry(), accepted_assets: [] }
-  let tx = reg_tx(beacon_mint(platform_id, 1), [entry_output(platform_id, e)], [], [authority])
+  let tx =
+    reg_tx(
+      beacon_mint(platform_id, 1),
+      [entry_output(platform_id, e)],
+      [],
+      [authority],
+    )
   run(tx)
 }
 
 // 7f. cut_bps âm.
 test register_not_wellformed_cut_negative() fail {
   let e = PlatformEntry { ..entry(), cut_bps: -1 }
-  let tx = reg_tx(beacon_mint(platform_id, 1), [entry_output(platform_id, e)], [], [authority])
+  let tx =
+    reg_tx(
+      beacon_mint(platform_id, 1),
+      [entry_output(platform_id, e)],
+      [],
+      [authority],
+    )
   run(tx)
 }
 
 // 7g. cut_bps > 10000.
 test register_not_wellformed_cut_over() fail {
   let e = PlatformEntry { ..entry(), cut_bps: 10001 }
-  let tx = reg_tx(beacon_mint(platform_id, 1), [entry_output(platform_id, e)], [], [authority])
+  let tx =
+    reg_tx(
+      beacon_mint(platform_id, 1),
+      [entry_output(platform_id, e)],
+      [],
+      [authority],
+    )
   run(tx)
 }
 
 // 7h. status ≠ Active (Paused) — entry_well_formed ép status == Active.
 test register_not_wellformed_status_paused() fail {
   let e = PlatformEntry { ..entry(), status: Paused }
-  let tx = reg_tx(beacon_mint(platform_id, 1), [entry_output(platform_id, e)], [], [authority])
+  let tx =
+    reg_tx(
+      beacon_mint(platform_id, 1),
+      [entry_output(platform_id, e)],
+      [],
+      [authority],
+    )
   run(tx)
 }
 
 // ════════════════════════════════════════════════════════════
-// 8. BURN (fail) — mint âm (qty -1) bị else/qty chặn (beacon sống suốt vòng đời).
-//    qty == 1 fail trong nhánh mint; burn-only redeemer cũng rơi else fail.
+// 8. Đốt bằng redeemer RegisterPlatform (fail) — R-MINT-1 đòi qty == 1. Đốt phải đi nhánh
+//    BurnBeacon, và chỉ kèm CloseEntry ở registry.spend.
 // ════════════════════════════════════════════════════════════
 test register_burn_rejected() fail {
   // output mang NFT qty 1 để qua R-OUT-1 → cô lập nguyên nhân = qty == -1.
@@ -564,7 +647,12 @@ test register_no_custody_ref() fail {
 // 9b. Custody mang đúng NFT nhưng SAI script hash (fail) — Script ≠ entry.custody_hash
 //     → custody_h == entry.custody_hash fail.
 test register_custody_wrong_hash() fail {
-  let bad = custody_ref(#"deaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddead", seed_policy, instance_id)
+  let bad =
+    custody_ref(
+      #"deaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddead",
+      seed_policy,
+      instance_id,
+    )
   let tx =
     reg_tx(
       beacon_mint(platform_id, 1),
@@ -847,7 +935,9 @@ test register_governance_consent_wrong_script() fail {
     util.mk_input(
       util.mk_ref(7),
       util.mk_output_no_datum(
-        util.script_address(#"11111111111111111111111111111111111111111111111111111111"),
+        util.script_address(
+          #"11111111111111111111111111111111111111111111111111111111",
+        ),
         assets.from_lovelace(2_000_000),
       ),
     )
@@ -987,7 +1077,10 @@ fn many_assets(n: Int) -> List<AssetKey> {
 //      biên là "≤ 32", không phải "< 32".
 test register_accepted_at_cap_ok() {
   let e =
-    PlatformEntry { ..entry(), accepted_assets: many_assets(platform.max_accepted_assets) }
+    PlatformEntry {
+      ..entry(),
+      accepted_assets: many_assets(platform.max_accepted_assets),
+    }
   let tx =
     reg_tx(
       beacon_mint(platform_id, 1),
@@ -1056,7 +1149,10 @@ test register_substrate_flags_at_max_ok() {
 // 17c. VƯỢT trần đúng một nhịp (65536 = bit 16) — FAIL ở cửa đúc (R-WF).
 test register_substrate_flags_over_max_rejected() fail {
   let e =
-    PlatformEntry { ..entry(), substrate_flags: platform.substrate_flags_max + 1 }
+    PlatformEntry {
+      ..entry(),
+      substrate_flags: platform.substrate_flags_max + 1,
+    }
   let tx =
     reg_tx(
       beacon_mint(platform_id, 1),
@@ -1115,7 +1211,8 @@ test register_app_signer_script_27_bytes_rejected() fail {
 
 // 18b. `Script` credential 28 byte (pass).
 test register_app_signer_script_28_bytes_ok() {
-  let e = PlatformEntry { ..entry(), app_signer: Script(app_signer_script_hash) }
+  let e =
+    PlatformEntry { ..entry(), app_signer: Script(app_signer_script_hash) }
   let tx =
     reg_tx(
       beacon_mint(platform_id, 1),
@@ -1175,5 +1272,63 @@ test register_app_signer_script_is_seed_policy_rejected() fail {
 test register_app_signer_vk_same_bytes_as_custody_ok() {
   reg_with_app_signer(VerificationKey(custody_hash)) && reg_with_app_signer(
     VerificationKey(seed_policy),
+  )
+}
+
+// ════════════════════════════════════════════════════════════
+// R-BURN — nhánh BurnBeacon chỉ cho đúng 1 token, lượng −1. Ai được đốt do script giữ
+// beacon phán (xem mục 35 của registry_test.ak), nên ở đây không có chữ ký nào.
+// ════════════════════════════════════════════════════════════
+fn run_burn(mint: assets.Value, signers: List<ByteArray>) -> Bool {
+  registry_beacon.registry_beacon.mint(
+    authority,
+    reg_sh,
+    BurnBeacon,
+    beacon_policy,
+    reg_tx(mint, [], [], signers),
+  )
+}
+
+test burn_one_ok() {
+  run_burn(beacon_mint(platform_id, -1), [])
+}
+
+// Lượng dương qua nhánh đốt = đúc lậu, bỏ qua mọi chốt R-*.
+test burn_redeemer_cannot_mint_rejected() fail {
+  run_burn(beacon_mint(platform_id, 1), [authority])
+}
+
+test burn_two_of_one_name_rejected() fail {
+  run_burn(beacon_mint(platform_id, -2), [])
+}
+
+test burn_two_names_rejected() fail {
+  run_burn(
+    beacon_mint(platform_id, -1) |> assets.add(beacon_policy, #"706c", -1),
+    [],
+  )
+}
+
+// Hai beacon trùng tên cùng vào tx, đốt một, bản còn lại ra ví.
+test burn_with_duplicate_escaping_rejected() fail {
+  registry_beacon.registry_beacon.mint(
+    authority,
+    reg_sh,
+    BurnBeacon,
+    beacon_policy,
+    reg_tx(
+      beacon_mint(platform_id, -1),
+      [entry_output(platform_id, entry())],
+      [],
+      [],
+    ),
+  )
+}
+
+// Đốt một, đúc một trong cùng policy: đổi tên beacon không qua đăng ký.
+test burn_and_mint_other_name_rejected() fail {
+  run_burn(
+    beacon_mint(platform_id, -1) |> assets.add(beacon_policy, #"706c", 1),
+    [authority],
   )
 }

@@ -50,7 +50,8 @@ platform là Treasury (`Treasury/TECH.md`) — TECH này CHỈ đặc tả tần
 - Registry KHÔNG giữ value (PK1) — entry UTxO chỉ mang **beacon NFT + min-ADA**, KHÔNG asset thu.
 - Beacon-per-platform (PK2): mỗi platform một NFT name=`platform_id` dưới **một** policy chung.
 - Authority gác **niêm yết**, KHÔNG gác **value** (PK3); value gác bởi `governance_ref` riêng (PK6).
-- Retire = status, NO-BURN (PK5): beacon sống suốt đời, vòng đời chỉ tiến.
+- Retire = status (PK5): vòng đời chỉ tiến. Beacon chỉ bị đốt khi đóng một hồ sơ đã `Retired` bằng đồng
+  thuận quản trị của platform, và toàn bộ lovelace của ô về lại cổng quản trị (`CloseEntry`, §4.3).
 
 ---
 
@@ -61,24 +62,25 @@ platform là Treasury (`Treasury/TECH.md`) — TECH này CHỈ đặc tả tần
 > | Đổi gì | v1 | v2 (mã trên đĩa) |
 > |---|---|---|
 > | Số trường datum | 9 | **11** — thêm `spec_version` (đầu) và `beacon_policy` (`PlatformEntry` @ `platform.ak`) |
-> | Chiều tham số | `registry(authority, beacon_policy)`, `registry_beacon(authority)` | **đảo**: `registry(authority)` (`validator registry` @ `registry.ak`), `registry_beacon(authority, registry_hash)` (`registry_beacon.ak:87`) |
-> | R-OUT-1 | chỉ cấm ví thường | ép **đúng** `Script(registry_hash)` (`registry_beacon.ak:106`) |
+> | Chiều tham số | `registry(authority, beacon_policy)`, `registry_beacon(authority)` | **đảo**: `registry(authority)` (`validator registry` @ `registry.ak`), `registry_beacon(authority, registry_hash)` (`registry_beacon.ak`) |
+> | R-OUT-1 | chỉ cấm ví thường | ép **đúng** `Script(registry_hash)` (`registry_beacon.ak`) |
 > | Định danh bất biến | 5 trường | **6** — thêm `beacon_policy` (`identity_preserved` @ `platform.ak`) |
 > | Redeemer spend | chỉ `UpdateEntry` | thêm **`MigrateEntry`** (constr 1 — `RegistryRedeemer` @ `platform.ak`) |
 > | `→ Retired` / đổi `cut_bps`… | một chữ ký authority là đủ | đòi **thêm** đồng thuận quản trị (U-GOV — U-GOV trong `registry.spend` @ `registry.ak`) |
 > | Hạng hình dạng hồ sơ | chỉ một hạng (mọi hồ sơ phải có kho) | **hai** hạng loại trừ nhau: `shape_custodial` / `shape_non_custodial` (`shape_custodial` / `shape_non_custodial` @ `platform.ak`) |
 > | `governance_ref` | `≠ ""` | **`len == 28`** (ĐÚNG một script hash) — ép trong `mutable_fields_valid` (`mutable_fields_valid` @ `platform.ak`), phủ cả R-WF lẫn U-MUT/M-MUT vì `entry_well_formed` @ `platform.ak` gọi nó |
-> | Ràng buộc mới | — | **đúc:** R-POLICY, R-VER, R-VALUE, R-EPOCH, R-GOVSELF, R-GOVLIVE · **chung hai nhánh spend:** S-GOVSELF · **Update:** U-VER, U-VALUE, U-GOV, U-REVIVE, U-GOVSELF-OUT, U-GOV2, U-SHAPE · **Migrate:** toàn bộ 13 mã M-SIG, M-GOV, M-DEST, M-MINT-0, M-ID, M-STATUS, M-VER, M-MUT, M-GOVSELF-OUT, M-GOV2, M-SHAPE, M-NFT, M-VALUE |
+> | Ràng buộc mới | — | **đúc:** R-POLICY, R-VER, R-VALUE, R-EPOCH, R-GOVSELF, R-GOVLIVE · **chung mọi nhánh spend:** S-GOVSELF · **Update:** U-VER, U-VALUE, U-GOV, U-REVIVE, U-GOVSELF-OUT, U-GOV2, U-SHAPE · **Migrate:** toàn bộ 13 mã M-SIG, M-GOV, M-DEST, M-MINT-0, M-ID, M-STATUS, M-VER, M-MUT, M-GOVSELF-OUT, M-GOV2, M-SHAPE, M-NFT, M-VALUE |
 >
-> **v2.1 thêm ĐÚNG ba mã, cùng một bất biến ở ba cửa**: `R-ADDR` (`registry_beacon.ak:115`) ·
+> **v2.1 thêm ĐÚNG ba mã, cùng một bất biến ở ba cửa**: `R-ADDR` (`has_no_stake_part` @ `registry_beacon.ak`) ·
 > `U-ADDR` (U-ADDR @ `registry.ak`) · `M-ADDR` (M-ADDR @ `registry.ak`) — ô hồ sơ phải ở địa chỉ **enterprise**,
 > không phải biến thể stake cùng payment hash. Đây là lỗ TÀNG HÌNH, không phải lỗ mất tiền:
 > [`Math-Spec.md`](./Math-Spec.md) §8 T16.
 >
-> **Tổng mã ràng buộc sau #48, đếm từ mã, không nhớ mòn:** **17** `R-*` (cửa đúc —
-> `registry_beacon.ak:90-202`) + **1** `S-*` (chung hai nhánh spend — S-GOVSELF @ `registry.ak`) + **16** `U-*`
-> (nhánh `UpdateEntry` của `registry.spend` @ `registry.ak`) + **16** `M-*` (nhánh `MigrateEntry` của `registry.spend` @ `registry.ak`) = **50**.
-> Đếm lại: `grep -ohE "\b[RUMS]-[A-Z][A-Z0-9-]*[A-Z0-9]\b" onchain/validators/registry*.ak | sort -u`
+> **Tổng mã ràng buộc, đếm từ mã, không nhớ mòn:** **18** `R-*` (cửa đúc và đốt, `registry_beacon.ak`)
+> + **1** `S-*` (chung ba nhánh spend — S-GOVSELF @ `registry.ak`) + **16** `U-*`
+> (nhánh `UpdateEntry` của `registry.spend` @ `registry.ak`) + **16** `M-*` (nhánh `MigrateEntry` của `registry.spend` @ `registry.ak`)
+> + **6** `C-*` (nhánh `CloseEntry`) = **57**.
+> Đếm lại: `grep -ohE "\b[RUMSC]-[A-Z][A-Z0-9-]*[A-Z0-9]\b" onchain/validators/registry*.ak | sort -u`
 > (bỏ tệp `*_test.ak`). Phát biểu hình thức của
 > trạng thái sau v2.1: [`Math-Spec.md`](./Math-Spec.md) §5 và §7.
 >
@@ -97,7 +99,7 @@ Sơ đồ dưới đây là **v2.1**, đếm mã trực tiếp từ validator �
    authority ký                ┌───────────────────────────────────────────────┐
    RegisterPlatform ──────────▶│  registry_beacon (MINTING policy)             │
    (cửa 2 onboard)             │  param: (registry_authority, registry_hash)   │
-                               │  17 mã R-* (registry_beacon.ak:90-202):       │
+                               │  17 mã R-* (register_ok @ registry_beacon):   │
                                │   R-SIG · R-MINT-1 · R-MINT-2 · R-OUT-1       │
                                │   R-ADDR · R-NAME · R-POLICY · R-VER · R-WF   │
                                │   R-GOVSELF · R-GOVDIST · R-SIGNSELF          │
@@ -114,9 +116,9 @@ Sơ đồ dưới đây là **v2.1**, đếm mã trực tiếp từ validator �
    authority ký                                     │ chi tiêu: cập nhật HOẶC di trú
    UpdateEntry / MigrateEntry ─▶┌───────────────────▼──────────────────────────┐
                                │  registry (SPEND validator)                   │
-                               │  param: registry_authority — CHỈ MỘT (:161)   │
+                               │  param: registry_authority — CHỈ MỘT          │
                                │  beacon_policy đọc TỪ DATUM, không phải param  │
-                               │  chung hai nhánh: S-GOVSELF (:177)            │
+                               │  chung ba nhánh: S-GOVSELF                    │
                                │  Update — 16 mã (nhánh UpdateEntry):          │
                                │   U-MINT-0 · U-SINGLE · U-ADDR · U-TERMINAL   │
                                │   U-ID · U-VER · U-MUT · U-GOVSELF-OUT        │
@@ -127,12 +129,15 @@ Sơ đồ dưới đây là **v2.1**, đếm mã trực tiếp từ validator �
                                │   M-ID · M-STATUS · M-VER · M-MUT             │
                                │   M-GOVSELF-OUT · M-SIGNSELF-OUT · M-GOV2     │
                                │   M-SHAPE · M-NFT · M-VALUE                   │
+                               │  Close — 6 mã (nhánh CloseEntry):             │
+                               │   C-RETIRED · C-GOV · C-SINGLE · C-NFT        │
+                               │   C-BURN · C-RETURN                           │
                                └───────────────────────────────────────────────┘
 ```
 
 **Chiều deploy một chiều:** `registry(authority)` biên dịch TRƯỚC (nó không cần biết gì về beacon —
 `validator registry` @ `registry.ak`) → ra `registry_hash` → truyền vào `registry_beacon(authority, registry_hash)`
-(`registry_beacon.ak:87`). Đây là chiều **đảo** so với v1; lý do và cái giá phải trả ở §5.
+(`registry_beacon.ak`). Đây là chiều **đảo** so với v1; lý do và cái giá phải trả ở §5.
 
 **Quyết định first-principles — beacon-per-platform, KHÔNG registry UTxO trung tâm.** Một UTxO "danh
 sách tất cả" là điểm contention tuần tự + O(N) bloat (vết `consumed_proposals` Treasury §10 H3). Thay
@@ -221,23 +226,27 @@ niêm yết vĩnh viễn bằng cách đơn giản là không ký lại (§4.1).
 ### Redeemer
 
 ```aiken
-pub type RegistryBeaconRedeemer { RegisterPlatform }   // minting (cửa 2) — MỘT action
+pub type RegistryBeaconRedeemer {                       // minting (cửa 2) — HAI action
+  RegisterPlatform                                      // constr 0 — đúc beacon khi đăng ký
+  BurnBeacon                                            // constr 1 — đốt beacon khi đóng hồ sơ
+}
 
-pub type RegistryRedeemer {                             // spend — HAI action (v2)
+pub type RegistryRedeemer {                             // spend — BA action
   UpdateEntry                                           // constr 0 — cập nhật field khả biến
   MigrateEntry { new_registry_hash: ByteArray,          // constr 1 — di trú sang registry validator MỚI
                  new_spec_version: Int }
+  CloseEntry                                            // constr 2 — đóng hồ sơ đã Retired
 }
 ```
 
-`registry_beacon` **một action** (`RegisterPlatform`); `registry` **hai action** (`UpdateEntry` constr 0,
-`MigrateEntry` constr 1 — `RegistryRedeemer` @ `platform.ak`). Mọi nhánh khác else-fail.
+`registry_beacon` **hai action** (`RegisterPlatform` constr 0, `BurnBeacon` constr 1); `registry` **ba
+action** (`UpdateEntry` constr 0, `MigrateEntry` constr 1, `CloseEntry` constr 2 — `RegistryRedeemer` @
+`platform.ak`). Mọi nhánh khác else-fail.
 
 > **Nhánh di trú CỐ Ý KHÔNG áp `U-TERMINAL`** (mục "KHÔNG ép U-TERMINAL" của khối chú thích đầu tệp @ `registry.ak`; ràng buộc `entry_in.status !=
 > Retired` chỉ nằm ở nhánh Update — U-TERMINAL @ `registry.ak`). Lý do: nếu áp cả hai nhánh thì mỗi lần xoay quyền
 > đăng ký (đổi `registry_authority` ⇒ đổi script hash ⇒ phải di trú từng hồ sơ) sẽ làm **mọi hồ sơ
-> `Retired` kẹt vĩnh viễn** ở validator cũ — beacon NFT không đi theo được, phá thẳng cam kết PK5 "beacon
-> sống suốt đời, dấu vết kiểm toán không đứt". Di trú không phải cửa Retire trá hình: M-STATUS ép
+> `Retired` kẹt** ở validator cũ, không sang được bản mới cùng các hồ sơ khác. Di trú không phải cửa Retire trá hình: M-STATUS ép
 > `status` KHÔNG đổi khi di trú.
 
 ---
@@ -245,9 +254,9 @@ pub type RegistryRedeemer {                             // spend — HAI action 
 ## 3. `registry_beacon` (minting) — đăng ký platform (cửa 2)
 
 `validator registry_beacon(registry_authority: ByteArray, registry_hash: ByteArray)` —
-**hai** tham số (`registry_beacon.ak:87`). `registry_hash` là thứ v1 không có; nhờ nó cửa đúc ép được
+**hai** tham số (`registry_beacon.ak`). `registry_hash` là thứ v1 không có; nhờ nó cửa đúc ép được
 địa chỉ đích ngay lúc sinh hồ sơ (R-OUT-1). Kiểm **mười bốn** ràng buộc, cộng BURN cấm (else fail —
-`registry_beacon.ak:207-209`). Thứ tự dưới đây là thứ tự chạy thật trong mã:
+`registry_beacon.ak`). Thứ tự dưới đây là thứ tự chạy thật trong mã:
 
 ```
 R-SIG     authority ký:  list.has(tx.extra_signatories, registry_authority)     (`:90`)
@@ -267,7 +276,7 @@ R-MINT-2  least-authority (vá lần 2 LỖ #F5):  list.length(assets.policies(t
           > ⚠ Dòng này va vào R-GOVLIVE. Xem cảnh báo ở R-GOVLIVE dưới đây trước khi định nới nó.
 
 R-OUT-1   ĐÚNG 1 output mang NFT đó (SELF-REF), ở ĐÚNG Script(registry_hash) + có datum
-          (`registry_beacon.ak:104-106`, datum đọc ở :117-118):
+          (`register_ok` @ `registry_beacon.ak`):
             count_outputs_with_token(tx.outputs, policy_id, platform_id) == 1
             entry_out = output_with_token(...)              // output mang chính token vừa mint
             util.is_at_script(entry_out.address, registry_hash)   // ĐÚNG registry, không phải Script bất kỳ
@@ -278,7 +287,7 @@ R-OUT-1   ĐÚNG 1 output mang NFT đó (SELF-REF), ở ĐÚNG Script(registry_h
           > ⚠ ĐỔI SO VỚI v1, đây là chỗ đắt nhất của cả đợt. v1 chỉ ép `!is_vk` (Script BẤT KỲ), nên hồ
             sơ đặt ở một script lạ vẫn lọt — kiểm bằng thực thi 2026-08-04 — và khi đó `registry.ak`
             KHÔNG có quyền tài phán: U-ID/U-SIG/U-TERMINAL/U-NFT đều không áp
-            (`registry_beacon.ak:9-13`). Ép được đích là hệ quả trực tiếp của việc đảo chiều tham số (§5).
+            (`registry_beacon.ak`). Ép được đích là hệ quả trực tiếp của việc đảo chiều tham số (§5).
           > Self-ref vẫn còn: output được CHỌN bằng "token tôi vừa mint". Đổi là chỗ nó bị ép thêm, không
             phải chỗ nó bị bỏ.
 
@@ -389,8 +398,8 @@ R-GOVLIVE util.governance_consented(tx, entry.governance_ref)            (`:170`
             `newC1` PASS trước bản vá.
           > Vì sao ép ở ĐÂY: đăng ký là điểm DUY NHẤT trong vòng đời còn đòn bẩy. Sau khi lên sổ, MỌI
             đường sửa/gỡ/di trú đều đi qua chính `governance_ref` ⇒ một ref chết là hồ sơ chết mà không
-            ai gỡ được (`registry_beacon.ak:143-147`).
-          > ⚠ **XUNG ĐỘT ĐÃ BIẾT, CỐ Ý KHÔNG VÁ: R-GOVLIVE ⟂ R-MINT-2** (`registry_beacon.ak:152-169`).
+            ai gỡ được (`registry_beacon.ak`).
+          > ⚠ **XUNG ĐỘT ĐÃ BIẾT, CỐ Ý KHÔNG VÁ: R-GOVLIVE ⟂ R-MINT-2** (`registry_beacon.ak`).
             R-GOVLIVE bắt cổng quản trị chạy trong tx đăng ký; R-MINT-2 cấm tx đó gánh policy mint nào
             khác. Hệ quả: validator quản trị nào có nhánh đồng thuận CẦN mint/burn — mẫu rất phổ thông,
             ví dụ đốt NFT đề xuất khi thực thi quyết định — thì VĨNH VIỄN không đăng ký được. Kiểm bằng
@@ -427,17 +436,29 @@ R-BIND    entry trỏ kho THẬT — CHỈ ÁP CHO HẠNG CÓ KHO (`:199-202`):
             (entry.seed_policy, entry.instance_id) ở đúng Script(entry.custody_hash).
           ⇒ hồ sơ CÓ KHO phải reference một custody UTxO thật ⇒ ép được thứ tự onboard hai bước
             (seed → register): không có kho trên chuỗi thì không đăng ký được.
-          > **Bỏ R-BIND cho hạng KHÔNG KHO không hạ an toàn** (`registry_beacon.ak:195-198`): ba giá trị
+          > **Bỏ R-BIND cho hạng KHÔNG KHO không hạ an toàn** (`registry_beacon.ak`): ba giá trị
             đó rỗng, không có gì để đối chiếu, và R-WF đã ép rỗng ĐỦ CẢ NĂM trường ⇒ không có hồ sơ nửa
             vời nào lách được bằng cách khai "không kho".
           > ⚠ **ĐỌC ĐÚNG SỨC MẠNH.** Cả ba giá trị đều lấy từ CHÍNH datum người đăng ký khai, nên đây
             KHÔNG phải phép xác thực "kho là Treasury thật" — nó chỉ kiểm entry TỰ NHẤT QUÁN. Kiểm bằng
             thực thi 2026-08-04: một kho tự dựng hoàn toàn (policy riêng + script riêng) vẫn qua R-BIND
-            (`registry_beacon.ak:191-194`). Cổng thật lúc đăng ký là chữ ký authority. Bên định tuyến phí
+            (`registry_beacon.ak`). Cổng thật lúc đăng ký là chữ ký authority. Bên định tuyến phí
             BẮT BUỘC tự đối soát kho, không được tin R-BIND là đủ. Off-chain gương ở
             `registrationBuilder.verifyCustodyBinding` + `registryQuery.verifyEntryAgainstCustody` (§6).
 
-BURN — CẤM (else fail — `:202-204`): beacon sống suốt vòng đời platform; retire = status trong datum (PK5).
+```
+
+**Nhánh `BurnBeacon`** (đi cùng `CloseEntry`, §4.3):
+
+```
+R-BURN    tx.mint của policy này là ĐÚNG 1 token, lượng ĐÚNG −1
+            ∧ không ô ra nào còn mang token đó
+          ⇒ nhánh này không đúc được gì; đúc phải đi đường RegisterPlatform.
+          > Không ép "ai được đốt" ở đây, có chủ ý. R-OUT-1 đặt beacon vào ô hồ sơ, U-NFT/M-NFT giữ nó trong ô hồ
+            sơ, nên muốn đốt phải TIÊU ô đó, và `registry.spend` mới là chỗ phán quyết: Update/Migrate cấm
+            mint/burn, chỉ CloseEntry cho. Ép "ô bị tiêu nằm ở registry_hash" tại đây thì hồ sơ đã DI TRÚ
+            sang registry mới (beacon vẫn thuộc policy này) không bao giờ đóng được.
+          > ⚠ Nghĩa vụ kéo theo: registry đời sau phải tự gác việc đốt như bản này.
 ```
 
 **Vì sao R-WF đòi `status==Active` lúc register:** đăng ký = "platform vừa ra đời, đang hoạt động". Cho
@@ -446,15 +467,15 @@ register thẳng vào `Retired`/`Paused` = một entry chết-từ-lúc-sinh (r�
 
 ---
 
-## 4. `registry` (spend) — cập nhật và di trú hồ sơ
+## 4. `registry` (spend) — cập nhật, di trú và đóng hồ sơ
 
 `validator registry(registry_authority: ByteArray)` — **MỘT** tham số (`validator registry` @ `registry.ak`). v2 bỏ tham số
 `beacon_policy`; nay nó đọc từ `entry_in.beacon_policy` (`let beacon_policy = entry_in.beacon_policy` trong `registry.spend` @ `registry.ak`). Nhờ vậy hash của validator
 này tính được TRƯỚC và cửa đúc mới ép được địa chỉ đích (§5).
 
-Hai action: `UpdateEntry` (constr 0) và `MigrateEntry` (constr 1) — `RegistryRedeemer` @ `platform.ak`.
+Ba action: `UpdateEntry` (constr 0), `MigrateEntry` (constr 1), `CloseEntry` (constr 2) — `RegistryRedeemer` @ `platform.ak`.
 
-### 4.0 Ràng buộc CHUNG cho cả hai nhánh
+### 4.0 Ràng buộc CHUNG cho cả ba nhánh
 
 ```
 S-GOVSELF entry_in.governance_ref != own_hash                            (S-GOVSELF @ `registry.ak`)
@@ -510,8 +531,8 @@ U-GOVSELF-OUT entry_out.governance_ref != own_hash                       (`:217`
             U-MUT ép ĐỘ DÀI 28 — mà `own_hash` dài đúng 28. Kiểm bằng thực thi (PoC `poc_new_a1` PASS
             trước bản vá): authority ký + platform đồng thuận MỘT LẦN là ghi được
             `entry_out.governance_ref = own_hash`; tx đó ĐƯỢC NHẬN, và từ giây đó ô hồ sơ KHÔNG spend
-            được bằng bất kỳ đường nào — Update chết ở S-GOVSELF, Migrate cũng chết ở đúng dòng đó ⇒
-            beacon NFT + min-ADA khoá vĩnh viễn ⇒ phá thẳng PK5 (mục U-GOVSELF-OUT của khối chú thích đầu tệp @ `registry.ak`).
+            được bằng bất kỳ đường nào — Update, Migrate và Close đều chết ở S-GOVSELF ⇒
+            beacon NFT + min-ADA khoá vĩnh viễn (mục U-GOVSELF-OUT của khối chú thích đầu tệp @ `registry.ak`).
 
 U-SIGNSELF-OUT entry_out.app_signer != Script(own_hash)                (`app_signer_not_script` @ `platform.ak`)
           ⇒ cùng lý do R-SIGNSELF, ở datum RA của UpdateEntry: không cho đổi `app_signer` sang chính
@@ -673,18 +694,17 @@ M-NFT     beacon NFT có ở cả vào lẫn ra
 M-VALUE   util.value_not_drained(reg_in.value, reg_out.value)
 
 KHÔNG ép U-TERMINAL ở nhánh này — CỐ Ý.
-else fail — KHÔNG xoá hồ sơ (retire = status, không spend-burn — PK5).
 ```
 
 > **Vì sao nhánh di trú cố ý KHÔNG áp U-TERMINAL** (mục "KHÔNG ép U-TERMINAL" của khối chú thích đầu tệp @ `registry.ak`): nếu áp cả hai nhánh thì mỗi
 > lần xoay quyền đăng ký (đổi `registry_authority` ⇒ đổi script hash ⇒ phải di trú từng hồ sơ) sẽ làm
-> **mọi hồ sơ `Retired` kẹt vĩnh viễn** ở validator cũ — beacon NFT không đi theo được, phá thẳng cam kết
-> PK5 "beacon sống suốt đời, dấu vết kiểm toán không đứt". Di trú không phải cửa Retire trá hình:
-> M-STATUS ép `status` KHÔNG đổi.
+> **mọi hồ sơ `Retired` kẹt** ở validator cũ, không sang được bản mới. Di trú không phải cửa Retire trá
+> hình: M-STATUS ép `status` KHÔNG đổi.
 
 > ⚠ **GIẢ ĐỊNH LOAD-BEARING — MẤT KHOÁ AUTHORITY ⇒ TOÀN SỔ ĐÔNG CỨNG** (khối chú thích "GIẢ ĐỊNH LOAD-BEARING" đầu tệp @ `registry.ak`). U-SIG và
 > M-SIG đều đòi ĐÚNG `registry_authority` được nướng vào tham số, kể cả nhánh cứu MigrateEntry (M-SIG đòi
-> authority CŨ). Mất khoá là không hồ sơ nào cập nhật hay di trú được nữa. Đường đóng đúng là chuyển
+> authority CŨ). Mất khoá là không hồ sơ nào cập nhật hay di trú được nữa; riêng hồ sơ đã `Retired` vẫn đóng
+> được vì CloseEntry không đòi authority. Đường đóng đúng là chuyển
 > `registry_authority` sang một script nhiều chữ ký / DAO, KHÔNG phải thêm luật ở validator. Chốt v2:
 > KHÔNG vá bằng mã.
 
@@ -692,6 +712,50 @@ else fail — KHÔNG xoá hồ sơ (retire = status, không spend-burn — PK5).
 > `Specs/CONTRACT.md:129-131, 284-286` đặt `registry_authority` và `governance_ref` là CÙNG một committee
 > bootstrap. Rào hai bên (U-GOV/M-GOV) chỉ có nghĩa thật khi platform vận hành `governance_ref` riêng.
 > Đây là cấu hình triển khai, không vá được bằng mã.
+
+### 4.3 `CloseEntry` — 6 mã (nhánh `CloseEntry` của `registry.spend` @ `registry.ak`)
+
+Đóng một hồ sơ đã `Retired`: tiêu ô hồ sơ, đốt beacon, trả lovelace về cổng quản trị của platform. Không có
+nhánh này thì khoảng 2 ADA của mỗi hồ sơ nằm lại vĩnh viễn.
+
+```
+C-RETIRED entry_in.status == Retired
+          ⇒ Active/Paused phải qua Retire trước, tức đã có chữ ký authority VÀ đồng thuận quản trị.
+C-GOV     util.governance_consented(tx, entry_in.governance_ref)
+          ⇒ KHÔNG đòi authority: authority đã ký lúc Retire. Đòi thêm lần nữa thì mất khoá authority là
+            ADA kẹt, đúng thứ nhánh này sinh ra để gỡ.
+C-SINGLE  count_inputs_at_script(tx.inputs, own_hash) == 1
+            ∧ count_outputs_at_script(tx.outputs, own_hash) == 0
+          ⇒ mỗi giao dịch đóng một hồ sơ. Hai hồ sơ cùng cổng không dùng chung một khoản trả.
+C-NFT     has_one_nft(reg_in.value, entry_in.beacon_policy, entry_in.platform_id)
+C-BURN    tx.mint == { (entry_in.beacon_policy, entry_in.platform_id) ↦ −1 }
+            ∧ count_outputs_with_token(tx.outputs, entry_in.beacon_policy, entry_in.platform_id) == 0
+          ⇒ đốt đúng beacon của ô này, không mint/burn gì khác, và không bản trùng tên nào thoát ra ô
+            khác. Vế hai chặn `platform_id` bị đúc trùng ở hai đời registry đóng chung một khoản trả:
+            C-SINGLE chỉ đếm ô ở own_hash nên không thấy ô kia.
+C-RETURN  lovelace(outputs @ Script(governance_ref)) − lovelace(inputs @ Script(governance_ref))
+            ≥ lovelace(reg_in)
+          ⇒ tính RÒNG: cổng thường tiêu và tái tạo ô của chính nó trong cùng giao dịch, nên đếm "có một ô
+            ra đủ lớn" thì ô tái tạo ấy thoả thay. Phí do ví trả, không trừ vào khoản này.
+```
+
+**Năm điều validator không kiểm, người gọi phải biết:**
+
+1. **Cổng có tiêu được ADA không.** Từ một script hash không suy ra được script đó có nhánh `spend`. Cổng
+   chỉ có nhánh withdraw thì ADA trả về đó nằm chết. `planCloseEntry` đòi `governanceSpendable: true` khi
+   đồng thuận bằng withdrawal (lỗi `CLS-SPENDABLE`); đồng thuận bằng spend thì tự chứng minh.
+2. **Datum của ô trả.** Cổng đòi datum mà ô trả không có thì cũng không tiêu được. Bên dựng giao dịch chịu.
+3. **Hai validator cùng đòi trả về một cổng trong một giao dịch.** C-SINGLE và C-BURN chặn hai
+   hồ sơ Registry, kể cả ở hai đời; chúng không thấy một validator khác cũng đếm ô ra ở cổng đó.
+   Mức thiệt tối đa cỡ lovelace của ô.
+4. **Cổng cần mint/burn để đồng thuận.** C-BURN từ chối, giống R-MINT-2 đã từ chối lúc đăng ký.
+5. **Phần stake của ô trả.** C-RETURN đếm theo payment credential, nên ô trả gắn stake credential lạ vẫn
+   được tính. ADA vẫn do cổng giữ, phần thưởng stake thì không. `planCloseEntry` trả về script hash của
+   cổng; bên dựng giao dịch dùng địa chỉ không có phần stake.
+
+**Tên đã đóng đúc lại được.** Đóng xong không còn token nào mang tên ấy, và validator không nhớ. Authority
+ký là đúc lại được, nên khâu duyệt phải tra lịch sử mint của `(beacon_policy, platform_id)` trước khi ký
+([`../REGISTRATION-STANDARD.md`](../REGISTRATION-STANDARD.md) §5).
 
 > ⛔ **F7 (vá lần 2 — reconcile): `registry` KHÔNG gác custody on-chain.** `registry.ak` (UpdateEntry) chỉ
 > ép U-* về ENTRY (status/identity/mutable/NFT/authority) — **KHÔNG đọc custody UTxO**, và **custody
@@ -717,21 +781,21 @@ khác nhau**, và chỗ đó quyết định lỗ R-OUT-1 ở §3.
 | Bên bị cắt tham số | `registry_beacon` bỏ `registry_hash` | `registry` bỏ `beacon_policy` (khối "THAM SỐ (v2)" đầu tệp @ `registry.ak`) |
 | Bên đó lấy thông tin ở đâu | self-ref NFT: chọn ô ra bằng "token tôi vừa mint" | đọc từ datum: `entry_in.beacon_policy` (`let beacon_policy = entry_in.beacon_policy` trong `registry.spend` @ `registry.ak`) |
 | Biên dịch trước | `registry_beacon(authority)` | `registry(authority)` (`validator registry` @ `registry.ak`) |
-| Biên dịch sau | `registry(authority, beacon_policy)` | `registry_beacon(authority, registry_hash)` (`registry_beacon.ak:87`) |
-| Cửa đúc ép được đích không | **KHÔNG** — chỉ ép `!is_vk` (Script bất kỳ) | **CÓ** — `is_at_script(entry_out.address, registry_hash)` (`registry_beacon.ak:106`) |
+| Biên dịch sau | `registry(authority, beacon_policy)` | `registry_beacon(authority, registry_hash)` (`registry_beacon.ak`) |
+| Cửa đúc ép được đích không | **KHÔNG** — chỉ ép `!is_vk` (Script bất kỳ) | **CÓ** — `is_at_script(entry_out.address, registry_hash)` (`registry_beacon.ak`) |
 
 **Vì sao đảo.** Chiều v1 để hở đúng một thứ: hồ sơ đặt ở một script LẠ vẫn qua cửa đúc, và khi đó
 `registry.ak` không có quyền tài phán — U-ID/U-SIG/U-TERMINAL/U-NFT đều không áp. Kiểm bằng thực thi
-2026-08-04 (`registry_beacon.ak:9-13`). Đảo chiều là cách DUY NHẤT ép được đích ngay tại cửa sinh: bên
+2026-08-04 (`registry_beacon.ak`). Đảo chiều là cách DUY NHẤT ép được đích ngay tại cửa sinh: bên
 đúc phải biết hash đích, nên bên kia phải là bên bị cắt tham số.
 
-Self-ref NFT KHÔNG bị bỏ — `output_with_token` vẫn là cách CHỌN ô ra (`registry_beacon.ak:105`,
-`util.ak:116-124`). v2 chỉ ép thêm một dòng lên ô đã chọn. Gương mẫu `custody_seed` Treasury
+Self-ref NFT KHÔNG bị bỏ — `output_with_token` vẫn là cách CHỌN ô ra (trong `register_ok` của
+`registry_beacon.ak`, định nghĩa ở `util.ak`). v2 chỉ ép thêm một dòng lên ô đã chọn. Gương mẫu `custody_seed` Treasury
 (`Treasury/EXEC.md §16`) vì thế vẫn đứng.
 
 **Cái giá phải trả, ghi rõ không giấu.** `beacon_policy` nay là **lời tự khai trong datum**, và
 `registry.ak` đọc thẳng lời khai đó. Ở đường ĐĂNG KÝ thật thì R-POLICY ép nó khớp policy id thật
-(`registry_beacon.ak:125`), nên hồ sơ hợp lệ không nói dối được. Nhưng một UTxO **TỰ DỰNG** đặt thẳng ở
+(`registry_beacon.ak`), nên hồ sơ hợp lệ không nói dối được. Nhưng một UTxO **TỰ DỰNG** đặt thẳng ở
 địa chỉ `registry` với `beacon_policy` khai bậy vẫn tồn tại được — không validator nào chạy lúc TẠO một
 UTxO (khối "RỦI RO CÒN LẠI" đầu tệp @ `platform.ak`).
 
@@ -826,7 +890,8 @@ order §2 (**13 trường**, status enum 0/1/2 — `decodePlatformEntry` / `enco
 `offchain/src/registryDatum.ts`). Lệch thứ tự phá decode (cùng quy tắc Treasury datum). Redeemer
 spend cũng đã có nhánh `MigrateEntry = Constr(1, [bytes, int])` (`encodeSpendRedeemer` @
 `offchain/src/registryDatum.ts`) và hàm dựng tương ứng `planMigrateEntry` @
-`offchain/src/registrationBuilder.ts`.
+`offchain/src/registrationBuilder.ts`; `CloseEntry = Constr(2, [])` đi với `planCloseEntry`, còn cửa đúc
+có `BurnBeacon = Constr(1, [])`.
 
 ---
 
@@ -837,7 +902,7 @@ spend cũng đã có nhánh `MigrateEntry = Constr(1, [bytes, int])` (`encodeSpe
 | **PK2 beacon-per-platform** | `registry_beacon` R-MINT-1/R-OUT-1 | **first-principles + tối ưu:** bỏ UTxO trung tâm → bỏ contention tuần tự + O(N) bloat (vết `consumed_proposals` §10 H3). Discover = quét policy O(1). |
 | **PK3 authority-gated, curated** | R-SIG / U-SIG | **bền vững:** uy tín registry = uy tín platform trong đó; chống chiếm tên + rác. `platform_id` duy nhất KHÔNG cần state trung tâm (Cardano không ép unique asset-name) → authority ký không trùng. |
 | **PK4 identity SÁU trường bất biến** | U-ID + M-ID (`identity_preserved` @ `platform.ak`) | **first-principles:** đổi định danh = platform khác → phải đăng ký mới, không lén qua update. v2 thêm `beacon_policy` vào nhóm. |
-| **PK5 retire = status, NO-BURN** | else-fail (cả 2) + U-MINT-0 | **dài hạn + bền vững:** beacon sống suốt đời → audit trail không đứt, `platform_id` không tái cấp; đồng nhất no-burn LAMP/Treasury. |
+| **PK5 retire = status; đốt chỉ khi đóng** | U-MINT-0 + M-MINT-0 + C-RETIRED/C-GOV/C-BURN/C-RETURN + R-BURN | **bền vững + lợi ích platform:** ADA của ô hồ sơ có đường về. Lịch sử nằm ở các giao dịch đúc, retire, đốt, tra bằng lịch sử mint của asset. |
 | **R-BIND entry trỏ custody THẬT** | `registry_beacon` R-BIND (ref-input) | **an toàn (đóng audit #6 mức đăng ký):** entry KHÔNG nói dối custody — `(seed_policy, instance_id, custody_hash)` phải khớp custody THẬT đã seed (ref-input mang NFT authenticity @ Script(custody_hash)). Buộc onboard tuần tự seed→register. |
 | **U-TERMINAL Retired = trạng thái CUỐI** | `registry` U-TERMINAL (`entry_in.status != Retired`) | **bền vững:** vòng đời một chiều Active⇄Paused→Retired; cấm revive Retired→Active (đóng GAP-1 cũ — thứ tự status NAY ép on-chain, không còn là chính sách authority off-chain). |
 | **PK6 governance_ref RIÊNG/platform** | R-WF (`len == 28` — `mutable_fields_valid` (qua `entry_well_formed`) @ `platform.ak`) + R-GOVLIVE + checklist onboard | **bền vững (tách quyền):** #1B Treasury **ĐÓNG** (F10 — spec_hash gồm instance_id); dùng chung KHÔNG còn replay chéo. PK6 nay là **khuyến nghị tách quyền release** (blast-radius nhỏ), không bắt buộc bởi replay. Governance commit đúng instance_id khi tạo proposal. |
@@ -855,7 +920,7 @@ spend cũng đã có nhánh `MigrateEntry = Constr(1, [bytes, int])` (`encodeSpe
   duy nhất id bằng kỷ luật ký (Cardano không ép unique asset-name) thay vì state trung tâm.
 - **(c) Tối ưu — no-contention:** beacon-per-platform → register/update/discover song song, O(1)/thao tác,
   không UTxO nóng tuần tự, không O(N) bloat.
-- **(d) Bền vững — authority-curated:** sổ niêm yết uy tín (chống chiếm tên/rác), no-burn (lịch sử bền),
+- **(d) Bền vững — authority-curated:** sổ niêm yết uy tín (chống chiếm tên/rác), hồ sơ không khoá ADA vĩnh viễn (§4.3),
   quyền tách bạch (authority gác niêm yết ≠ governance gác value), lộ trình committee → DAO.
 
 ### Đã đóng (đánh dấu — không còn gap)
@@ -885,8 +950,8 @@ spend cũng đã có nhánh `MigrateEntry = Constr(1, [bytes, int])` (`encodeSpe
   không phải gap on-chain — ghi rõ để caller không tin mù datum.
 - **~~GAP-5 (audit #3) — hồ sơ lạc chỗ ở Script lạ~~ — ĐÓNG bằng R-OUT-1 v2 + R-ADDR v2.1.** Mô tả cũ
   ("`registry_beacon` chỉ ép output ở Script **bất kỳ**") là của **v1** và nay SAI. Cửa đúc ép đúng
-  `Script(registry_hash)` (`registry_beacon.ak:106`) rồi ép tiếp biến thể enterprise
-  (`registry_beacon.ak:115`) — đảo chiều tham số là thứ làm được việc đó (§5). Cờ `foreignScript` của
+  `Script(registry_hash)` (`registry_beacon.ak`) rồi ép tiếp biến thể enterprise
+  (`registry_beacon.ak`) — đảo chiều tham số là thứ làm được việc đó (§5). Cờ `foreignScript` của
   `discoverPlatforms` GIỮ LẠI: nó vẫn bắt được ô TỰ DỰNG mà không validator nào chạy lúc tạo
   (khối "RỦI RO CÒN LẠI" đầu tệp @ `platform.ak`), thứ R-OUT-1 không đụng tới.
 - **~~GAP-6 — `governance_ref` riêng vì replay-chéo #1B~~ — KHÔNG còn là gap an toàn (vá lần 2 F10).**

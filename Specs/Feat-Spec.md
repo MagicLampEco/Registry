@@ -242,11 +242,12 @@ Nhìn từ người dùng registry (không phải on-chain), một platform ti�
 - **Active ⇄ Paused** — tạm ẩn (bảo trì/điều tra); custody vẫn còn, discover mặc định lọc ra; quay lại
   Active được.
 - **→ Retired** — ngừng hẳn niêm yết; **trạng thái CUỐI, không revive** (U-TERMINAL ép on-chain — không
-  Retired→Active). **entry KHÔNG biến mất** (retire = status, không xóa — CONTRACT §4). Lịch sử "platform
-  này từng tồn tại, trỏ kho nào" tra mãi được. `platform_id` không tái cấp.
+  Retired→Active). Hồ sơ còn nằm trong sổ cho tới khi platform đóng nó.
+- **Đóng hồ sơ** — platform lấy lại ADA nằm trong ô hồ sơ đã Retired. Chỉ cần cổng quản trị của platform
+  đồng thuận. Beacon bị đốt, hồ sơ biến mất khỏi kết quả quét, và khâu duyệt không cấp lại `platform_id`
+  đó (chuỗi không chặn). Lịch sử "platform này từng tồn tại, trỏ kho nào" vẫn tra được qua lịch sử mint của asset (CONTRACT §4).
 
-**KHÔNG có un-register.** Registry chỉ tiến trạng thái + đổi mutable fields, không xóa bản ghi — một sổ
-niêm yết bền vững phải chỉ-thêm/đổi-trạng-thái.
+**Không xoá được hồ sơ đang sống.** Muốn đóng phải Retire trước, và Retire cần cả hai bên.
 
 > ⛔ **F7 — `status` KHÔNG đóng quỹ (đọc kỹ — chống hiểu nhầm).** `Paused`/`Retired` chỉ đổi **cách hiển
 > thị trong discover** (ẩn entry khỏi danh sách mặc định). Chúng **KHÔNG dừng** custody: kho của platform

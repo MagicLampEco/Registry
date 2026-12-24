@@ -66,8 +66,8 @@ Bám cách Treasury/Distribution đã làm (deploy theo bước, mỗi bước g
 |---|---|---|---|
 | **M0** | `aiken build` + `aiken check` xác nhận `registry_beacon` + `registry` + `platform.ak` compile cùng cây Treasury; import `util` (count_*_at_script, output_with_token, is_vk). | Treasury onchain build xanh | `aiken build` xanh; `plutus.json` ra 2 validator; **`aiken check`: CHƯA KIỂM CHỨNG ĐƯỢC tại thời điểm viết** (số cũ đo 2026-07-29 ở cây Treasury, không còn đối chiếu được với cây này sau đợt sửa v2) — kiểm bằng `cd onchain && aiken check` (toàn cây Treasury + Registry); unit `entry_well_formed`/`identity_preserved`/`mutable_fields_valid` round-trip. |
 | **M1** | **Datum + redeemer test** (TECH §2): encode/decode `PlatformEntry` (đủ `PLATFORM_ENTRY_FIELDS` trường, Constr order) + `PlatformStatus` (0/1/2) round-trip Aiken↔off-chain. Invariant: entry register-status==Active. | M0 | datum round-trip pass; **register status≠Active → reject** (R-WF); **platform_id≠NFT name → reject** (R-NAME). |
-| **M2** | **`registry_beacon` (mint) test** (TECH §3): R-SIG/R-MINT-1/**R-MINT-2**/R-OUT-1/R-WF/R-NAME/**R-BIND** + BURN cấm. | M1 | unit: happy register pass; **không-authority-ký → reject** (R-SIG); **mint 2 token / qty>1 → reject** (R-MINT-1); **mint thêm policy ngoài → reject** (R-MINT-2, F5); **output ví thường (is_vk) → reject** (R-OUT-1); **entry malformed → reject** (R-WF); **burn beacon → reject** (else fail); **thiếu ref-input custody / custody NFT≠1 / custody ở Script khác custody_hash → reject** (R-BIND). |
-| **M3** | **`registry` (spend) test** (TECH §4): U-SIG/U-SINGLE/U-NFT/U-ID/U-MUT/U-MINT-0/**U-TERMINAL**. | M1 | unit: happy update (đổi status / mutable) pass; **không-authority → reject** (U-SIG); **đổi identity (custody_hash…) → reject** (U-ID); **2 entry input (double-sat khác stake-cred) → reject** (U-SINGLE); **mint/burn trong update → reject** (U-MINT-0); **mutable hạ governance_ref="" → reject** (U-MUT); **mất beacon NFT out → reject** (U-NFT); **spend entry status=Retired (Retired→Active / Retired→Retired) → reject** (U-TERMINAL). |
+| **M2** | **`registry_beacon` (mint) test** (TECH §3): R-SIG/R-MINT-1/**R-MINT-2**/R-OUT-1/R-WF/R-NAME/**R-BIND**; nhánh `BurnBeacon` (R-BURN). | M1 | unit: happy register pass; **không-authority-ký → reject** (R-SIG); **mint 2 token / qty>1 → reject** (R-MINT-1); **mint thêm policy ngoài → reject** (R-MINT-2, F5); **output ví thường (is_vk) → reject** (R-OUT-1); **entry malformed → reject** (R-WF); **burn bằng redeemer đăng ký, burn 2, burn hai tên, đúc qua `BurnBeacon` → reject** (R-MINT-1, R-BURN); **thiếu ref-input custody / custody NFT≠1 / custody ở Script khác custody_hash → reject** (R-BIND). |
+| **M3** | **`registry` (spend) test** (TECH §4): U-SIG/U-SINGLE/U-NFT/U-ID/U-MUT/U-MINT-0/**U-TERMINAL**; nhánh `CloseEntry` (§4.3): mỗi C-* một ca từ chối. | M1 | unit: happy update (đổi status / mutable) pass; **không-authority → reject** (U-SIG); **đổi identity (custody_hash…) → reject** (U-ID); **2 entry input (double-sat khác stake-cred) → reject** (U-SINGLE); **mint/burn trong update → reject** (U-MINT-0); **mutable hạ governance_ref="" → reject** (U-MUT); **mất beacon NFT out → reject** (U-NFT); **spend entry status=Retired (Retired→Active / Retired→Retired) → reject** (U-TERMINAL). `CloseEntry` (`close_*`): **hồ sơ chưa Retired → reject** (C-RETIRED); **cổng quản trị không chạy → reject** (C-GOV); **hai ô registry → reject** (C-SINGLE); **ô không mang beacon → reject** (C-NFT); **không đốt, đốt kèm token khác, hoặc còn ô ra mang beacon → reject** (C-BURN); **ADA trả thiếu so với phần ròng → reject** (C-RETURN). |
 | **M4** | **Off-chain SDK** (TECH §6): `onboard/registrationBuilder/collectAdapter/registryQuery`. `decodePlatformEntry` khớp Aiken (số trường đọc ở hằng `PLATFORM_ENTRY_FIELDS` @ `offchain/src/registryDatum.ts` — không chép số vào đây). Tái dùng config/lucid Treasury. | M1–M3 | **vitest: CHƯA KIỂM CHỨNG ĐƯỢC tại thời điểm viết** — kiểm bằng `cd offchain && npm test` (offchain Registry): datum decode khớp Aiken; `planRegister`/`planUpdateEntry` dry-run hợp lệ + reject path (`REG-BIND` thiếu/sai custody, `UPD-TERMINAL` Retired); `discoverPlatforms` quét policy giả-lập trả entry + đánh dấu `duplicate`/`foreignScript`; `verifyEntryAgainstCustody` đối soát custody. |
 | **M5** | **E2E Preview** (harness kiểu Treasury): `01_deploy_registry` (param authority, self-ref chiều beacon→registry) → `02_onboard` PhoenixKey + OriLife (seed custody cửa 1 + register cửa 2) → `03_collect` (gộp lô cửa 3) → `04_update_status` (pause/resume/retire) → verify on-chain (tx hash + explorer). | M4, **Treasury custody/seed deploy Preview** (`Treasury/EXEC.md M6`) | record `LIVE_DEPLOY_PREVIEW.md` riêng Registry với tx hash thật; discover quét policy ra đúng 2 platform Active. |
 | **M6** | **Tích hợp collect lớp touchable** (§5): PhoenixKey Frontend/SDK + OriLife mobile/SDK. KHÔNG đụng backend. | M5 | e2e: sự kiện app → CollectItem → settlement tx → custody tăng + receipt; **không touch backend Java / backend OriLife** (diff chỉ Frontend/SDK/mobile). |
@@ -113,10 +113,10 @@ Trạng thái mốc dùng bộ đóng của chuẩn: `not_started` / `blocked-by
 
 **M2 — Cổng đúc `registry_beacon`**  ·  trạng thái `in_progress`
 
-- **Output:** `registry_beacon.ak` cùng bộ kiểm thử phủ đủ mười một ràng buộc R-*.
+- **Output:** `registry_beacon.ak` cùng bộ kiểm thử phủ đủ các ràng buộc R-*.
 - **Test:** mỗi ràng buộc một ca **từ chối** riêng: R-SIG, R-MINT-1, R-MINT-2, R-OUT-1 (gồm ca **đặt
   hồ sơ ở script lạ** — ca đã từng lọt ở v1), R-NAME, R-POLICY, R-VER, R-WF, R-VALUE, R-EPOCH,
-  R-BIND; cộng một ca đốt beacon → từ chối.
+  R-BIND, R-BURN; cộng ca đốt beacon bằng redeemer đăng ký → từ chối.
 - **Acceptance:** mọi dòng trong bảng kẻ tấn công [`Math-Spec.md`](./Math-Spec.md) §8 ghi "chặn" đều
   có ít nhất một ca kiểm thử tương ứng.
 - **Evidence:** output thô liệt kê tên từng ca.
@@ -126,11 +126,12 @@ Trạng thái mốc dùng bộ đóng của chuẩn: `not_started` / `blocked-by
 
 **M3 — Validator chi tiêu `registry`**  ·  trạng thái `in_progress`
 
-- **Output:** `registry.ak` với **hai** nhánh redeemer (`UpdateEntry`, `MigrateEntry`) cùng bộ kiểm thử.
+- **Output:** `registry.ak` với **ba** nhánh redeemer (`UpdateEntry`, `MigrateEntry`, `CloseEntry`) cùng bộ kiểm thử.
 - **Test:** ca từ chối cho U-SIG, U-SINGLE, U-NFT, U-ID (sáu trường), U-VER, U-MUT, U-MINT-0,
   U-TERMINAL, U-VALUE, U-GOV; ca từ chối cho M-SIG, M-GOV, M-DEST, M-STATUS, M-VER, M-ID, M-NFT,
-  M-VALUE, M-MINT-0; và hai ca **chấp nhận** quan trọng: `Active → Paused` chỉ với chữ ký authority,
-  và **di trú một hồ sơ `Retired`** (chính lỗ mà v2 vá).
+  M-VALUE, M-MINT-0; cho C-RETIRED, C-GOV, C-SINGLE, C-NFT, C-BURN, C-RETURN; và ba ca **chấp nhận** quan
+  trọng: `Active → Paused` chỉ với chữ ký authority, **di trú một hồ sơ `Retired`** (chính lỗ mà v2 vá), và
+  **đóng một hồ sơ `Retired` không có chữ ký authority**.
 - **Acceptance:** không ca nào cũ bị xoá để cho xanh; ca hỏng vì đổi lược đồ thì **sửa**, không xoá.
 - **Evidence:** output thô + `git diff --stat` cho thấy số ca không giảm.
 - **Tech:** Aiken. **Libs:** `aiken-lang/stdlib`.
@@ -334,6 +335,8 @@ quyền release** (blast-radius nhỏ) — dùng chung KHÔNG còn rủi ro an t
 | Authority tập trung (curated) | Quyền authority CHỈ niêm yết, KHÔNG value (tách `governance_ref`); lộ trình committee → DAO (§6.1). |
 | **Authority 1 key-hash = SPOF (audit #4)** | **PHẢI** chốt `registry_authority` là **committee multisig** (M-of-N), KHÔNG vkh đơn, trước mainnet (§6.1, G3). |
 | `platform_id` chiếm tên / trùng (audit #2) | Van quy trình (KHÔNG mật mã): authority không ký trùng (R-SIG) + SDK `discoverPlatforms.duplicate`/`findDuplicatePlatformIds`. v1.x: one-shot genesis_ref. |
+| **`platform_id` đã đóng bị đúc lại** | SDK quét ô đang sống nên KHÔNG thấy tên đã đóng. Người duyệt tra lịch sử mint của `(beacon_policy, platform_id)`; có lượt đốt thì không ký. |
+| **Đóng hồ sơ mà cổng quản trị không tiêu được ADA** | Chuỗi không kiểm được. `planCloseEntry` đòi khai `governanceSpendable: true` khi đồng thuận bằng withdrawal (`CLS-SPENDABLE`). |
 | **Entry nói dối custody (audit #6)** | **R-BIND** ép entry trỏ custody THẬT lúc đăng ký; reader route phí gọi `verifyEntryAgainstCustody` đối soát custody hậu kỳ (G6). |
 | **Revive platform đã Retired** | **U-TERMINAL** ép on-chain (Retired terminal, cấm spend entry Retired); off-chain `UPD-TERMINAL`. |
 | Replay chéo proposal (#1B) | **ĐÓNG (F10)** — Treasury `spend_spec_hash` gồm `instance_id`. PK6 governance_ref riêng nay là khuyến nghị tách quyền. Governance commit đúng instance_id khi tạo proposal. |

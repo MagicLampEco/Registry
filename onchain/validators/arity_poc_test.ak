@@ -15,13 +15,16 @@
 use aiken/builtin
 use aiken/collection/list
 use cardano/address.{Credential, VerificationKey}
-use magiclamp/registry/platform.{Active, PlatformEntry, PlatformStatus,
-  entry_field_count, entry_from_migrated}
+use magiclamp/registry/platform.{
+  Active, PlatformEntry, PlatformStatus, entry_field_count, entry_from_migrated,
+}
 use magiclamp/registry/types.{AssetKey}
 
-const gov: ByteArray = #"9019019019019019019019019019019019019019019019019019019a"
+const gov: ByteArray =
+  #"9019019019019019019019019019019019019019019019019019019a"
 
-const hash28: ByteArray = #"c05dc05dc05dc05dc05dc05dc05dc05dc05dc05dc05dc05dc05dc05d"
+const hash28: ByteArray =
+  #"c05dc05dc05dc05dc05dc05dc05dc05dc05dc05dc05dc05dc05dc05d"
 
 // Lược đồ GIẢ ĐỊNH của một phiên bản sau: y hệt `PlatformEntry` v2, thêm ĐÚNG MỘT
 // trường ở CUỐI. Thêm ở cuối là cách thêm ít phá nhất (Plutus Data đọc theo vị trí),

@@ -11,8 +11,10 @@
 //       accepted_assets:List<AssetKey>, cut_bps:int, created_epoch:int, status,
 //       substrate_flags:int, app_signer:Credential ])
 //   RegisterPlatform = Constr(0, [])                                  (RegistryBeaconRedeemer)
+//   BurnBeacon       = Constr(1, [])                                  (RegistryBeaconRedeemer)
 //   UpdateEntry      = Constr(0, [])                                  (RegistryRedeemer)
 //   MigrateEntry     = Constr(1, [new_registry_hash:bytes, new_spec_version:int])
+//   CloseEntry       = Constr(2, [])                                  (RegistryRedeemer)
 //
 // ĐỔI SO VỚI v1: thêm `spec_version` làm trường ĐẦU, thêm `beacon_policy` ngay SAU
 // `seed_policy`, và redeemer spend có thêm nhánh MigrateEntry. Datum v1 (9 trường) giải mã
@@ -50,11 +52,13 @@ function decodeAssetKey(d: Data): AssetKey {
 // ── Redeemer constructor index map (gương platform.ak) ─────────────────────
 export const REGISTRY_BEACON_REDEEMER = {
   RegisterPlatform: 0,
+  BurnBeacon:       1,
 } as const;
 
 export const REGISTRY_REDEEMER = {
   UpdateEntry:  0,
   MigrateEntry: 1,
+  CloseEntry:   2,
 } as const;
 
 // ── PlatformStatus index map (theo thứ tự khai báo platform.ak) ────────────
@@ -216,6 +220,15 @@ export function registerPlatformRedeemerToCbor(): string {
   return Data.to(encodeRegisterPlatformRedeemer());
 }
 
+/** BurnBeacon = Constr(1, []) — đốt đúng một beacon, đi kèm CloseEntry. */
+export function encodeBurnBeaconRedeemer(): Constr<Data> {
+  return new Constr(REGISTRY_BEACON_REDEEMER.BurnBeacon, []);
+}
+
+export function burnBeaconRedeemerToCbor(): string {
+  return Data.to(encodeBurnBeaconRedeemer());
+}
+
 export function encodeUpdateEntryRedeemer(): Constr<Data> {
   return new Constr(REGISTRY_REDEEMER.UpdateEntry, []);
 }
@@ -240,11 +253,26 @@ export function migrateEntryRedeemerToCbor(
   return Data.to(encodeMigrateEntryRedeemer(newRegistryHash, newSpecVersion));
 }
 
-/** Mã hoá RegistryRedeemer (cả hai nhánh) — tiện cho bên gọi giữ một kiểu duy nhất. */
+/** CloseEntry = Constr(2, []) — đóng hồ sơ đã Retired. */
+export function encodeCloseEntryRedeemer(): Constr<Data> {
+  return new Constr(REGISTRY_REDEEMER.CloseEntry, []);
+}
+
+export function closeEntryRedeemerToCbor(): string {
+  return Data.to(encodeCloseEntryRedeemer());
+}
+
+/** Mã hoá RegistryRedeemer (cả ba nhánh) — tiện cho bên gọi giữ một kiểu duy nhất. */
 export function encodeRegistryRedeemer(r: RegistryRedeemer): Constr<Data> {
-  return r.kind === "UpdateEntry"
-    ? encodeUpdateEntryRedeemer()
-    : encodeMigrateEntryRedeemer(r.new_registry_hash, r.new_spec_version);
+  switch (r.kind) {
+    case "UpdateEntry":  return encodeUpdateEntryRedeemer();
+    case "MigrateEntry": return encodeMigrateEntryRedeemer(r.new_registry_hash, r.new_spec_version);
+    case "CloseEntry":   return encodeCloseEntryRedeemer();
+    default: {
+      const unknown: never = r;
+      throw new Error(`RDATUM-035: RegistryRedeemer không rõ kind: ${JSON.stringify(unknown)}`);
+    }
+  }
 }
 
 export function registryRedeemerToCbor(r: RegistryRedeemer): string {
@@ -269,6 +297,12 @@ export function decodeRegistryRedeemer(d: Data): RegistryRedeemer {
       new_registry_hash: asBytes(c.fields[0]!, "MigrateEntry.new_registry_hash"),
       new_spec_version:  asInt(c.fields[1]!, "MigrateEntry.new_spec_version"),
     };
+  }
+  if (c.index === REGISTRY_REDEEMER.CloseEntry) {
+    if (c.fields.length !== 0) {
+      throw new Error(`RDATUM-034: CloseEntry expects 0 fields, got ${c.fields.length}`);
+    }
+    return { kind: "CloseEntry" };
   }
   throw new Error(`RDATUM-033: RegistryRedeemer unknown Constr ${c.index}`);
 }

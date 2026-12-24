@@ -11,9 +11,10 @@
 // PlatformStatus : Active=Constr(0,[]), Paused=Constr(1,[]), Retired=Constr(2,[])
 // AssetKey       = Constr(0, [policy:bytes, name:bytes])
 // Credential     : VerificationKey(hash)=Constr(0,[bytes]), Script(hash)=Constr(1,[bytes])  (cardano/address)
-// RegistryBeaconRedeemer : RegisterPlatform = Constr(0,[])
+// RegistryBeaconRedeemer : RegisterPlatform = Constr(0,[]), BurnBeacon = Constr(1,[])
 // RegistryRedeemer       : UpdateEntry = Constr(0,[])
 //                          MigrateEntry{new_registry_hash, new_spec_version} = Constr(1,[bytes,int])
+//                          CloseEntry = Constr(2,[])
 //
 // ĐẢO CHIỀU PHỤ THUỘC (hướng B): Registry KHÔNG nhập kiểu nào từ repo LAMP. AssetKey khai
 // tại chỗ — cùng HÌNH DẠNG cấu trúc với Treasury AssetKey nên gán qua lại vẫn hợp lệ
@@ -119,10 +120,11 @@ export interface RegistryScripts {
   beaconPolicy: string;
 }
 
-/** Redeemer spend của validator `registry` (v2 — hai nhánh). */
+/** Redeemer spend của validator `registry` (v2 — ba nhánh). */
 export type RegistryRedeemer =
   | { kind: "UpdateEntry" }
-  | { kind: "MigrateEntry"; new_registry_hash: string; new_spec_version: bigint };
+  | { kind: "MigrateEntry"; new_registry_hash: string; new_spec_version: bigint }
+  | { kind: "CloseEntry" };
 
 /** Một khoang kế toán trong kho của platform (id + nhãn người đọc).
  *  bucket_id là Int dùng trong ledger của kho + category của CollectItem. */

@@ -123,22 +123,32 @@ pub type PlatformStatus {
 /// ⚠ THỨ TỰ TRƯỜNG LÀ HỢP ĐỒNG LIÊN BÊN (Plutus Data theo vị trí) — off-chain decode
 /// theo đúng thứ tự này. Đổi thứ tự/chèn giữa = phá mọi bên đọc.
 pub type PlatformEntry {
-  spec_version    : Int,              // phiên bản lược đồ hồ sơ (v2 = 2)
-  platform_id     : ByteArray,        // định danh platform (= beacon NFT name)
-  instance_id     : ByteArray,        // Treasury custody instance_id (= seed NFT name)
-  custody_hash    : ByteArray,        // script hash custody.ak của platform
-  seed_policy     : ByteArray,        // policy NFT authenticity custody (custody_seed)
-  beacon_policy   : ByteArray,        // policy beacon NFT — tự khai, ép khớp lúc mint (R-POLICY)
-  governance_ref  : ByteArray,        // script hash cổng đồng thuận DAO/committee (LUÔN 28 byte)
-  accepted_assets : List<AssetKey>,   // assets platform thu (LAMP/ADA/token)
-  cut_bps         : Int,              // protocol_cut_bps của instance
+  // phiên bản lược đồ hồ sơ (v2 = 2)
+  spec_version: Int,
+  // định danh platform (= beacon NFT name)
+  platform_id: ByteArray,
+  // Treasury custody instance_id (= seed NFT name)
+  instance_id: ByteArray,
+  // script hash custody.ak của platform
+  custody_hash: ByteArray,
+  // policy NFT authenticity custody (custody_seed)
+  seed_policy: ByteArray,
+  // policy beacon NFT — tự khai, ép khớp lúc mint (R-POLICY)
+  beacon_policy: ByteArray,
+  // script hash cổng đồng thuận DAO/committee (LUÔN 28 byte)
+  governance_ref: ByteArray,
+  // assets platform thu (LAMP/ADA/token)
+  accepted_assets: List<AssetKey>,
+  // protocol_cut_bps của instance
+  cut_bps: Int,
   // ⚠ TÊN TRƯỜNG NÓI SAI ĐƠN VỊ — giữ tên vì đó là hợp đồng với off-chain (đổi tên =
   // đổi lược đồ). Giá trị thật là "Ô 5 NGÀY kể từ mốc Unix" (posix_ms / 432_000_000),
   // KHÔNG phải số epoch Cardano: tại mốc Shelley (epoch 208 = 1596059091 s) hàm trả
   // 3694, biên ô lật sớm hơn biên epoch thật ~251.091 s ≈ 2,9 ngày; trên Preview
   // (epoch = 1 ngày) sai số là 5×. Xem `util.get_time_bucket_bounded`.
-  created_epoch   : Int,              // ô-thời-gian đăng ký (ép == ô của chính tx đăng ký)
-  status          : PlatformStatus,
+  // ô-thời-gian đăng ký (ép == ô của chính tx đăng ký)
+  created_epoch: Int,
+  status: PlatformStatus,
   // LỜI KHAI "platform này dùng những NỀN nào của hệ" — cờ bit, ý nghĩa từng bit ở
   // `substrate_flags_max`. Nối vào ĐUÔI (Plutus Data đọc theo vị trí ⇒ chèn giữa phá mọi
   // bên đọc); đây là trường thứ 12 (trường thứ 13 `app_signer` nối tiếp sau nó) và thêm trường về sau tốn một lần di trú MỌI hồ sơ
@@ -154,7 +164,7 @@ pub type PlatformEntry {
   // `mutable_fields_valid`). Nó KHÔNG kiểm "đã khai đủ bốn nền", cũng KHÔNG kiểm lời khai
   // có đúng sự thật không. Bắt buộc bốn nền là SÀN HẠNG ở tầng off-chain (chuẩn đăng ký),
   // không phải việc của validator. Đừng thêm `== 15` hay `>= 15` ở bất kỳ đâu.
-  substrate_flags : Int,
+  substrate_flags: Int,
   // KHOÁ KÝ VẬN HÀNH CỦA APP — trường thứ 13, nối vào ĐUÔI sau `substrate_flags` (vị trí 12,
   // đếm từ 0). `Credential` của `cardano/address`: `VerificationKey(hash)` | `Script(hash)`.
   //
@@ -170,13 +180,16 @@ pub type PlatformEntry {
   // (`governed_fields_changed`) — xoay khoá = authority ký VÀ đồng thuận `governance_ref`;
   // KHÔNG nằm trong `identity_preserved` (xoay khoá được, platform vẫn là nó). Không có
   // trường DID chủ app: sổ đăng ký tài nguyên, DID là hệ quả của đăng ký, không phải trường.
-  app_signer      : Credential,
+  app_signer: Credential,
 }
 
 /// Redeemer minting policy registry_beacon.
 pub type RegistryBeaconRedeemer {
   // Đăng ký platform mới: mint 1 beacon NFT (name=platform_id), authority ký.
   RegisterPlatform
+  // constr 1 — Đốt beacon của một hồ sơ đang đóng. Policy chỉ ép "đúng 1 token, đúng −1";
+  // ai được đốt là việc của script đang GIỮ beacon (nhánh `CloseEntry` của `registry`).
+  BurnBeacon
 }
 
 /// Redeemer spend validator registry.
@@ -187,6 +200,9 @@ pub type RegistryRedeemer {
   // constr 1 — Di trú hồ sơ sang một registry validator MỚI (xoay quyền/nâng lược đồ).
   // Đưa hồ sơ ra khỏi quyền tài phán của validator này ⇒ đòi cả authority lẫn quản trị.
   MigrateEntry { new_registry_hash: ByteArray, new_spec_version: Int }
+  // constr 2 — Đóng hồ sơ đã `Retired`: đốt beacon, trả toàn bộ lovelace của ô về
+  // `Script(governance_ref)`. Đòi đồng thuận quản trị, KHÔNG đòi authority.
+  CloseEntry
 }
 
 // ── Tính hợp lệ một entry tại đăng ký (S-REG-*) ──
@@ -195,7 +211,9 @@ pub type RegistryRedeemer {
 /// `instance_id` là ASSET NAME (độ dài tuỳ ý, chỉ ép khác rỗng); `custody_hash` và
 /// `seed_policy` là script hash / policy id ⇒ ĐÚNG 28 byte.
 pub fn shape_custodial(e: PlatformEntry) -> Bool {
-  bytearray.length(e.instance_id) > 0 && bytearray.length(e.custody_hash) == script_hash_len && bytearray.length(e.seed_policy) == script_hash_len && e.accepted_assets != [] && e.cut_bps >= 0 && e.cut_bps <= 10000
+  bytearray.length(e.instance_id) > 0 && bytearray.length(e.custody_hash) == script_hash_len && bytearray.length(
+    e.seed_policy,
+  ) == script_hash_len && e.accepted_assets != [] && e.cut_bps >= 0 && e.cut_bps <= 10000
 }
 
 /// Hồ sơ KHÔNG KHO — dịch vụ không thu tiền qua hệ. RỖNG HẾT, không nửa vời.
@@ -302,9 +320,9 @@ pub fn identity_preserved(a: PlatformEntry, b: PlatformEntry) -> Bool {
 /// biểu diễn hai-bù) qua được vế trên nếu chỉ chặn một chiều — và một lời khai âm không
 /// có nghĩa nào trong hệ cờ bit.
 pub fn mutable_fields_valid(e: PlatformEntry) -> Bool {
-  bytearray.length(e.governance_ref) == script_hash_len && app_signer_valid(e) && governance_ref_distinct(e) && list.length(
-    e.accepted_assets,
-  ) <= max_accepted_assets && e.substrate_flags >= 0 && e.substrate_flags <= substrate_flags_max && or {
+  bytearray.length(e.governance_ref) == script_hash_len && app_signer_valid(e) && governance_ref_distinct(
+    e,
+  ) && list.length(e.accepted_assets) <= max_accepted_assets && e.substrate_flags >= 0 && e.substrate_flags <= substrate_flags_max && or {
     shape_custodial(e),
     shape_non_custodial(e),
   }
@@ -383,7 +401,10 @@ pub fn migrate_destination_distinct(
   e: PlatformEntry,
   new_registry_hash: ByteArray,
 ) -> Bool {
-  new_registry_hash != e.beacon_policy && new_registry_hash != e.custody_hash && new_registry_hash != e.seed_policy && new_registry_hash != e.governance_ref && app_signer_not_script(e, new_registry_hash)
+  new_registry_hash != e.beacon_policy && new_registry_hash != e.custody_hash && new_registry_hash != e.seed_policy && new_registry_hash != e.governance_ref && app_signer_not_script(
+    e,
+    new_registry_hash,
+  )
 }
 
 /// Số trường của `PlatformEntry` ở lược đồ hiện hành. Đổi lược đồ thì đổi số này — bài

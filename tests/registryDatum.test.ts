@@ -10,7 +10,8 @@ import {
   encodePlatformStatus, decodePlatformStatus,
   encodeRegisterPlatformRedeemer, encodeUpdateEntryRedeemer, encodeMigrateEntryRedeemer,
   registryRedeemerToCbor, registryRedeemerFromCbor, decodeRegistryRedeemer,
-  PLATFORM_STATUS, REGISTRY_REDEEMER, PLATFORM_ENTRY_FIELDS,
+  burnBeaconRedeemerToCbor, closeEntryRedeemerToCbor,
+  PLATFORM_STATUS, REGISTRY_BEACON_REDEEMER, REGISTRY_REDEEMER, PLATFORM_ENTRY_FIELDS,
 } from "../offchain/src/registryDatum.js";
 import type { AppSigner, PlatformEntry } from "../offchain/src/types.js";
 import { SPEC_VERSION_V2 } from "../offchain/src/types.js";
@@ -148,15 +149,23 @@ describe("PlatformStatus Constr index khớp platform.ak", () => {
   });
 });
 
-describe("RegistryRedeemer v2 — hai nhánh", () => {
+describe("RegistryRedeemer v2 — ba nhánh", () => {
   it("RegisterPlatform = Constr(0,[]) (CBOR d87980)", () => {
     expect(encodeRegisterPlatformRedeemer().index).toBe(0);
     expect(encodeRegisterPlatformRedeemer().fields.length).toBe(0);
     expect(Data.to(encodeRegisterPlatformRedeemer())).toBe("d87980");
   });
 
+  it("BurnBeacon = Constr(1,[]) (CBOR d87a80) ; CloseEntry = Constr(2,[]) (CBOR d87b80)", () => {
+    expect(REGISTRY_BEACON_REDEEMER).toEqual({ RegisterPlatform: 0, BurnBeacon: 1 });
+    expect(burnBeaconRedeemerToCbor()).toBe("d87a80");
+    expect(closeEntryRedeemerToCbor()).toBe("d87b80");
+    expect(registryRedeemerFromCbor(registryRedeemerToCbor({ kind: "CloseEntry" }))).toEqual({ kind: "CloseEntry" });
+    expect(() => decodeRegistryRedeemer(new Constr(2, [1n]))).toThrow(/RDATUM-034/);
+  });
+
   it("UpdateEntry = Constr(0,[]) ; MigrateEntry = Constr(1,[bytes,int])", () => {
-    expect(REGISTRY_REDEEMER).toEqual({ UpdateEntry: 0, MigrateEntry: 1 });
+    expect(REGISTRY_REDEEMER).toEqual({ UpdateEntry: 0, MigrateEntry: 1, CloseEntry: 2 });
     expect(encodeUpdateEntryRedeemer().index).toBe(0);
     const m = encodeMigrateEntryRedeemer("ff".repeat(28), 3n);
     expect(m.index).toBe(1);
