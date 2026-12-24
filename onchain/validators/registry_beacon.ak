@@ -58,8 +58,10 @@
 //             KHÔNG hạ an toàn: R-BIND vốn chỉ kiểm entry TỰ NHẤT QUÁN (xem chú thích tại
 //             chỗ — một kho tự dựng hoàn toàn vẫn qua được), cổng thật là chữ ký authority.
 // ÉP (BurnBeacon — đóng hồ sơ đã Retired):
-//   R-BURN    tx.mint của policy này là ĐÚNG 1 token, lượng ĐÚNG −1. Không ép gì thêm ở đây, có
-//             chủ ý: beacon chỉ nằm trong ô hồ sơ, nên muốn đốt thì phải TIÊU ô đó, và
+//   R-BURN    tx.mint của policy này là ĐÚNG 1 token, lượng ĐÚNG −1, và không ô ra nào còn
+//             mang token đó (đốt một bản trong khi một bản trùng tên thoát ra ví). Không ép
+//             "ai được đốt" ở đây, có chủ ý: beacon chỉ nằm trong ô hồ sơ, nên muốn đốt
+//             thì phải TIÊU ô đó, và
 //             `registry.spend` mới là chỗ phán quyết — Update/Migrate cấm mint/burn
 //             (U-MINT-0/M-MINT-0), chỉ `CloseEntry` cho, kèm Retired + đồng thuận quản trị.
 //             Ép "ô bị tiêu nằm ở registry_hash" tại đây thì hồ sơ đã DI TRÚ sang registry
@@ -103,7 +105,9 @@ validator registry_beacon(
         register_ok(registry_authority, registry_hash, policy_id, tx)
       BurnBeacon -> {
         // R-BURN: đúng 1 token, lượng đúng −1. Lượng dương phải đi đường RegisterPlatform.
-        expect [Pair(_, qty)] = dict.to_pairs(assets.tokens(tx.mint, policy_id))
+        expect [Pair(name, qty)] =
+          dict.to_pairs(assets.tokens(tx.mint, policy_id))
+        expect util.count_outputs_with_token(tx.outputs, policy_id, name) == 0
         qty == -1
       }
     }

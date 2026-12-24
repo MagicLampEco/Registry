@@ -452,8 +452,9 @@ R-BIND    entry trỏ kho THẬT — CHỈ ÁP CHO HẠNG CÓ KHO (`:199-202`):
 
 ```
 R-BURN    tx.mint của policy này là ĐÚNG 1 token, lượng ĐÚNG −1
+            ∧ không ô ra nào còn mang token đó
           ⇒ nhánh này không đúc được gì; đúc phải đi đường RegisterPlatform.
-          > Không ép thêm ở đây, có chủ ý. R-OUT-1 đặt beacon vào ô hồ sơ, U-NFT/M-NFT giữ nó trong ô hồ
+          > Không ép "ai được đốt" ở đây, có chủ ý. R-OUT-1 đặt beacon vào ô hồ sơ, U-NFT/M-NFT giữ nó trong ô hồ
             sơ, nên muốn đốt phải TIÊU ô đó, và `registry.spend` mới là chỗ phán quyết: Update/Migrate cấm
             mint/burn, chỉ CloseEntry cho. Ép "ô bị tiêu nằm ở registry_hash" tại đây thì hồ sơ đã DI TRÚ
             sang registry mới (beacon vẫn thuộc policy này) không bao giờ đóng được.
@@ -728,22 +729,29 @@ C-SINGLE  count_inputs_at_script(tx.inputs, own_hash) == 1
           ⇒ mỗi giao dịch đóng một hồ sơ. Hai hồ sơ cùng cổng không dùng chung một khoản trả.
 C-NFT     has_one_nft(reg_in.value, entry_in.beacon_policy, entry_in.platform_id)
 C-BURN    tx.mint == { (entry_in.beacon_policy, entry_in.platform_id) ↦ −1 }
-          ⇒ đốt đúng beacon của ô này và không mint/burn gì khác.
+            ∧ count_outputs_with_token(tx.outputs, entry_in.beacon_policy, entry_in.platform_id) == 0
+          ⇒ đốt đúng beacon của ô này, không mint/burn gì khác, và không bản trùng tên nào thoát ra ô
+            khác. Vế hai chặn `platform_id` bị đúc trùng ở hai đời registry đóng chung một khoản trả:
+            C-SINGLE chỉ đếm ô ở own_hash nên không thấy ô kia.
 C-RETURN  lovelace(outputs @ Script(governance_ref)) − lovelace(inputs @ Script(governance_ref))
             ≥ lovelace(reg_in)
           ⇒ tính RÒNG: cổng thường tiêu và tái tạo ô của chính nó trong cùng giao dịch, nên đếm "có một ô
             ra đủ lớn" thì ô tái tạo ấy thoả thay. Phí do ví trả, không trừ vào khoản này.
 ```
 
-**Bốn điều validator không kiểm, người gọi phải biết:**
+**Năm điều validator không kiểm, người gọi phải biết:**
 
 1. **Cổng có tiêu được ADA không.** Từ một script hash không suy ra được script đó có nhánh `spend`. Cổng
    chỉ có nhánh withdraw thì ADA trả về đó nằm chết. `planCloseEntry` đòi `governanceSpendable: true` khi
    đồng thuận bằng withdrawal (lỗi `CLS-SPENDABLE`); đồng thuận bằng spend thì tự chứng minh.
 2. **Datum của ô trả.** Cổng đòi datum mà ô trả không có thì cũng không tiêu được. Bên dựng giao dịch chịu.
-3. **Hai validator cùng đòi trả về một cổng trong một giao dịch.** C-SINGLE chặn hai hồ sơ của cùng
-   registry; nó không thấy một validator khác cũng đếm ô ra ở cổng đó. Mức thiệt tối đa cỡ lovelace của ô.
+3. **Hai validator cùng đòi trả về một cổng trong một giao dịch.** C-SINGLE và C-BURN chặn hai
+   hồ sơ Registry, kể cả ở hai đời; chúng không thấy một validator khác cũng đếm ô ra ở cổng đó.
+   Mức thiệt tối đa cỡ lovelace của ô.
 4. **Cổng cần mint/burn để đồng thuận.** C-BURN từ chối, giống R-MINT-2 đã từ chối lúc đăng ký.
+5. **Phần stake của ô trả.** C-RETURN đếm theo payment credential, nên ô trả gắn stake credential lạ vẫn
+   được tính. ADA vẫn do cổng giữ, phần thưởng stake thì không. `planCloseEntry` trả về script hash của
+   cổng; bên dựng giao dịch dùng địa chỉ không có phần stake.
 
 **Tên đã đóng đúc lại được.** Đóng xong không còn token nào mang tên ấy, và validator không nhớ. Authority
 ký là đúc lại được, nên khâu duyệt phải tra lịch sử mint của `(beacon_policy, platform_id)` trước khi ký
@@ -781,8 +789,8 @@ khác nhau**, và chỗ đó quyết định lỗ R-OUT-1 ở §3.
 2026-08-04 (`registry_beacon.ak:9-13`). Đảo chiều là cách DUY NHẤT ép được đích ngay tại cửa sinh: bên
 đúc phải biết hash đích, nên bên kia phải là bên bị cắt tham số.
 
-Self-ref NFT KHÔNG bị bỏ — `output_with_token` vẫn là cách CHỌN ô ra (`registry_beacon.ak:105`,
-`util.ak:116-124`). v2 chỉ ép thêm một dòng lên ô đã chọn. Gương mẫu `custody_seed` Treasury
+Self-ref NFT KHÔNG bị bỏ — `output_with_token` vẫn là cách CHỌN ô ra (trong `register_ok` của
+`registry_beacon.ak`, định nghĩa ở `util.ak`). v2 chỉ ép thêm một dòng lên ô đã chọn. Gương mẫu `custody_seed` Treasury
 (`Treasury/EXEC.md §16`) vì thế vẫn đứng.
 
 **Cái giá phải trả, ghi rõ không giấu.** `beacon_policy` nay là **lời tự khai trong datum**, và

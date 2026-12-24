@@ -1096,7 +1096,7 @@ async function main(): Promise<void> {
     () => closeTx(closeB()).mintAssets({ [seedPolicy + asciiToHex("extra")]: 1n })
       .attach.MintingPolicy(seedScript).addSignerKey(authPkh));
   await closeAttack("A-C10", "Đóng hai hồ sơ trong một giao dịch, đủ đồng thuận của cả hai cổng", [G, X],
-    "registry.spend CloseEntry C-SINGLE / C-BURN", () => {
+    "registry.spend CloseEntry C-SINGLE", () => {
       const lovelaceA = movedA.assets.lovelace ?? 0n;
       return lucid.newTx()
         .collectFrom([movedA, closingB], closeEntryRedeemerToCbor()).attach.SpendingValidator(destSpend)

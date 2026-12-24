@@ -157,9 +157,11 @@
 //              lúc Retire, và đòi thêm một chữ ký ở đây thì mất khoá authority (hay authority
 //              im lặng) là ADA của platform kẹt lại — đúng cái nhánh này sinh ra để gỡ.
 //   C-SINGLE   đúng 1 input ở own_hash, và 0 output ở own_hash.
-//   C-BURN     tx.mint là ĐÚNG beacon của hồ sơ, lượng −1, không gì khác. Vế "không gì khác"
-//              còn chặn hai hồ sơ (kể cả ở hai đời registry) đóng chung một tx rồi cùng
-//              trỏ vào một khoản trả.
+//   C-BURN     tx.mint là ĐÚNG beacon của hồ sơ, lượng −1, không gì khác; và KHÔNG ô ra nào
+//              còn mang beacon ấy. Hai vế cộng lại cho đúng MỘT beacon này ở toàn bộ input.
+//              Vế hai chặn ca `platform_id` bị đúc trùng, mỗi ô ở một đời registry: C-SINGLE
+//              chỉ đếm ô ở own_hash nên cả hai validator cùng nhận một lượt đốt và một khoản
+//              trả, còn beacon thứ hai cùng ADA của ô kia về túi người dựng tx.
 //   C-NFT      ô vào mang đúng beacon của nó.
 //   C-RETURN   lovelace RÒNG vào Script(governance_ref) (ra − vào) ≥ toàn bộ lovelace của ô
 //              hồ sơ. Tính ròng vì cổng quản trị thường tự tiêu-và-tái-tạo ô của mình trong
@@ -482,9 +484,16 @@ validator registry(registry_authority: ByteArray) {
             entry_in.platform_id,
           )
 
-        // C-BURN: cả tx chỉ mint/burn đúng một thứ — beacon này, lượng −1.
+        // C-BURN: cả tx chỉ mint/burn đúng một thứ — beacon này, lượng −1 — và không beacon
+        // nào cùng tên thoát ra ô khác.
         expect
           tx.mint == assets.from_asset(beacon_policy, entry_in.platform_id, -1)
+        expect
+          util.count_outputs_with_token(
+            tx.outputs,
+            beacon_policy,
+            entry_in.platform_id,
+          ) == 0
 
         // C-RETURN: ròng vào cổng quản trị ≥ toàn bộ lovelace của ô hồ sơ.
         let gov_in =

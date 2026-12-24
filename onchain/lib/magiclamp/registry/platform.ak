@@ -123,31 +123,31 @@ pub type PlatformStatus {
 /// ⚠ THỨ TỰ TRƯỜNG LÀ HỢP ĐỒNG LIÊN BÊN (Plutus Data theo vị trí) — off-chain decode
 /// theo đúng thứ tự này. Đổi thứ tự/chèn giữa = phá mọi bên đọc.
 pub type PlatformEntry {
-  spec_version: Int,
   // phiên bản lược đồ hồ sơ (v2 = 2)
-  platform_id: ByteArray,
+  spec_version: Int,
   // định danh platform (= beacon NFT name)
-  instance_id: ByteArray,
+  platform_id: ByteArray,
   // Treasury custody instance_id (= seed NFT name)
-  custody_hash: ByteArray,
+  instance_id: ByteArray,
   // script hash custody.ak của platform
-  seed_policy: ByteArray,
+  custody_hash: ByteArray,
   // policy NFT authenticity custody (custody_seed)
-  beacon_policy: ByteArray,
+  seed_policy: ByteArray,
   // policy beacon NFT — tự khai, ép khớp lúc mint (R-POLICY)
-  governance_ref: ByteArray,
+  beacon_policy: ByteArray,
   // script hash cổng đồng thuận DAO/committee (LUÔN 28 byte)
-  accepted_assets: List<AssetKey>,
+  governance_ref: ByteArray,
   // assets platform thu (LAMP/ADA/token)
-  cut_bps: Int,
+  accepted_assets: List<AssetKey>,
   // protocol_cut_bps của instance
+  cut_bps: Int,
   // ⚠ TÊN TRƯỜNG NÓI SAI ĐƠN VỊ — giữ tên vì đó là hợp đồng với off-chain (đổi tên =
   // đổi lược đồ). Giá trị thật là "Ô 5 NGÀY kể từ mốc Unix" (posix_ms / 432_000_000),
   // KHÔNG phải số epoch Cardano: tại mốc Shelley (epoch 208 = 1596059091 s) hàm trả
   // 3694, biên ô lật sớm hơn biên epoch thật ~251.091 s ≈ 2,9 ngày; trên Preview
   // (epoch = 1 ngày) sai số là 5×. Xem `util.get_time_bucket_bounded`.
-  created_epoch: Int,
   // ô-thời-gian đăng ký (ép == ô của chính tx đăng ký)
+  created_epoch: Int,
   status: PlatformStatus,
   // LỜI KHAI "platform này dùng những NỀN nào của hệ" — cờ bit, ý nghĩa từng bit ở
   // `substrate_flags_max`. Nối vào ĐUÔI (Plutus Data đọc theo vị trí ⇒ chèn giữa phá mọi

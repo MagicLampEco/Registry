@@ -1459,7 +1459,7 @@ mã từ chối (R1/R2/R3), ngày, và câu giải thích đã trả cho bên n�
 - **Đóng hồ sơ lấy lại ADA.** Platform tự đóng hồ sơ đã `Retired` bằng đồng thuận quản trị của mình, không
   cần quyền đăng ký ký. Beacon bị đốt, toàn bộ lovelace của ô về `Script(governance_ref)`. Hai điều phải
   biết trước: cổng quản trị phải có nhánh **chi tiêu**, vì cổng chỉ nhận withdrawal thì ADA về đó nằm chết và
-  chuỗi không chặn; và tên đã đóng không cấp lại. Lịch sử vẫn tra được qua lịch sử mint của asset.
+  chuỗi không chặn; và khâu duyệt không cấp lại tên đã đóng (§5). Lịch sử vẫn tra được qua lịch sử mint của asset.
 - ⚠️ **Trạng thái là nhãn niêm yết, không phải van khoá tiền.** Đặt `Paused` hay `Retired` **không**
   dừng dòng thu/chi ở kho — kho vẫn vận hành qua cổng quản trị riêng của nó. Ai hiểu "Retired = quỹ
   đã đóng" là hiểu sai (`Specs/CONTRACT.md` bất biến PK10).

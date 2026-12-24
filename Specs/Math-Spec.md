@@ -133,7 +133,7 @@ R-BIND     ∃ r ∈ tx.reference_inputs : quantity(val(r), e.seed_policy, e.ins
 **`BurnBeacon`** (constr 1):
 
 ```
-R-BURN     tokens(tx.mint, P_b) = { t ↦ −1 }  với đúng một t
+R-BURN     tokens(tx.mint, P_b) = { t ↦ −1 }  với đúng một t  ∧  ∀ o ∈ outputs: quantity(val(o), P_b, t) = 0
 ```
 
 Mọi mục đích khác → `fail`.
@@ -187,7 +187,7 @@ C-RETIRED  σ(e_in) = Retired
 C-GOV      governance_consented(tx, G)
 C-SINGLE   đúng 1 input ở Script(H_reg) ∧ 0 output ở Script(H_reg)
 C-NFT      quantity(val(in), e_in.beacon_policy, pid) = 1
-C-BURN     tx.mint = { (e_in.beacon_policy, pid) ↦ −1 }
+C-BURN     tx.mint = { (e_in.beacon_policy, pid) ↦ −1 }  ∧  ∀ o ∈ outputs: quantity(val(o), e_in.beacon_policy, pid) = 0
 C-RETURN   ℓ(outputs @ Script(G)) − ℓ(inputs @ Script(G)) ≥ ℓ(in)
 ```
 
@@ -298,8 +298,10 @@ loại năm hash) thì validator đó quyết việc đốt, vì R-BURN không k
 > **T-RETURN.** Mọi giao dịch `CloseEntry` qua được làm số dư lovelace ở `Script(G)` tăng ít nhất `ℓ(in)`.
 
 *Chứng minh.* C-RETURN là đúng phát biểu đó, và `G ≠ H_reg` (S-GOVSELF) nên ô hồ sơ không bị tính vào
-`ℓ(inputs @ Script(G))`. C-SINGLE cho đúng một ô hồ sơ mỗi giao dịch, nên không có khoản trả nào được hai
-hồ sơ cùng dùng. ∎
+`ℓ(inputs @ Script(G))`. Hai hồ sơ `e₁ ≠ e₂` không cùng dùng một khoản trả được: nếu khác
+`(P_b, pid)` thì hai C-BURN đòi hai giá trị `tx.mint` khác nhau; nếu trùng thì bảo toàn giá trị cho tổng
+beacon ở input = 1 (outputs mang 0, đốt 1), mà C-NFT đòi mỗi ô mang 1. Lập luận này không cần hai ô ở cùng
+một `H_reg`. ∎
 
 T-RETURN nói ADA **về tới** cổng, không nói cổng **tiêu được** nó: validator không thấy `Script(G)` có
 nhánh `spend` hay không.
@@ -1030,7 +1032,7 @@ tách sẵn hai thứ đó ("kiểm được ≠ không sửa được"); chỗ 
    **không hưởng lợi** ký, thách thức có phát hiện thật, cổng danh tính cho node. Không thứ nào
    trong ba là một trường datum. Bản đồ do chính bên hưởng lợi khai, đặt lên chuỗi, chỉ làm **lời
    khai sai thành bất biến** — và giữ ADA suốt thời gian hồ sơ còn niêm yết: ở N=100 cặp, min-ADA ô hồ sơ ước lượng ~29 ADA
-   so với ~1,5–2 ADA hôm nay, khoá cứng vì `value_not_drained` (`util.ak:263-267`) chỉ cho lovelace
+   so với ~1,5–2 ADA hôm nay, khoá cứng vì `value_not_drained` (`util.ak`) chỉ cho lovelace
    **tăng**. Thêm thread từng cái một là O(N²) ExUnit, và vượt trần kích thước tx thì hồ sơ **không
    spend được nữa** — gạch chết mang theo beacon và ADA.
 3. **Không validator nào ở LAMP đọc entry này để quyết đích chi** (đo 2026-08-30):

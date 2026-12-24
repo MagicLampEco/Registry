@@ -1174,7 +1174,7 @@ export interface MigrateParams {
   /**
    * ĐỔI `governance_ref` NGAY TRONG TX DI TRÚ. Bỏ trống = giữ nguyên ref cũ.
    *
-   * Vì sao có trường này: `M-ID` KHÔNG gồm `governance_ref` (platform.ak:218-220) ⇒ on-chain CHO
+   * Vì sao có trường này: `M-ID` KHÔNG gồm `governance_ref` (`identity_preserved` ở platform.ak) ⇒ on-chain CHO
    * PHÉP đổi ref khi di trú. Bản trước off-chain chép cứng ref cũ nên không dựng được tx bàn
    * giao hợp lệ — một đường đi thật mà SDK không nói được. Đổi ref thì M-GOV2 đòi thêm ref
    * MỚI chạy trong chính tx này.
@@ -1519,7 +1519,7 @@ export function planCloseEntry(params: CloseParams): ClosePlan {
       + `≥ ${minGovernanceOutputLovelace}`,
     `Authority:     KHÔNG cần ký. Đồng thuận quản trị (C-GOV): ${consent}`,
     `C-SINGLE:      tx chi ĐÚNG MỘT ô ở Script(${ownHash}) và không trả ô nào về đó`,
-    `C-BURN:        tx không được mint/burn thứ gì khác ngoài beacon này`,
+    `C-BURN:        tx không được mint/burn thứ gì khác ngoài beacon này, và không ô ra nào còn mang nó`,
     `Datum ô trả:   đặt đúng datum cổng quản trị đòi — validator không kiểm datum này`,
     `Sau khi đóng:  không hoàn tác được; platform_id không còn beacon trên chuỗi`,
   ].join("\n");

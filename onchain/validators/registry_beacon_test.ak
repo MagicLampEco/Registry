@@ -1309,6 +1309,22 @@ test burn_two_names_rejected() fail {
   )
 }
 
+// Hai beacon trùng tên cùng vào tx, đốt một, bản còn lại ra ví.
+test burn_with_duplicate_escaping_rejected() fail {
+  registry_beacon.registry_beacon.mint(
+    authority,
+    reg_sh,
+    BurnBeacon,
+    beacon_policy,
+    reg_tx(
+      beacon_mint(platform_id, -1),
+      [entry_output(platform_id, entry())],
+      [],
+      [],
+    ),
+  )
+}
+
 // Đốt một, đúc một trong cùng policy: đổi tên beacon không qua đăng ký.
 test burn_and_mint_other_name_rejected() fail {
   run_burn(

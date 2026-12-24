@@ -244,8 +244,8 @@ Nhìn từ người dùng registry (không phải on-chain), một platform ti�
 - **→ Retired** — ngừng hẳn niêm yết; **trạng thái CUỐI, không revive** (U-TERMINAL ép on-chain — không
   Retired→Active). Hồ sơ còn nằm trong sổ cho tới khi platform đóng nó.
 - **Đóng hồ sơ** — platform lấy lại ADA nằm trong ô hồ sơ đã Retired. Chỉ cần cổng quản trị của platform
-  đồng thuận. Beacon bị đốt, hồ sơ biến mất khỏi kết quả quét, và `platform_id` không cấp lại. Lịch sử
-  "platform này từng tồn tại, trỏ kho nào" vẫn tra được qua lịch sử mint của asset (CONTRACT §4).
+  đồng thuận. Beacon bị đốt, hồ sơ biến mất khỏi kết quả quét, và khâu duyệt không cấp lại `platform_id`
+  đó (chuỗi không chặn). Lịch sử "platform này từng tồn tại, trỏ kho nào" vẫn tra được qua lịch sử mint của asset (CONTRACT §4).
 
 **Không xoá được hồ sơ đang sống.** Muốn đóng phải Retire trước, và Retire cần cả hai bên.
 

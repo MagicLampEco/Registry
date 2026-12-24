@@ -2485,6 +2485,53 @@ test close_two_entries_rejected() fail {
   )
 }
 
+// `platform_id` bị đúc trùng, mỗi ô ở một đời registry, đóng chung một tx: C-SINGLE của từng
+// validator chỉ thấy ô của mình, nên vế "không ô ra nào mang beacon" là thứ duy nhất chặn.
+// Hai bài dưới chạy cùng một tx, mỗi bài ở vai một validator; bài `_ok` sau đó là bài sinh đôi.
+fn close_duplicate_across_registries(spent: OutputReference) -> Bool {
+  let dup_ref = util.mk_ref(7)
+  let e = retired_entry()
+  let tx =
+    upd_tx(
+      [
+        reg_input(own_ref(), platform_id, e),
+        util.mk_input(dup_ref, new_reg_output(platform_id, e)),
+        gov_input(),
+      ],
+      [
+        gov_return(gov_input_lovelace() + 2_000_000),
+        util.mk_output_no_datum(
+          util.vk_address(authority),
+          assets.from_asset(beacon_policy, platform_id, 1),
+        ),
+      ],
+      close_burn(),
+      [],
+    )
+  registry.registry.spend(authority, Some(e), CloseEntry, spent, tx)
+}
+
+test close_duplicate_other_registry_old_side_rejected() fail {
+  close_duplicate_across_registries(own_ref())
+}
+
+test close_duplicate_other_registry_new_side_rejected() fail {
+  close_duplicate_across_registries(util.mk_ref(7))
+}
+
+// Bài sinh đôi: ô ra ở ví mang token KHÁC tên thì đóng được.
+test close_with_unrelated_token_output_ok() {
+  close_outputs(
+    [
+      gov_return(gov_input_lovelace() + 2_000_000),
+      util.mk_output_no_datum(
+        util.vk_address(authority),
+        assets.from_asset(beacon_policy, #"706c", 1),
+      ),
+    ],
+  )
+}
+
 // Đóng mà để lại một ô ở địa chỉ registry: hồ sơ ma không beacon.
 test close_leaves_registry_output_rejected() fail {
   close_outputs(
