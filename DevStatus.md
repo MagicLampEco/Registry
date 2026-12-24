@@ -113,7 +113,7 @@ Nhánh `MigrateEntry` đọc 13 trường đầu của datum đích và bỏ qua
 Giá của một trường thêm: thay validator, rồi di trú **từng** hồ sơ với chữ ký authority và đồng thuận của
 platform. Hồ sơ nào có cổng đồng thuận chết thì ở lại lược đồ cũ.
 
-Bài gác: `arity_poc_test.ak` đỏ nếu một bản Aiken sau nới phép kiểm; bài 34a–34f ở `registry_test.ak` đỏ
+Bài gác: `arity_poc_test.ak` đỏ nếu một bản Aiken sau nới phép kiểm; bài 34a–34g ở `registry_test.ak` đỏ
 nếu luật ở nhánh di trú đổi.
 
 ### Tên asset

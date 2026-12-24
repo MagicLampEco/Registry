@@ -867,7 +867,9 @@ async function main(): Promise<void> {
   await migrateAttack("A-M15", "Đổi governance_ref sang cổng thứ hai mà cổng mới không chạy", [A, G], "M-GOV2", { entry: next({ governance_ref: secondRef }) });
   await probe({ id: "A-M17", title: "Đích là cổng quản trị CŨ, kèm bàn giao sang cổng thứ hai (cả hai cổng đều chạy)",
     builder: "migrateTx + collectFrom(cổng thứ hai)", signers: [A, G, X], expect: "reject",
-    checkpoint: "registry.spend MigrateEntry M-DEST `migrate_destination_distinct` (governance_ref vào)" },
+    // Ô quản trị trả về cùng Script(govRef) nên phép đếm output ở đích cũng từ chối: bước này không cô
+    // lập được `migrate_destination_distinct`, bài `migrate_dest_old_governance_ref_rejected` canh nó.
+    checkpoint: "registry.spend MigrateEntry M-DEST (`migrate_destination_distinct` với governance_ref vào, hoặc đúng một output ở đích)" },
     () => migrateTx({ hash: govRef, entry: next({ governance_ref: secondRef }) })
       .collectFrom([secondUtxo]).attach.SpendingValidator(secondScript)
       .pay.ToAddress(secondAddr, { lovelace: 2_000_000n }).addSignerKey(secondPkh));

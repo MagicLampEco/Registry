@@ -5,7 +5,7 @@
 // lược đồ SAU có thêm trường, và di trú là đường nâng lược đồ DUY NHẤT.
 //
 // ⇒ Nhánh di trú đọc datum đích qua `platform.entry_from_migrated`: 13 trường đầu theo vị
-// trí, trường thêm nằm ở đuôi. Bài 34a–34f trong `registry_test.ak` ghim luật đó. Đường đúc
+// trí, trường thêm nằm ở đuôi. Bài 34a–34g trong `registry_test.ak` ghim luật đó. Đường đúc
 // và đường Update giữ phép ép kiểu đúng-số-trường.
 //
 // Hai bài dưới đây đo hai chiều. Chúng KHÔNG khẳng định hành vi nào là đúng — chúng ghi

@@ -816,8 +816,9 @@ ES modules, Lucid Evolution (gương `Treasury/offchain`). Bốn nhóm hàm:
   > còn lại (van quy trình, không mật mã) — xem GAP-2/GAP-4 §7.
 - `getPlatform(platform_id)` / `findPlatform(platforms, id)` — đọc/tìm một entry (findPlatform trả cái
   ĐẦU — KHÔNG an toàn khi `duplicate` → kiểm `findDuplicatePlatformIds` trước).
-- `reconcileWithCustody(entry)` — đọc custody datum của `instance_id`, đối soát `(cut_bps,
-  accepted_assets)`; custody là chuẩn (PK7) → cảnh báo nếu entry lệch. KHÔNG so `governance_ref`: hai
+- Đối soát `(cut_bps, accepted_assets)` với custody datum của `instance_id`: **SDK chưa có hàm này**
+  (`verifyEntryAgainstCustody` chỉ kiểm NFT kho và script hash). Bên tích hợp tự so; custody là chuẩn
+  (PK7), entry lệch thì cảnh báo. KHÔNG so `governance_ref`: hai
   trường trùng tên nhưng khác nghĩa (`CONTRACT.md` §2).
 
 `decodePlatformEntry` / `encodePlatformEntry` — schema `Data.Object`/`Data.Enum` **khớp ĐÚNG** Constr

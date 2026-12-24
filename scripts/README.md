@@ -110,7 +110,8 @@ minh tx bị từ chối, KHÔNG chứng minh chốt khai còn sống — ghim c
   qua cổng khuôn blockfrost mà không ra `isolated` thì thoát 1.
 - **Bước "gap"** là việc sổ quyết định ghi validator cố ý không chặn (trùng `platform_id` khi
   authority ký, CONTRACT §3.2; hai hồ sơ khai chung một kho; di trú tới một script lạ). Di trú tới
-  `beacon_policy`, `custody_hash`, `seed_policy` của chính hồ sơ thì bị chặn (A-M4…A-M6). `app_signer` trỏ script nội bộ
+  `beacon_policy`, `custody_hash`, `seed_policy`, `governance_ref` hoặc `app_signer` dạng `Script` của chính
+  hồ sơ thì bị chặn (A-M4…A-M6, A-M17; `app_signer` chỉ có bài `aiken check`). `app_signer` trỏ script nội bộ
   từng là gap (#48), nay bị chặn (#50) và là bước tấn công.
   Kỳ vọng hiện tại là được nhận; bị từ chối thì ghi `GAP-CLOSED` để cập nhật sổ.
 - **Kho và cổng quản trị là native script giả**, suy từ `WALLET_SEED` (account 0 = authority)
