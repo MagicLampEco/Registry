@@ -332,6 +332,16 @@ export function resolveSeedPolicy(): { value: string; source: "env" | "placehold
   return resolveHex28("SEED_POLICY", "seed-policy");
 }
 
+/** Policy LAMP ghi vào `accepted_assets`. Trống → giá trị mẫu, van chế độ THẬT chặn. */
+export function resolveLampPolicy(): { value: string; source: "env" | "placeholder" } {
+  return resolveHex28("LAMP_POLICY_ID", "lamp-policy");
+}
+
+/** Policy MAGIC ghi vào `accepted_assets`. Trống → giá trị mẫu, van chế độ THẬT chặn. */
+export function resolveMagicPolicy(): { value: string; source: "env" | "placeholder" } {
+  return resolveHex28("MAGIC_POLICY_ID", "magic-policy");
+}
+
 // ── R-GOVLIVE: cấu hình để cổng quản trị CHẠY THẬT trong tx đăng ký ──────────
 // Validator đòi VÔ ĐIỀU KIỆN một trong hai vế: chi tiêu một input ở Script(governance_ref),
 // hoặc rút (0 lovelace vẫn tính) từ Script(governance_ref). Không có vế nào ⇒ tx bị từ chối

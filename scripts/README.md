@@ -26,6 +26,16 @@ Sổ chỉ đường, kho là của từng dịch vụ. Đội dịch vụ dựn
 | `SEED_POLICY`  | policy NFT authenticity của kho |
 | `CUSTODY_UTXO` | `txhash#index` ô kho mang NFT đó — bước đăng ký readFrom nó (R-BIND) |
 
+Hồ sơ còn cần policy của token ghi vào `accepted_assets`. Thiếu biến thì script chỉ chạy KHÔ:
+
+| Biến | Cần cho |
+|---|---|
+| `LAMP_POLICY_ID`  | mọi hồ sơ |
+| `MAGIC_POLICY_ID` | `phoenixkey` |
+
+`REGISTRY_AUTHORITY` được đặt ở bước `deploy-registry` và ghi vào `registry.json`. Bước đăng ký
+đọc từ tệp đó; đặt biến khác giá trị trong tệp thì script dừng với `REG-AUTH-SNAPSHOT`.
+
 Muốn chạy cả hai bước trong một lượt thì trỏ `TREASURY_SDK` tới thư mục `offchain/src` của
 Treasury; script nạp `planSeed` lúc chạy và **tiêm** vào `onboardPlatform`. Không đặt biến đó
 thì không ai hỏng — đó là điểm của việc đảo chiều phụ thuộc.

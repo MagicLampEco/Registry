@@ -21,13 +21,15 @@
 import {
   NETWORK, MS_PER_TIME_BUCKET, txValidityForTimeBucket, validityFitsOneBucket,
   makeLucidOrNull, walletPkh,
-  resolveCustodyHash, resolveSeedPolicy,
+  resolveCustodyHash, resolveSeedPolicy, resolveLampPolicy, resolveMagicPolicy,
+  resolveRegistryAuthority,
   loadRegistry, saveRegistered, explorerTx, applyRegistry,
   evaluateLiveGuards, warnLiveBlocked,
   loadRegisteredList, checkGovernanceRefCollision, warnGovernanceRefCollision,
   appendRegisteredList,
   resolveGovernanceConsent, governanceConsentConfigured, scriptRewardAddress,
 } from "./config.js";
+import { policyLiveParams, assertAuthorityMatchesSnapshot } from "./registerInputs.js";
 import {
   planRegister,
   type CustodyRef, type TimeBucketWindow, type GovernanceProof,
@@ -48,8 +50,6 @@ function parsePlatformArg(): PlatformName {
   throw new Error(`platform '${a}' không hỗ trợ — dùng: phoenixkey | orilife | aladinwork`);
 }
 
-const DEV_LAMP_POLICY  = (process.env.LAMP_POLICY_ID  ?? "").trim().toLowerCase() || "11".repeat(28);
-const DEV_MAGIC_POLICY = (process.env.MAGIC_POLICY_ID ?? "").trim().toLowerCase() || "22".repeat(28);
 const GOVERNANCE_REF_ENV = (process.env.GOVERNANCE_REF ?? "").trim().toLowerCase();
 /** Policy NFT con trỏ quản trị của KHO (`CustodyDatum.governance_ref`), KHÁC `GOVERNANCE_REF`
  *  (script hash cổng đồng thuận của hồ sơ). Chỉ dùng khi kịch bản này tự dựng kho (planSeed). */
@@ -61,10 +61,12 @@ function buildConfig(
     registryAuthority: string;
     genesisRef: { transaction_id: string; output_index: bigint };
     seedPolicy: string;
+    lampPolicy: string;
+    magicPolicy: string;
   },
 ): PlatformConfig {
   const common = {
-    lampPolicy:        DEV_LAMP_POLICY,
+    lampPolicy:        opts.lampPolicy,
     registryAuthority: opts.registryAuthority,
     // examples/ còn khai theo tên cũ `msPerEpoch` (thư mục đó ngoài phạm vi sửa đợt này).
     // GIÁ TRỊ thì đã đúng: hằng ô thời gian của on-chain, không còn lấy theo mạng.
@@ -74,7 +76,7 @@ function buildConfig(
     seedPolicy:        opts.seedPolicy,
     ...(GOVERNANCE_REF_ENV ? { governanceRef: GOVERNANCE_REF_ENV } : {}),
   };
-  if (name === "phoenixkey") return phoenixKeyConfig({ ...common, magicPolicy: DEV_MAGIC_POLICY });
+  if (name === "phoenixkey") return phoenixKeyConfig({ ...common, magicPolicy: opts.magicPolicy });
   if (name === "orilife")    return oriLifeConfig(common);
   return aladinWorkConfig(common);
 }
@@ -105,6 +107,10 @@ async function main(): Promise<void> {
   console.log(`=== Registry bước 3: đăng ký '${name}' vào sổ ===\n`);
 
   const registry = await loadRegistry();
+  const envAuthority = resolveRegistryAuthority();
+  assertAuthorityMatchesSnapshot(
+    { value: envAuthority.authority, source: envAuthority.source }, registry.registryAuthority,
+  );
 
   // registry.json là ẢNH CHỤP của bước 2. Sửa validator on-chain rồi `aiken build` là hash
   // ĐỔI ⇒ ảnh chụp cũ trỏ vào một địa chỉ registry KHÔNG còn là bản đang dùng, và beacon_policy
@@ -133,6 +139,8 @@ async function main(): Promise<void> {
 
   const custody  = resolveCustodyHash();
   const seed     = resolveSeedPolicy();
+  const lamp     = resolveLampPolicy();
+  const magic    = resolveMagicPolicy();
   const custodyOutRef = parseOutRef(process.env.CUSTODY_UTXO ?? "");
 
   // R-EPOCH: validity_range của tx đăng ký phải nằm GỌN trong MỘT Ô THỜI GIAN, và
@@ -163,6 +171,7 @@ async function main(): Promise<void> {
     { name: "registry_authority", value: registry.registryAuthority, placeholder: registry.authoritySource !== "env" },
     { name: "custody_hash",       value: custody.value, placeholder: custody.source !== "env" },
     { name: "seed_policy",        value: seed.value,    placeholder: seed.source !== "env" },
+    ...policyLiveParams(name, lamp, magic),
     { name: "custody_utxo",       value: process.env.CUSTODY_UTXO ?? "", placeholder: custodyOutRef === null },
     // R-GOVLIVE: không có cách nối cổng quản trị vào tx thì tx đăng ký chắc chắn bị từ chối.
     // Van này chặn ngay, thay vì để dựng ra một tx chết.
@@ -192,6 +201,8 @@ async function main(): Promise<void> {
     registryAuthority: registry.registryAuthority,
     genesisRef: { transaction_id: "00".repeat(32), output_index: 0n },
     seedPolicy: seed.value,
+    lampPolicy: lamp.value,
+    magicPolicy: magic.value,
   });
 
   // Mỗi hồ sơ nên có cổng quản trị riêng — cảnh báo sớm nếu trùng.
