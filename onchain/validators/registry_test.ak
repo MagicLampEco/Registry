@@ -15,6 +15,7 @@
 // Phong cách mirror custody_seed_test.ak: placeholder tx, beacon NFT trong value,
 // authority vkh đặt trong extra_signatories.
 
+use aiken/builtin
 use aiken/collection/list
 use cardano/address.{Credential, Script, VerificationKey}
 use cardano/assets
@@ -2063,4 +2064,115 @@ test revive_keeps_app_signer_by_governance_ok() {
       [],
     )
   run(e_in, tx)
+}
+
+// ════════════════════════════════════════════════════════════
+// 33. M-DEST — đích di trú là một trong BA hash nằm sẵn trong hồ sơ. Cả ba đủ 28 byte và
+//     khác own_hash. So với `migrate_active_ok` mỗi bài đổi ĐÚNG MỘT thứ: hash đích.
+// ════════════════════════════════════════════════════════════
+fn migrate_to(dest: ByteArray) -> Bool {
+  let e_out = PlatformEntry { ..entry_in(), spec_version: 3 }
+  let out = util.mk_output(util.script_address(dest), with_nft(platform_id), e_out)
+  let tx =
+    upd_tx(
+      [reg_input(own_ref(), platform_id, entry_in()), gov_input()],
+      [out],
+      assets.zero,
+      [authority],
+    )
+  run_migrate(entry_in(), dest, 3, tx)
+}
+
+// Chứng dương của khuôn: cùng khuôn, đích là registry mới ⇒ qua. Không có nó thì ba bài dưới
+// có thể đỏ vì khuôn hỏng chứ không vì M-DEST.
+test migrate_dest_new_registry_ok() {
+  migrate_to(new_reg_sh)
+}
+
+test migrate_dest_beacon_policy_rejected() fail {
+  migrate_to(beacon_policy)
+}
+
+test migrate_dest_custody_hash_rejected() fail {
+  migrate_to(custody_hash)
+}
+
+test migrate_dest_seed_policy_rejected() fail {
+  migrate_to(seed_policy)
+}
+
+// ════════════════════════════════════════════════════════════
+// 34. M-FORWARD — datum đích có thêm trường ở ĐUÔI thì di trú được; mọi luật khác vẫn đọc
+//     đúng 13 trường đầu.
+// ════════════════════════════════════════════════════════════
+fn entry_fields(e: PlatformEntry) -> List<Data> {
+  let d: Data = e
+  builtin.un_constr_data(d).2nd
+}
+
+fn migrate_raw_datum(datum_out: Data) -> Bool {
+  let out =
+    util.mk_output(util.script_address(new_reg_sh), with_nft(platform_id), datum_out)
+  let tx =
+    upd_tx(
+      [reg_input(own_ref(), platform_id, entry_in()), gov_input()],
+      [out],
+      assets.zero,
+      [authority],
+    )
+  run_migrate(entry_in(), new_reg_sh, 3, tx)
+}
+
+fn extra_field() -> Data {
+  builtin.b_data(#"5468752033")
+}
+
+// 34a. 14 trường (13 trường hiện hành + một trường nối đuôi) → qua.
+test migrate_appended_field_ok() {
+  let e_out = PlatformEntry { ..entry_in(), spec_version: 3 }
+  migrate_raw_datum(
+    builtin.constr_data(0, list.concat(entry_fields(e_out), [extra_field()])),
+  )
+}
+
+// 34b. Thiếu trường cuối (12 trường) → từ chối.
+test migrate_missing_field_rejected() fail {
+  let e_out = PlatformEntry { ..entry_in(), spec_version: 3 }
+  migrate_raw_datum(builtin.constr_data(0, list.take(entry_fields(e_out), 12)))
+}
+
+// 34c. Sai constructor tag → từ chối: `entry_from_migrated` giữ nguyên tag của datum.
+test migrate_wrong_constructor_rejected() fail {
+  let e_out = PlatformEntry { ..entry_in(), spec_version: 3 }
+  migrate_raw_datum(builtin.constr_data(1, entry_fields(e_out)))
+}
+
+// 34d. Trường nối đuôi KHÔNG che được việc đổi định danh ở 13 trường đầu (M-ID).
+test migrate_appended_field_identity_tamper_rejected() fail {
+  let e_out = PlatformEntry { ..entry_in(), spec_version: 3, instance_id: #"ffff" }
+  migrate_raw_datum(
+    builtin.constr_data(0, list.concat(entry_fields(e_out), [extra_field()])),
+  )
+}
+
+// 34e. Trường CHÈN Ở ĐẦU (không phải nối đuôi) làm lệch vị trí → từ chối.
+test migrate_prepended_field_rejected() fail {
+  let e_out = PlatformEntry { ..entry_in(), spec_version: 3 }
+  migrate_raw_datum(builtin.constr_data(0, [extra_field(), ..entry_fields(e_out)]))
+}
+
+// 34f. Đường Update KHÔNG được nới: datum ra 14 trường ở chính registry này → từ chối, vì
+//      lần chi tiêu sau ép kiểu datum VÀO theo đúng 13 trường và hồ sơ sẽ kẹt.
+test update_appended_field_rejected() fail {
+  let e_out = PlatformEntry { ..entry_in(), status: Paused }
+  let datum_out: Data =
+    builtin.constr_data(0, list.concat(entry_fields(e_out), [extra_field()]))
+  let tx =
+    upd_tx(
+      [reg_input(own_ref(), platform_id, entry_in())],
+      [util.mk_output(util.script_address(reg_sh), with_nft(platform_id), datum_out)],
+      assets.zero,
+      [authority],
+    )
+  run(entry_in(), tx)
 }

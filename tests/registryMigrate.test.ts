@@ -108,6 +108,17 @@ describe("planMigrateEntry — từ chối", () => {
     expect(() => planMigrateEntry(migParams({ newRegistryHash: OWN_HASH }))).toThrow(/MIG-DEST/);
   });
 
+  it.each([
+    ["beacon_policy", BEACON_POLICY],
+    ["custody_hash", CUSTODY_HASH],
+    ["seed_policy", SEED_POLICY],
+  ])("M-DEST: đích == %s của hồ sơ → MIG-DEST", (field, hash) => {
+    expect(() => planMigrateEntry(migParams({ newRegistryHash: hash })))
+      .toThrow(new RegExp(`MIG-DEST: new_registry_hash == ${field}`));
+    expect(() => planMigrateEntry(migParams({ newRegistryHash: hash.toUpperCase() })))
+      .toThrow(/MIG-DEST/);
+  });
+
   it("M-DEST: hash đích rỗng → MIG-DEST", () => {
     expect(() => planMigrateEntry(migParams({ newRegistryHash: "" }))).toThrow(/MIG-DEST/);
   });

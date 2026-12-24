@@ -6,7 +6,7 @@ này cấm kể lịch sử.
 
 Cần hiểu Registry thì đọc **hai tệp này trước**. Đừng quét repo, đừng đoán.
 
-Cập nhật cuối: **2026-10-09**.
+Cập nhật cuối: **2026-12-25**.
 
 ---
 
@@ -33,7 +33,7 @@ Hai bậc 🔴 là hai chỗ công sức bốc hơi. `làm ngoài git` nặng h�
 | Nhánh `chore/poc-arity-va-thu-tu-hop-thu` | `đã merge` — PR #12 gộp. ⚠ Dòng dưới giữ nguyên câu chữ lúc đang chờ, đọc như **lịch sử**, không đọc như hiện trạng | `main` ở `0eedb94` (PR #11 gộp 2026-08-17, CI run `31993451399` **xanh**); nhánh chứa PoC arity, năm dữ kiện D1–D5 cho câu `platform_id`, mục bằng chứng phủ định, phép thử cho `R3`, ví dụ thứ tư và thứ năm của §13.1.1, mục giới hạn `L9`, ba điều kiện của đường ngoài-chuỗi, và loạt sửa tên tổ chức | `GH_TOKEN=$TOKEN gh pr view 12 -R MagicLampEco/Registry --json state,mergeable` ; `cd onchain && script -q /dev/null aiken check` | câu `platform_id` — nhưng hạn chót **có điều kiện**: D4 chỉ áp nếu `display_name` buộc lên chuỗi, và D5 trả lời là **không buộc** | 2026-08-30 |
 | Nhánh `fix/ghim-dia-chi-ho-so-khong-phan-stake` | `XONG` — gộp qua PR #15 ngày 2026-09-01. Ghim ô hồ sơ về địa chỉ **enterprise** ở cả ba cửa (`R-ADDR`/`U-ADDR`/`M-ADDR`), đóng lỗ TÀNG HÌNH Math-Spec §8 T16 | đo lúc làm: `aiken check` 116 kiểm 0 lỗi (nền 113) · đột biến gỡ ba dòng gác ⇒ đúng ba bài kiểm mới đỏ, không bài nào khác đổi · `vitest` 218/218 · `tsc` 0 · `test-check.sh` 18/0 | `aiken check` tại `onchain/` ; `aiken build && grep -o '"hash": "[a-f0-9]*"' plutus.json \| sort -u` | **script hash ĐỔI CÓ CHỦ Ý**, miễn phí vì chưa deploy mạng nào. ⚠ Dòng này KHÔNG chép giá trị hash: bản trước chép cặp `d10bb50d…0115` / `73a25648…b97d`, và hai giá trị ấy đã chết sau hai lần đổi tiếp theo mà không dòng nào kêu. Hash hiện hành đọc từ `onchain/plutus.json` bằng lệnh ở cột bên trái | 2026-09-05 |
 | `OVERVIEW.md` — giới thiệu cho người ngoài hệ | `đã merge` (PR #32, 2026-09-05) | 159 dòng; ba góc phản biện ngôn từ chạy trước khi đẩy | `command grep -c 'OVERVIEW' README.md` (phải ≥ 2 — bảng *bắt đầu từ đâu* và bản đồ kho) | chỗ bắt đầu cho người chưa biết kho này là gì | 2026-09-05 |
-| Triển khai Preview / mainnet | `chưa làm` | — | `find . -iname '*LIVE_DEPLOY*'` (rỗng = chưa deploy) | mốc M5, M6 | 2026-08-17 |
+| Triển khai chính thức (mọi mạng) | `chưa làm`. Preprod chỉ có các bản **chạy thử E2E**: `registry_authority` là khoá ví thử, hồ sơ mang tên `e2e-test-*`, không phải sổ của hệ | `scripts/04_e2e_preprod.ts` | `find . -iname '*LIVE_DEPLOY*'` (rỗng = chưa deploy) | mốc M5, M6 | 2026-12-25 |
 | Duyệt đặc tả | `chưa làm` — **không tệp nào ở `Specs/` được duyệt, và kho KHÔNG có cơ chế nào chuyển trạng thái ấy**. Nhãn tự khai `DRAFT` đã gỡ 2026-09-06 vì nó khai một quy trình không tồn tại; thứ nó định nói nằm ở hàng `Người duyệt`, và hàng đó sai đi ngay khi có người duyệt thật | `Specs/*.md` khối siêu dữ liệu; `Specs/README.md` khối ⚠ dưới bảng mục lục | `command grep -c 'chưa ai duyệt' Specs/*.md` — mọi tệp phải ra **≥1**. Tệp nào ra `0` là tệp đó đang **im** về việc chưa duyệt, và im ở đây đọc ra "đã duyệt" | theo chuẩn StandardSpec: mọi thứ dựng phía sau đang chạy trước cổng | 2026-09-06 |
 
 **Không chép số kiểm thử vào tệp này.** Cột *Lệnh kiểm* là để người sau chạy một cái là biết. Số cũ
@@ -71,8 +71,9 @@ Hai bậc 🔴 là hai chỗ công sức bốc hơi. `làm ngoài git` nặng h�
 Những định danh dưới đây **nghe như chi tiết nội bộ nhưng là hợp đồng liên bên**. Xoá, đổi thứ tự,
 hay đánh số lại một cái là phá bên còn lại — mà **không test nào đỏ và không compile nào gãy**.
 
-> ⚠ Đọc kỹ: tính tới **2026-08-17 chưa có gì được triển khai lên bất kỳ mạng nào** — kiểm bằng
-> `find . -iname '*LIVE_DEPLOY*'` (rỗng). Vì vậy đổi script hash lúc này còn **miễn phí**. Danh sách
+> ⚠ Đọc kỹ: tính tới **2026-12-25 chưa có bản triển khai chính thức nào** — kiểm bằng
+> `find . -iname '*LIVE_DEPLOY*'` (rỗng); Preprod chỉ có bản chạy thử E2E với khoá ví thử. Vì vậy đổi
+> script hash lúc này còn **miễn phí**. Danh sách
 > này là thứ **sẽ đóng băng ngay khi hồ sơ đầu tiên lên chuỗi**, và là thứ đã đóng băng **giữa
 > on-chain và off-chain** ngay từ bây giờ.
 
@@ -98,30 +99,22 @@ accepted_assets, cut_bps, created_epoch, status, substrate_flags, app_signer`
 Plutus Data mã hoá **theo vị trí**, không theo tên. Chèn giữa = mọi bên đang giải mã hỏng im lặng.
 Kiểm: `grep -n 'pub type PlatformEntry' -A40 onchain/lib/magiclamp/registry/platform.ak`.
 
-🔴 **Nối vào cuối cũng KHÔNG mở được — đo 2026-08-27, và đây là cửa sổ đóng một lần.** Bản trước của
-mục này viết "trường mới **chỉ được nối vào cuối**, kèm tăng `spec_version` cộng một đường di trú".
-Vế sau không chạy được. `registry.ak:297` giải mã datum **đích** của di trú bằng
-`expect entry_out: PlatformEntry = od` — validator phiên bản hiện tại phán xử hình dạng datum của
-phiên bản sau. Đo bằng bài thực thi (`onchain/validators/arity_poc_test.ak`, `aiken v1.1.21`):
+**Thêm trường về sau: chỉ nối vào CUỐI, chỉ qua di trú.** Phép ép kiểu của Aiken kiểm **khớp đúng số
+trường** (`onchain/validators/arity_poc_test.ak`), nên đường đúc và đường Update chỉ nhận đúng 13 trường.
+Nhánh `MigrateEntry` đọc 13 trường đầu của datum đích và bỏ qua trường nối ở đuôi (M-FORWARD —
+`entry_from_migrated` @ `platform.ak`):
 
-| Datum đích | Ép về `PlatformEntry` |
-|---|---|
-| khớp đúng 13 trường (chứng dương) | **qua** |
-| 13 trường + 1 trường thừa **ở cuối** | **bị từ chối** |
-| thiếu 1 trường ở cuối | **bị từ chối** |
+| Datum | Đúc / Update | Đích di trú |
+|---|---|---|
+| đúng 13 trường | **qua** | **qua** |
+| 13 trường + trường nối ở cuối | bị từ chối | **qua** |
+| thiếu trường, chèn ở đầu, sai constructor | bị từ chối | bị từ chối |
 
-Hai chiều cùng bị chặn ⇒ phép ép kiểu mềm của Aiken kiểm **khớp đúng arity**, không phải "đủ tối
-thiểu theo vị trí". Mà `MigrateEntry` là đường nâng lược đồ **duy nhất**. Nên: **cửa sổ thêm trường
-vào `PlatformEntry` đóng ở lần deploy đầu tiên, không đóng dần.**
+Giá của một trường thêm: thay validator, rồi di trú **từng** hồ sơ với chữ ký authority và đồng thuận của
+platform. Hồ sơ nào có cổng đồng thuận chết thì ở lại lược đồ cũ.
 
-Hôm nay chi phí đổi vẫn bằng 0 — chưa có gì trên mạng nào (`find . -iname '*LIVE_DEPLOY*'` rỗng).
-Sau hồ sơ đầu tiên, thêm một trường đòi thay validator cho **mọi** platform trong sổ, mà
-`registry.ak:275-278` đòi đồng thuận quản trị của **từng** platform — platform nào có cổng quản trị
-chết thì entry của nó kẹt vĩnh viễn ở lược đồ cũ, không ai gỡ được. Nguồn câu hỏi: thư ProofChat
-2026-08-18 §6; ProofChat nêu và nói rõ họ **chưa** kiểm, nhà này kiểm.
-
-Ba bài trong `arity_poc_test.ak` là **bài gác**: chúng đỏ nếu một bản Aiken sau nới phép kiểm. Đỏ ở
-đó nghĩa là đọc lại kết luận này, **không** phải sửa bài cho xanh.
+Bài gác: `arity_poc_test.ak` đỏ nếu một bản Aiken sau nới phép kiểm; bài 34a–34f ở `registry_test.ak` đỏ
+nếu luật ở nhánh di trú đổi.
 
 ### Tên asset
 

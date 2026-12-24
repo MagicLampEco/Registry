@@ -17,10 +17,11 @@
 //   kho và hồ sơ ⇒ BƯỚC 1 PHẢI SUBMIT trước BƯỚC 2 (R-BIND: bước 2 readFrom UTxO kho của bước
 //   1). Bên gọi điền `custodyOutRef` (txHash#index) sau khi submit bước 1.
 
+import { normHex } from "./encoding.js";
 import type { PlatformConfig, RegistryScripts } from "./types.js";
 import type { CustodyDatum, LedgerEntry, PlanSeedFn, SeedPlanLike } from "./treasuryShapes.js";
 import {
-  planRegister, type CustodyRef, type TimeBucketWindow, type RegisterPlan,
+  isScriptHash28, planRegister, type CustodyRef, type TimeBucketWindow, type RegisterPlan,
   type GovernanceProof,
 } from "./registrationBuilder.js";
 
@@ -42,6 +43,15 @@ export interface OnboardParams {
   scripts: RegistryScripts;
   /** script hash kho của platform. Vào entry.custody_hash + địa chỉ output bước seed. */
   custodyHash: string;
+  /**
+   * Policy id của NFT con trỏ quản trị của KHO — vào `CustodyDatum.governance_ref`.
+   *
+   * KHÔNG phải `config.governanceRef` (script hash cổng đồng thuận, vào
+   * `PlatformEntry.governance_ref`). Hai trường trùng tên nhưng khác nghĩa: `custody.ak` đòi
+   * `datum.governance_ref == pointer_policy` ở mọi nhánh chi và giữ trường đó bất biến, nên ghi
+   * nhầm cổng đồng thuận vào kho là dựng một kho không bao giờ chi được.
+   */
+  custodyPointerPolicy: string;
   /** seed_policy = policy id của custody_seed đã apply genesis_ref. */
   seedPolicy: string;
   /** ô thời gian đăng ký (vào trường `created_epoch`) ≥ 0. */
@@ -106,13 +116,29 @@ export function onboardPlatform(params: OnboardParams): OnboardPlan {
     );
   }
 
+  // ONBOARD-POINTER: kiểm TRƯỚC bước seed, vì datum kho không sửa được sau khi lên chuỗi.
+  const pointerPolicy = normHex(params.custodyPointerPolicy);
+  if (!isScriptHash28(pointerPolicy)) {
+    throw new Error(
+      `ONBOARD-POINTER: custodyPointerPolicy (${pointerPolicy || "(rỗng)"}) không phải policy id `
+      + "28 byte hex",
+    );
+  }
+  if (pointerPolicy === normHex(config.governanceRef)) {
+    throw new Error(
+      `ONBOARD-POINTER: custodyPointerPolicy == config.governanceRef (${pointerPolicy}). Một bên là `
+      + "policy NFT con trỏ quản trị của kho, một bên là script hash cổng đồng thuận của hồ sơ; "
+      + "dùng chung một giá trị là khai nhầm một trong hai",
+    );
+  }
+
   // ── BƯỚC 1: dựng kho ──────────────────────────────────────────────────────
   const custodyDatumIn: CustodyDatum = {
     instance_id:     config.instanceId,
     accepted_assets: config.acceptedAssets,
     ledger:          params.genesisLedger ?? [],
     cut_bps:         config.cutBps,
-    governance_ref:  config.governanceRef,
+    governance_ref:  pointerPolicy,
     epoch:           createdEpoch,
     consumed_proposals: [],
   };

@@ -1,25 +1,22 @@
 // PoC ARITY — câu hỏi phải trả lời TRƯỚC hồ sơ đầu tiên lên chuỗi.
 //
-// `registry.ak:297` giải mã datum ĐÍCH của một lần di trú bằng
-//     expect entry_out: PlatformEntry = od
-// tức validator phiên bản HIỆN TẠI phán xử hình dạng datum của phiên bản SAU.
+// Phép ép kiểu `expect e: PlatformEntry = d` của Aiken kiểm ĐÚNG số trường. Nhánh
+// `MigrateEntry` mà ép kiểu thẳng datum ĐÍCH thì validator phiên bản HIỆN TẠI từ chối mọi
+// lược đồ SAU có thêm trường, và di trú là đường nâng lược đồ DUY NHẤT.
 //
-// Nếu phép ép kiểu mềm của Aiken kiểm SỐ TRƯỜNG, thì `MigrateEntry` không bao giờ đưa
-// hồ sơ sang một lược đồ có thêm trường được — và `MigrateEntry` là đường nâng lược đồ
-// DUY NHẤT. Khi đó cửa sổ thêm trường vào `PlatformEntry` đóng lại vĩnh viễn ở lần
-// deploy đầu tiên, chứ không phải "đóng dần".
-//
-// Hôm nay chi phí trả lời bằng 0: chưa có gì trên bất kỳ mạng nào. Sau hồ sơ đầu tiên,
-// câu trả lời "có kiểm" sẽ tốn một lần thay validator cho MỌI platform trong sổ, và
-// `registry.ak:275-278` đòi đồng thuận quản trị của TỪNG platform — platform nào có cổng
-// quản trị chết thì entry của nó kẹt lại ở lược đồ cũ, không ai gỡ được.
+// ⇒ Nhánh di trú đọc datum đích qua `platform.entry_from_migrated`: 13 trường đầu theo vị
+// trí, trường thêm nằm ở đuôi. Bài 34a–34f trong `registry_test.ak` ghim luật đó. Đường đúc
+// và đường Update giữ phép ép kiểu đúng-số-trường.
 //
 // Hai bài dưới đây đo hai chiều. Chúng KHÔNG khẳng định hành vi nào là đúng — chúng ghi
 // lại hành vi THẬT của `aiken v1.1.21`, và sẽ đỏ nếu một bản Aiken sau đổi hành vi đó.
 // Đỏ ở đây có nghĩa: đọc lại kết luận trước khi tin nó.
 
+use aiken/builtin
+use aiken/collection/list
 use cardano/address.{Credential, VerificationKey}
-use magiclamp/registry/platform.{Active, PlatformEntry, PlatformStatus}
+use magiclamp/registry/platform.{Active, PlatformEntry, PlatformStatus,
+  entry_field_count, entry_from_migrated}
 use magiclamp/registry/types.{AssetKey}
 
 const gov: ByteArray = #"9019019019019019019019019019019019019019019019019019019a"
@@ -133,10 +130,8 @@ test arity_khop_thi_qua() {
 /// trường thừa ở cuối **bị từ chối**. Tức phép ép kiểu mềm kiểm SỐ TRƯỜNG, không chỉ kiểm
 /// constructor tag và bóc theo vị trí.
 ///
-/// Hệ quả cho `registry.ak:297`: nhánh `MigrateEntry` KHÔNG đưa được hồ sơ sang một lược đồ
-/// có thêm trường — validator hiện tại từ chối datum đích trước khi bất kỳ luật nào của
-/// nhánh đó chạy. `MigrateEntry` là đường nâng lược đồ duy nhất, nên cửa sổ thêm trường vào
-/// `PlatformEntry` đóng ở lần deploy đầu tiên chứ không đóng dần.
+/// Đây là lý do nhánh `MigrateEntry` đọc datum đích bằng `platform.entry_from_migrated`
+/// thay vì ép kiểu thẳng.
 ///
 /// Bài này là **bài gác**: nó đỏ nếu một bản Aiken sau nới phép kiểm. Đỏ = đọc lại kết luận
 /// trên trước khi tin nó, đừng sửa bài cho xanh.
@@ -158,4 +153,17 @@ test arity_thieu_mot_truong_bi_tu_choi() {
   } else {
     False
   }
+}
+
+/// `entry_field_count` phải bằng số trường thật của `PlatformEntry`. Lệch một thì di trú
+/// hoặc luôn hỏng (nhỏ hơn hay lớn hơn đều bị ép kiểu từ chối) mà không ai biết tới lúc cần.
+test entry_field_count_matches_schema() {
+  let d: Data = entry_mau()
+  list.length(builtin.un_constr_data(d).2nd) == entry_field_count
+}
+
+/// Datum lược đồ SAU (14 trường) đọc được thành hồ sơ hiện hành, đúng từng trường.
+test entry_from_migrated_reads_appended_schema() {
+  let d: Data = v3_mau()
+  entry_from_migrated(d) == PlatformEntry { ..entry_mau(), spec_version: 3 }
 }

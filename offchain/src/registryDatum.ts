@@ -69,7 +69,8 @@ const STATUS_BY_INDEX: PlatformStatus[] = ["Active", "Paused", "Retired"];
 /**
  * Số trường của PlatformEntry v2. Đổi số này = đổi hợp đồng với validator.
  *
- * ⚠ Soft-cast của Aiken kiểm KHỚP ĐÚNG ARITY, không kiểm "đủ trường cần dùng". Nên lệch
+ * ⚠ Ở đường đúc và đường Update, soft-cast của Aiken kiểm KHỚP ĐÚNG ARITY, không kiểm "đủ
+ * trường cần dùng" (datum đích của di trú thì được thêm trường ở đuôi — M-FORWARD). Nên lệch
  * một trường giữa đây và `platform.ak` KHÔNG hiện ra dưới dạng lỗi kiểu hay lỗi giải mã —
  * nó hiện ra dưới dạng validator từ chối MỌI tx dựng từ off-chain, ở tất cả các đường,
  * cùng lúc. 11 → 12 ngày 2026-09-02 khi `substrate_flags` được nối vào đuôi; 12 → 13 ngày 2026-12-01 khi

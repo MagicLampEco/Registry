@@ -74,7 +74,7 @@ export function exampleConfig(opts: {
   genesisRef: { transaction_id: string; output_index: bigint };  // UTxO one-shot tiêu khi seed.
   /** seed_policy custody nếu biết trước (hex). Trống → suy từ custody_seed đã apply genesisRef. */
   seedPolicy?: string;
-  /** governance_ref script hash THẬT (hex 28-byte) — DAO/committee gác release. Trống → placeholder dev. */
+  /** governance_ref của hồ sơ — script hash cổng đồng thuận (hex 28-byte). Trống → placeholder dev. */
   governanceRef?: string;
   // Khoá ký vận hành của app (REGISTRATION-STANDARD.md §2.7). Vắng ⟹ chỗ giữ toàn số không,
   // và bộ dựng từ chối nó (REG-SIGNER) — ví dụ không dựng được giao dịch khi chưa khai khoá thật.
@@ -97,7 +97,8 @@ export function exampleConfig(opts: {
     ],
     // protocol_cut_bps ∈ [0,10000] (vd 500 = 5%). ĐIỀN tỉ lệ cut của bạn.
     cutBps: 500n,
-    // governance_ref: script hash DAO/committee gác release. Trống → placeholder dev (KHÔNG cho mainnet).
+    // governance_ref của HỒ SƠ: script hash cổng đồng thuận. Trống → placeholder dev (KHÔNG cho mainnet).
+    // Con trỏ quản trị của KHO là giá trị khác: truyền `custodyPointerPolicy` vào onboardPlatform.
     governanceRef: opts.governanceRef ?? padHash28(asciiToHex("example-committee")),
     // Lời khai nền — bit 0 PhoenixKey · 1 MAGIC · 2 LampNet · 3 VeData.
     // Để `0n` trong ví dụ CÓ CHỦ Ý: đây là lời khai của chính đội sở hữu, không ai khai hộ

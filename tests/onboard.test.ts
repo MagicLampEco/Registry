@@ -41,6 +41,7 @@ const onboardArgs = (config: typeof cfg) => ({
   planSeed: fakePlanSeed,
   scripts: scriptsFor(config),
   custodyHash:  "34".repeat(28),
+  custodyPointerPolicy: "9a".repeat(28),
   seedPolicy,
   createdEpoch: 7n,
   // R-EPOCH nay VÔ ĐIỀU KIỆN và được chuyển tiếp vô điều kiện xuống planRegister.
@@ -61,6 +62,27 @@ describe("onboardPlatform — 2 bước", () => {
     expect(plan.register.entry.spec_version).toBe(2n);
     expect(plan.register.entry.beacon_policy).toBe("12".repeat(28));
     expect(plan.register.entry.platform_id).toBe(asciiToHex("PhoenixKey"));
+  });
+
+  it("hai con trỏ khác nhau: kho giữ policy NFT con trỏ, hồ sơ giữ cổng đồng thuận", () => {
+    const plan = onboardPlatform(onboardArgs(cfg));
+    expect(plan.seed.datum.governance_ref).toBe("9a".repeat(28));
+    expect(plan.register.entry.governance_ref).toBe(cfg.governanceRef.toLowerCase());
+  });
+
+  it.each([
+    ["rỗng", ""],
+    ["27 byte", "9a".repeat(27)],
+    ["trùng cổng đồng thuận của hồ sơ", cfg.governanceRef],
+    ["trùng cổng đồng thuận, viết hoa", cfg.governanceRef.toUpperCase()],
+  ])("ONBOARD-POINTER: con trỏ kho %s → ném TRƯỚC khi gọi planSeed", (_label, pointer) => {
+    let called = false;
+    expect(() => onboardPlatform({
+      ...onboardArgs(cfg),
+      custodyPointerPolicy: pointer,
+      planSeed: (...args) => { called = true; return fakePlanSeed(...args); },
+    })).toThrow(/ONBOARD-POINTER/);
+    expect(called).toBe(false);
   });
 
   it("phụ thuộc: entry.seed_policy == seed_policy của kho; instance_id khớp", () => {
@@ -156,6 +178,7 @@ describe("onboardPlatform — 2 bước", () => {
     });
     const plan = onboardPlatform({
       config: ori, planSeed: fakePlanSeed, scripts: scriptsFor(ori),
+      custodyPointerPolicy: "9a".repeat(28),
       custodyHash: "34".repeat(28), seedPolicy, createdEpoch: 3n,
       timeBucketWindow: { from: 3n, to: 3n },
       governanceProof: { spends: [{ scriptHash: ori.governanceRef }] },
@@ -176,6 +199,7 @@ describe("onboardPlatform — 2 bước", () => {
     });
     const plan = onboardPlatform({
       config: tpl, planSeed: fakePlanSeed, scripts: scriptsFor(tpl),
+      custodyPointerPolicy: "9a".repeat(28),
       custodyHash: "34".repeat(28), seedPolicy, createdEpoch: 1n,
       timeBucketWindow: { from: 1n, to: 1n },
       governanceProof: { spends: [{ scriptHash: tpl.governanceRef }] },

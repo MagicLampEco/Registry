@@ -64,18 +64,26 @@ param-validator = bất biến đời instance; datum = DAO chỉnh):
 | | `custody_hash` | script hash custody.ak của platform | `PlatformEntry.custody_hash` |
 | | `seed_policy` | policy NFT authenticity custody | `PlatformEntry.seed_policy` |
 | | `created_epoch` | epoch đăng ký | `PlatformEntry.created_epoch` |
-| **Mutable** (DAO chỉnh) | `governance_ref` | DAO/committee gác release của platform | `PlatformEntry.governance_ref` |
+| **Mutable** (DAO chỉnh) | `governance_ref` | Cổng đồng thuận (DAO/committee) của platform | `PlatformEntry.governance_ref` |
 | | `accepted_assets[]` | assets platform thu (LAMP/ADA/token) | `PlatformEntry.accepted_assets` |
 | | `cut_bps` | `protocol_cut_bps` của instance | `PlatformEntry.cut_bps` |
 | | `status` | `Active` / `Paused` / `Retired` | `PlatformEntry.status` |
 | | `substrate_flags` | cờ bit `Int` "dùng những nền nào": bit 0 PhoenixKey · bit 1 MAGIC · bit 2 LampNet · bit 3 VeData · bit 4..15 để trống; ép `0 ≤ x ≤ 65535` (`substrate_flags_max` @ `platform.ak`, kiểm ở `mutable_fields_valid`). Validator chỉ ép hình dạng, không ép "đủ bốn nền" (đó là sàn hạng off-chain). Đổi cần đồng thuận quản trị | `PlatformEntry.substrate_flags` (trường thứ 12) |
 | | `app_signer` | khoá ký vận hành của app, `Credential` = `VerificationKey(h)` \| `Script(h)`, `h` đúng 28 byte; `Script(h)` cấm trùng `beacon_policy` (`app_signer_valid` @ `platform.ak`) và cấm trùng hash registry (`app_signer_not_script` @ `platform.ak`, gọi ở R-SIGNSELF / U-SIGNSELF-OUT / M-SIGNSELF-OUT) vì hai script đó không có nhánh withdraw. Registry chỉ ép hình dạng, không kiểm chữ ký. Đổi cần đồng thuận quản trị | `PlatformEntry.app_signer` (trường thứ 13) |
 
-> **Ghi chú đối soát với custody:** `cut_bps`, `accepted_assets`, `governance_ref` cũng tồn tại trong
-> **custody datum** (nguồn chân lý cho on-chain enforcement). Entry Registry giữ **bản sao niêm yết**
-> để discover/đọc nhanh KHÔNG cần spend custody. Nếu hai nơi lệch (vd DAO đổi `cut_bps` ở custody nhưng
-> chưa cập nhật entry), **custody là chuẩn**; off-chain coi entry là chỉ-mục, verify lại bằng custody
-> khi cần con số ràng buộc. (Xem `Tech-Spec.md` invariant đối soát.)
+> **Ghi chú đối soát với custody:** `cut_bps`, `accepted_assets` cũng tồn tại trong **custody datum**
+> (nguồn chân lý cho on-chain enforcement). Entry Registry giữ **bản sao niêm yết** để discover/đọc
+> nhanh KHÔNG cần spend custody. Nếu hai nơi lệch, **custody là chuẩn**; off-chain coi entry là chỉ-mục,
+> verify lại bằng custody khi cần con số ràng buộc. (Xem `Tech-Spec.md` invariant đối soát.)
+>
+> ⚠ **`governance_ref` có mặt ở cả hai nơi nhưng KHÔNG cùng nghĩa — đừng điền một giá trị cho cả hai:**
+>
+> | Trường | Giá trị | Ai đọc |
+> |---|---|---|
+> | `PlatformEntry.governance_ref` | **script hash** cổng đồng thuận của platform, phải chạy được trong tx | `registry_beacon` (R-GOVLIVE), `registry` (U-GOV, M-GOV) |
+> | `CustodyDatum.governance_ref` | **policy id** của NFT con trỏ quản trị; `custody.ak` đòi bằng `pointer_policy` và đọc governance hiện hành qua con trỏ đó | `custody` (Release và các nhánh cần đồng thuận) |
+>
+> Ghi cổng đồng thuận vào datum kho là dựng một kho không bao giờ chi được, vì trường đó của kho bất biến.
 
 **Identity bất biến — SÁU field từ v2** (`platform_id, instance_id, custody_hash, seed_policy,
 beacon_policy, created_epoch`) — khóa cứng on-chain ở CẢ `UpdateEntry` (U-ID) lẫn `MigrateEntry`
@@ -156,16 +164,12 @@ KHÔNG động được **value** (value ở custody, gác bởi `governance_ref
 
 ### 3.3 Phá vòng beacon↔registry (self-ref NFT)
 
-- `registry_beacon` (minting) cần chọn output entry → nếu param `registry_hash` thì cần hash registry
-  trước; registry (spend) cần `beacon_policy` để ép NFT → cần hash beacon trước → **vòng**.
-- **Phá vòng:** `registry_beacon` chọn output entry bằng **self-reference NFT** (output mang **chính
-  token vừa mint**, ở Script address bất kỳ) — KHÔNG param `registry_hash` (R-OUT-1). `registry` param
-  `beacon_policy = hash(registry_beacon(authority))` — chỉ phụ thuộc `authority`, KHÔNG phụ thuộc hash
-  registry → không vòng. Deploy được theo một chiều (beacon trước, registry sau).
-
-> Mẫu self-ref này gương đúng `custody_seed` của Treasury (`Treasury/EXEC.md §16` — phá vòng
-> seed↔custody bằng self-reference NFT). Cùng triết lý: minting policy chọn output bằng "token tôi vừa
-> mint", không cần biết hash đích.
+- `registry_beacon` (minting) phải ép ô hồ sơ nằm ĐÚNG ở `registry`; `registry` (spend) phải biết policy
+  beacon để ép NFT đi theo hồ sơ. Cả hai cùng nhận hash của nhau làm tham số thì thành **vòng**.
+- **Phá vòng (v2):** `registry(registry_authority)` không nhận tham số nào khác; `registry_beacon(
+  registry_authority, registry_hash)` nhận hash của `registry`. `registry` biết policy beacon qua trường
+  `beacon_policy` trong datum, mà cửa đúc đã ép bằng chính policy của nó (R-POLICY). Deploy theo một
+  chiều: `registry` trước, `registry_beacon` sau. Lý do đổi chiều so với v1: `Math-Spec.md` §7 PK4.
 
 ---
 
@@ -192,7 +196,8 @@ thứ tự status **on-chain** (trước đây chỉ là chính sách authority 
 | Bước | Hành động | Validator | Ràng buộc khóa |
 |---|---|---|---|
 | **Register** | mint beacon NFT(name=`platform_id`) + tạo entry UTxO ở `registry`, status=`Active` | `registry_beacon` | R-MINT-1/R-SIG/R-OUT-1/R-WF/R-NAME/**R-BIND**; **entry well-formed + Active + trỏ custody THẬT** |
-| **Update status** | đổi `status` (Active/Paused/Retired) và/hoặc mutable fields | `registry` (UpdateEntry) | U-SIG/U-SINGLE/U-NFT/U-ID/U-MUT/U-MINT-0/**U-TERMINAL**; **identity 5 field bất biến + Retired terminal** |
+| **Update status** | đổi `status` (Active/Paused/Retired) và/hoặc mutable fields | `registry` (UpdateEntry) | U-SIG/U-SINGLE/U-NFT/U-ID/U-MUT/U-MINT-0/**U-TERMINAL**; **identity 6 field bất biến + Retired terminal** |
+| **Migrate** | đưa hồ sơ sang registry validator MỚI, tăng `spec_version`; nhận cả hồ sơ `Retired`; datum đích được thêm trường ở đuôi (M-FORWARD) | `registry` (MigrateEntry) | authority **và** đồng thuận của platform; giữ nguyên 6 field định danh và `status` |
 
 **Ngữ nghĩa status:**
 - **`Active`** — platform đang thu/chi bình thường; được hiển thị trong discover mặc định.
@@ -299,7 +304,7 @@ App của platform gọi `collectToTreasury(asset, amount, app_id, category)` c�
   `platform.ak` + `registry_beacon.ak` + `registry.ak`); trước 2026-07-29 nó nằm chung cây
   `Treasury/onchain/` của repo LAMP — di chuyển sang đây KHÔNG đổi một bit compiled code, script
   hash giữ nguyên (xem `README.md` §Di chuyển).
-- **Governance** (`Governance/VotingPower/`) — đích của `governance_ref` (gác release từng platform).
+- **Governance** (`Governance/VotingPower/`) — đích của `governance_ref` (cổng đồng thuận của từng platform).
   v1 chưa thật → `registry_authority` + `governance_ref` bootstrap bằng **committee multisig**, chuyển
   DAO khi Governance chạy (known-gap §5 + `Exec-Spec.md`).
 - **Caller app:** PhoenixKey (Frontend/SDK), OriLife (mobile/SDK), team Cardano khác (open SDK). Mỗi
@@ -320,7 +325,7 @@ minh, và giới hạn** nằm ở [`Math-Spec.md`](./Math-Spec.md) — bản n�
 | **PK4** | Định danh **SÁU** field bất biến (v2 thêm `beacon_policy`). Đổi = platform mới. | Math §7 PK4 — T-ID6 |
 | **PK5** | Rút niêm yết = đổi nhãn, KHÔNG đốt beacon. Beacon sống suốt đời. | Math §7 PK5 — T-SUPPLY |
 | **PK6** | Mỗi platform một `governance_ref` RIÊNG — khuyến nghị tách quyền, không phải ràng buộc máy. | Math §7 PK6 |
-| **PK7** | Kho là nguồn chân lý cho `(cut_bps, accepted_assets, governance_ref)`; entry là bản sao niêm yết. | Math §7 PK7 |
+| **PK7** | Kho là nguồn chân lý cho `(cut_bps, accepted_assets)`; entry là bản sao niêm yết. | Math §7 PK7 |
 | **PK8** | Đăng ký buộc trỏ tới một kho **đang tồn tại** (R-BIND) — KHÔNG phải phép xác thực kho là thật. | Math §7 PK8, §14 L3 |
 | **PK9** | `Retired` là trạng thái cuối của **đường Update**; v2 mở đường **di trú** cho hồ sơ Retired. | Math §7 PK9 — T-MIGRATE |
 | **PK10** | `status` là NHÃN NIÊM YẾT, KHÔNG van khoá tiền. "Retired = quỹ đóng" là HIỂU NHẦM. | Math §7 PK10 — T-NOGATE |

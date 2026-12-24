@@ -322,8 +322,8 @@ quyền release** (blast-radius nhỏ) — dùng chung KHÔNG còn rủi ro an t
       custody tách nên `governance_ref` khác custody chính (blast-radius nhỏ — không còn vì replay).
 - [ ] **Cửa 3 integrate:** collect nối ở **lớp touchable** (Frontend/SDK/mobile), KHÔNG backend; sự kiện
       → CollectItem → settlement tx → custody tăng + receipt.
-- [ ] **Đối soát:** `reconcileWithCustody(entry)` — entry `(cut_bps/accepted/governance_ref)` khớp custody
-      (custody là chuẩn — PK7).
+- [ ] **Đối soát:** `reconcileWithCustody(entry)` — entry `(cut_bps/accepted)` khớp custody (custody là
+      chuẩn — PK7). `governance_ref` của kho là policy NFT con trỏ, không so với entry.
 
 ---
 

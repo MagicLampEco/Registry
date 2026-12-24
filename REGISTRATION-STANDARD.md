@@ -650,9 +650,8 @@ Vì sao là một dòng luật chứ không phải một trường trong hồ s�
   tiêu chỗ đó đã bị `governance_ref` của chính dịch vụ gác. Thêm một trường DID không khép được
   vòng: DID không phải payment credential, vẫn phải phân giải sang địa chỉ ở ngoài chuỗi, tức thêm
   một chặng phải tin mà chưa ai nhận giữ.
-- Cửa sổ thêm trường vào hồ sơ **đóng ở lần deploy đầu và đóng theo cả hai chiều** — thừa một trường
-  cũng vĩnh viễn y như thiếu. Một dòng luật thì sửa được sau deploy, hồi tố cho mọi hồ sơ, và tốn 0
-  giao dịch.
+- Thêm một trường sau lần deploy đầu tốn **một lần di trú cho mỗi hồ sơ**, và trường đã thêm thì không
+  gỡ được. Một dòng luật thì sửa được sau deploy, hồi tố cho mọi hồ sơ, và tốn 0 giao dịch.
 - Người nhận thưởng khi ấy được gác bằng cổng quản trị của chính họ, chặt hơn một chuỗi ký tự nằm
   trong datum mà một chữ ký quyền đăng ký sửa được.
 
@@ -679,6 +678,10 @@ Vì sao là một dòng luật chứ không phải một trường trong hồ s�
 | **G2** | **Không** được là hash của chính validator registry. | Cổng đồng thuận tự thoả vĩnh viễn ⇒ quyền đăng ký một mình xoá được hồ sơ. Validator chặn ở cả bốn chỗ: cửa đúc, datum vào, datum ra, đích di trú. |
 | **G3** | **Không** nên có nhánh permissionless (thu bụi, huỷ đề xuất hết hạn). | Registry chỉ ép được *"script đó **chạy** trong giao dịch"*, **không** ép được *"script đó **phê duyệt đúng** thay đổi này"*. Nhánh nào ai cũng kích được là nhánh chế ra đồng thuận. **Đây là giả định load-bearing: an toàn của cổng đồng thuận bằng đúng an toàn của script mà chính bên đăng ký khai.** |
 | **G4** | Nếu nhánh đồng thuận cần **mint/burn** token — mẫu phổ thông là đốt NFT đề xuất khi thực thi — thì nó xung đột với ràng buộc least-authority của cổng đúc: giao dịch đăng ký không được gánh policy mint ngoài. | Hồ sơ **không đăng ký được**. Hai đường vòng hợp lệ: dùng **withdrawal-0**, hoặc một **nhánh spend không mint**. |
+
+**Đừng nhầm với `governance_ref` trong datum của kho.** Ô này là script hash cổng đồng thuận của hồ sơ.
+Kho Treasury cũng có một trường cùng tên, nhưng nó giữ policy id của NFT con trỏ quản trị. Hai ô nhận
+hai giá trị khác nhau (`Specs/CONTRACT.md` §2).
 
 **Đổi `governance_ref` là bàn giao hai chiều**: cần đồng thuận của **cả** cổng cũ **lẫn** cổng mới,
 ở cả thao tác cập nhật lẫn di trú. Một chiều thôi là mở lại đúng ca G1 — bàn giao sang một cổng

@@ -19,8 +19,8 @@
 // Chế độ CHỈ DỰNG thì bỏ qua: các ô nối chuỗi chưa lên chuỗi, node không biết chúng.
 //
 // Bước "gap đã biết" (cũng không gửi): những việc mà sổ quyết định ghi là validator CỐ Ý không
-// chặn (trùng `platform_id` khi authority ký, di trú tới một script không tiêu được) hoặc đang
-// có issue mở. Kỳ vọng hiện tại là ĐƯỢC NHẬN; khi bản vá gộp thì kết quả lật thành GAP-CLOSED,
+// chặn (trùng `platform_id` khi authority ký, hai hồ sơ khai chung một kho, di trú tới một script
+// lạ ngoài ba hash nằm trong hồ sơ) hoặc đang có issue mở. Kỳ vọng hiện tại là ĐƯỢC NHẬN; khi bản vá gộp thì kết quả lật thành GAP-CLOSED,
 // và tệp kết quả ghi rõ lật chiều nào. (app_signer trỏ script nội bộ từng là gap #48; đóng ở #50,
 // nay là bước tấn công A-R9…A-R11.)
 //
@@ -31,13 +31,17 @@
 //   WALLET_SEED        ví trả phí + registry_authority (account 0) + khoá quản trị (account 1)
 //   NETWORK            phải là Preprod (Preview/Mainnet bị từ chối)
 //   CHAIN_API_*        xem config.ts
+//   E2E_GOVERNANCE_KEY tuỳ chọn, khoá bech32 (ed25519_sk / ed25519e_sk) đóng cổng quản trị của
+//                      platform. Mặc định account 1 của ví.
+//   E2E_SECOND_KEY     tuỳ chọn, cùng dạng: danh tính THỨ HAI. Đóng người giả chủ ở các bước tấn
+//                      công, rồi đóng cổng quản trị mới ở bước bàn giao. Mặc định account 2 của ví.
 //   E2E_PLATFORM_ID    tuỳ chọn, ASCII, PHẢI bắt đầu bằng "e2e-test-", ≤ 24 ký tự (thêm `-custody` vẫn ≤ 32 byte tên asset). Mặc định e2e-test-1221.
 
 import {
   Lucid, getAddressDetails, scriptFromNative, mintingPolicyToId, validatorToScriptHash,
   validatorToAddress, credentialToAddress, scriptHashToCredential, keyHashToCredential,
-  walletFromSeed,
-  type LucidEvolution, type UTxO, type Assets, type Script, type TxBuilder, type Native,
+  walletFromSeed, CML,
+  Constr, Data, type LucidEvolution, type UTxO, type Assets, type Script, type TxBuilder, type Native,
 } from "@lucid-evolution/lucid";
 import { writeFile } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
@@ -49,12 +53,13 @@ import {
   txValidityForTimeBucket, validityFitsOneBucket, asciiToHex,
 } from "./config.js";
 import {
-  planRegister, planUpdateEntry, type CustodyRef,
+  planRegister, planUpdateEntry, planMigrateEntry, type CustodyRef,
 } from "../offchain/src/registrationBuilder.js";
 import {
   platformEntryToCbor, platformEntryFromCbor, updateEntryRedeemerToCbor,
-  migrateEntryRedeemerToCbor,
+  migrateEntryRedeemerToCbor, encodePlatformEntry,
 } from "../offchain/src/registryDatum.js";
+import { scanRegistry, type QueryUtxo } from "../offchain/src/registryQuery.js";
 import {
   classifyBlockfrostTx, classifyKoiosStatus, parseRetryAfterMs, waitForConfirmation,
   type ConfirmationProbe,
@@ -70,11 +75,14 @@ export const E2E_RESULT_PATH = resolve(__dirname, "e2e-preprod-result.json");
 
 // ── Kết quả ────────────────────────────────────────────────────
 
-type Expect = "pass" | "reject" | "gap-accept";
+type Expect = "pass" | "reject" | "gap-accept" | "accept-unsent" | "check";
 type Outcome =
   | "PASS-BUILT"          // hợp lệ, đã dựng + đánh giá xanh, CHƯA gửi
   | "PASS-SUBMITTED"      // hợp lệ, đã gửi + xác nhận
   | "REJECTED"            // tấn công bị đánh giá từ chối — đúng kỳ vọng
+  | "ACCEPTED-UNSENT"     // hợp lệ, đánh giá NHẬN, cố ý không gửi (gửi thì ô kẹt ở đích)
+  | "CHECK-OK"            // đọc lại chuỗi, đúng điều mong đợi
+  | "CHECK-FAILED"        // đọc lại chuỗi, sai — LỖI
   | "GAP-ACCEPTED"        // gap đã biết, đánh giá NHẬN — đúng hiện trạng sổ quyết định
   | "GAP-CLOSED"          // gap đã biết, nay bị TỪ CHỐI — hiện trạng đã đổi, cập nhật sổ
   | "UNEXPECTED-ACCEPT"   // tấn công lọt — LỖI
@@ -82,6 +90,10 @@ type Outcome =
   | "SUBMITTED-UNCONFIRMED" // đã gửi, hết hạn chờ: có thể vẫn lên chuỗi, tra `link`
   | "BUILD-ERROR"         // trượt nhưng KHÔNG phải ở script (thiếu tiền, mạng…) — không là bằng chứng
   | "SKIPPED";
+
+const OK_OUTCOMES: Outcome[] = [
+  "PASS-BUILT", "PASS-SUBMITTED", "REJECTED", "GAP-ACCEPTED", "ACCEPTED-UNSENT", "CHECK-OK",
+];
 
 interface StepResult {
   id: string;
@@ -204,12 +216,12 @@ interface Ctx {
 
 /**
  * Bước HỢP LỆ: dựng bằng `chain()` để bước sau tiêu được output của nó mà không cần chờ chuỗi.
- * `--submit` ⇒ ký (ví + khoá quản trị nếu cần) + gửi + chờ xác nhận.
+ * `--submit` ⇒ ký (ví, cộng `extraKeys`: true = khoá quản trị, hoặc danh sách khoá) + gửi + chờ xác nhận.
  * Trượt ⇒ NÉM: các bước sau phụ thuộc trạng thái này, chạy tiếp là dựng trên cát.
  */
 async function positive(
   ctx: Ctx, meta: Omit<StepResult, "outcome" | "txHash" | "link" | "error" | "expect" | "nodeEval" | "nodeFailures">,
-  needsGovSig: boolean, build: () => TxBuilder,
+  extraKeys: boolean | string[], build: () => TxBuilder,
 ): Promise<UTxO[]> {
   const row: StepResult = { ...meta, expect: "pass", outcome: "UNEXPECTED-REJECT", txHash: null, link: null, error: null, nodeEval: null, nodeFailures: null };
   results.push(row);
@@ -224,7 +236,8 @@ async function positive(
       // sách UTxO ví hỏi lại từ nhà cung cấp, và danh sách ấy trễ sau chuỗi (đo 2026-12-19:
       // S4 thiếu chữ ký ví, MissingVKeyWitnessesUTXOW, ngay sau S3 đã xác nhận).
       let s = signer.sign.withPrivateKey(ctx.walletKey);
-      if (needsGovSig) s = s.sign.withPrivateKey(ctx.govKey);
+      const extra = extraKeys === true ? [ctx.govKey] : extraKeys === false ? [] : extraKeys;
+      for (const k of extra) s = s.sign.withPrivateKey(k);
       const signed = await s.complete();
       const hash = await signed.submit();
       if (hash !== row.txHash) throw new Error(`hash gửi ${hash} khác hash dựng ${row.txHash}`);
@@ -319,12 +332,14 @@ async function probe(
   try {
     const signer = await build().complete();
     row.txHash = signer.toHash();   // hash của tx ĐÃ DỰNG (không gửi) — để đối chiếu
-    row.outcome = meta.expect === "gap-accept" ? "GAP-ACCEPTED" : "UNEXPECTED-ACCEPT";
+    row.outcome = meta.expect === "gap-accept" ? "GAP-ACCEPTED"
+      : meta.expect === "accept-unsent" ? "ACCEPTED-UNSENT" : "UNEXPECTED-ACCEPT";
   } catch (e) {
     row.error = errText(e);
     const scriptFail = SCRIPT_FAIL_MARK.test(row.error);
     if (!scriptFail) row.outcome = "BUILD-ERROR";
-    else row.outcome = meta.expect === "gap-accept" ? "GAP-CLOSED" : "REJECTED";
+    else row.outcome = meta.expect === "gap-accept" ? "GAP-CLOSED"
+      : meta.expect === "accept-unsent" ? "UNEXPECTED-REJECT" : "REJECTED";
   }
   // Phán quyết thứ hai, KHÔNG đổi `outcome` (kỳ vọng vẫn chấm theo đánh giá cục bộ như mọi lượt trước).
   let node: NodeEvaluation;
@@ -345,8 +360,26 @@ async function probe(
   return node;
 }
 
+/** Đọc lại chuỗi sau khi gửi. Nhà cung cấp có thể trễ sau xác nhận ⇒ hỏi lại tối đa mười lần. */
+async function check(id: string, title: string, checkpoint: string, fn: () => Promise<string | null>): Promise<void> {
+  if (!SUBMIT) { console.log(`– [${id}] ${title}: bỏ qua ở chế độ CHỈ DỰNG`); return; }
+  const row: StepResult = { id, title, builder: "scanRegistry", signers: [], expect: "check", checkpoint,
+    outcome: "CHECK-FAILED", txHash: null, link: null, error: null, nodeEval: null, nodeFailures: null };
+  results.push(row);
+  for (let i = 0; i < 10; i++) {
+    try { row.error = await fn(); } catch (e) { row.error = errText(e); }
+    if (row.error === null) { row.outcome = "CHECK-OK"; break; }
+    await sleep(15_000);
+  }
+  report(row);
+}
+
+function keyHashOf(bech32Key: string): string {
+  return CML.PrivateKey.from_bech32(bech32Key).to_public().hash().to_hex();
+}
+
 function report(r: StepResult): void {
-  const ok = ["PASS-BUILT", "PASS-SUBMITTED", "REJECTED", "GAP-ACCEPTED"].includes(r.outcome);
+  const ok = OK_OUTCOMES.includes(r.outcome);
   console.log(`${ok ? "✓" : "✗"} [${r.id}] ${r.title}`);
   console.log(`   kỳ vọng: ${r.expect} @ ${r.checkpoint}  →  ${r.outcome}${r.txHash ? `  tx ${r.txHash}` : ""}`);
   if (r.error) console.log(`   lỗi: ${r.error.slice(0, 300)}`);
@@ -378,19 +411,31 @@ async function main(): Promise<void> {
     throw new Error(`E2E-AUTH: REGISTRY_AUTHORITY (${envAuth}) khác khoá ví (${authPkh}) — bỏ biến đó cho E2E`);
   }
 
-  const gov = walletFromSeed(WALLET_SEED, { network: NETWORK, addressType: "Enterprise", accountIndex: 1 });
-  const govPkh = pkhOf(gov.address);
+  const accountKey = (accountIndex: number): string =>
+    walletFromSeed(WALLET_SEED, { network: NETWORK, addressType: "Enterprise", accountIndex }).paymentKey;
+  const govKey = (process.env.E2E_GOVERNANCE_KEY ?? "").trim() || accountKey(1);
+  const secondKey = (process.env.E2E_SECOND_KEY ?? "").trim() || accountKey(2);
+  const govPkh = keyHashOf(govKey);
+  const secondPkh = keyHashOf(secondKey);
+  if (new Set([authPkh, govPkh, secondPkh]).size !== 3) {
+    throw new Error("E2E-KEYS: authority, khoá quản trị và danh tính thứ hai phải là ba khoá khác nhau");
+  }
   const walletAcct = walletFromSeed(WALLET_SEED, { network: NETWORK, addressType: "Base", accountIndex: 0 });
   if (pkhOf(walletAcct.address) !== authPkh) {
     throw new Error("E2E-WALLET-KEY: khoá account 0 dẫn ra không khớp khoá ví đang chọn");
   }
-  const ctx: Ctx = { lucid, govKey: gov.paymentKey, walletKey: walletAcct.paymentKey };
+  const ctx: Ctx = { lucid, govKey, walletKey: walletAcct.paymentKey };
 
   // ── Script ─────────────────────────────────────────────────
   const r = await applyRegistry(authPkh);
   const scripts: RegistryScripts = {
     registryAuthority: authPkh, registryHash: r.registryHash, beaconPolicy: r.beaconPolicy,
   };
+  // Registry THỨ HAI: cùng mã, authority khác ⇒ hash khác. Đích của mọi bước di trú; authority của
+  // nó là khoá quản trị, để chứng minh sau di trú quyền ký đi theo registry mới.
+  const dest = await applyRegistry(govPkh);
+  if (dest.registryHash === r.registryHash) throw new Error("E2E-DEST: hai registry trùng hash");
+  const destSpend: Script = dest.registryScript;
   const registrySpend: Script = r.registryScript;
   const beaconMint: Script = r.registryBeacon;
 
@@ -407,6 +452,12 @@ async function main(): Promise<void> {
   const govRef = validatorToScriptHash(govScript);
   const custodyAddr = validatorToAddress(NETWORK, custodyScript);
   const govAddr = validatorToAddress(NETWORK, govScript);
+  // Cổng quản trị của danh tính thứ hai (bàn giao governance_ref) + policy beacon GIẢ do nó tự đúc.
+  const secondScript = scriptFromNative({ type: "sig", keyHash: secondPkh });
+  const secondRef = validatorToScriptHash(secondScript);
+  const secondAddr = validatorToAddress(NETWORK, secondScript);
+  const forgedScript = scriptFromNative({ type: "all", scripts: [{ type: "sig", keyHash: secondPkh }] });
+  const forgedPolicy = mintingPolicyToId(forgedScript);
   const registryStakedAddr = credentialToAddress(
     NETWORK, scriptHashToCredential(r.registryHash), keyHashToCredential(authPkh),
   );
@@ -419,7 +470,9 @@ async function main(): Promise<void> {
 
   console.log(`Ví (authority):     ${walletAddr}`);
   console.log(`authority pkh:      ${authPkh}`);
-  console.log(`khoá quản trị pkh:  ${govPkh}  (account 1 của cùng ví)`);
+  console.log(`khoá quản trị pkh:  ${govPkh}`);
+  console.log(`danh tính thứ hai:  ${secondPkh}`);
+  console.log(`registry đích:      ${dest.registryHash}  @ ${dest.registryAddr}`);
   console.log(`registry hash:      ${r.registryHash}`);
   console.log(`registry address:   ${r.registryAddr}`);
   console.log(`beacon policy:      ${r.beaconPolicy}`);
@@ -440,6 +493,7 @@ async function main(): Promise<void> {
 
   const A = `authority(${authPkh.slice(0, 8)}…)`;
   const G = `quản trị(${govPkh.slice(0, 8)}…)`;
+  const X = `danh tính thứ hai(${secondPkh.slice(0, 8)}…)`;
 
   // ── S0: dựng kho giả + ô quản trị ─────────────────────────
   const s0 = await positive(ctx, {
@@ -453,15 +507,18 @@ async function main(): Promise<void> {
     // Ô PHỤ ở địa chỉ kho, chỉ ADA: A-R12 tiêu nó để thoả R-GOVLIVE khi governance_ref =
     // custody_hash, trong khi ô kho mang NFT vẫn là reference input cho R-BIND.
     .pay.ToAddress(custodyAddr, { lovelace: 2_000_000n })
+    // Ô ở cổng quản trị của danh tính thứ hai: đồng thuận GIẢ ở A-I2, đồng thuận MỚI khi bàn giao.
+    .pay.ToAddress(secondAddr, { lovelace: 2_000_000n })
     .addSignerKey(authPkh));
   const custodyUtxo = findOut(s0, (u) => (u.assets[seedUnit] ?? 0n) === 1n, "ô kho giả");
   const custodySpare = findOut(s0,
     (u) => u.address === custodyAddr && (u.assets[seedUnit] ?? 0n) === 0n, "ô phụ ở địa chỉ kho");
   let govUtxo = findOut(s0, (u) => u.address === govAddr, "ô quản trị");
+  const secondUtxo = findOut(s0, (u) => u.address === secondAddr, "ô quản trị thứ hai");
 
   // ── Hồ sơ hợp lệ (dùng builder của SDK) ──────────────────
   const now = BigInt(Date.now());
-  const validity = txValidityForTimeBucket(now - 60_000n, 3_600_000n);
+  const validity = txValidityForTimeBucket(now - 60_000n, 10_800_000n);
   if (!validityFitsOneBucket(validity)) {
     throw new Error(`E2E-TTL: cửa sổ hiệu lực vắt qua biên ô thời gian — chạy lại sau ${validity.msLeftInBucket}ms`);
   }
@@ -561,6 +618,56 @@ async function main(): Promise<void> {
     () => registerTx({ entry: { ...goodEntry, governance_ref: custodyHash }, consent: false })
       .collectFrom([custodySpare]).attach.SpendingValidator(custodyScript)
       .pay.ToAddress(custodyAddr, { lovelace: custodySpare.assets.lovelace ?? 2_000_000n }));
+
+  // ── Giả chủ + mint chéo ở cửa đăng ký ─────────────────────
+  /** Khuôn đúc tự do: tên + số lượng token đúc, token đặt ở đâu, thêm ký/thêm mint. */
+  const rawMint = (mint: Assets, outs: { to: string; entry?: PlatformEntry; assets: Assets }[], signer = authPkh): TxBuilder => {
+    let t = lucid.newTx().mintAssets(mint, plan.mintRedeemerCbor).attach.MintingPolicy(beaconMint)
+      .readFrom([custodyUtxo]).addSignerKey(signer)
+      .collectFrom([govUtxo]).attach.SpendingValidator(govScript)
+      .pay.ToAddress(govAddr, { lovelace: govUtxo.assets.lovelace ?? 2_000_000n }).addSignerKey(govPkh)
+      .validFrom(Number(validity.validFrom)).validTo(Number(validity.validTo));
+    for (const o of outs) {
+      t = o.entry
+        ? t.pay.ToAddressWithData(o.to, { kind: "inline", value: platformEntryToCbor(o.entry) }, o.assets)
+        : t.pay.ToAddress(o.to, o.assets);
+    }
+    return t;
+  };
+  const otherId = asciiToHex(`${pidAscii}-b`);
+  const otherUnit = r.beaconPolicy + otherId;
+  await probe({ id: "A-I1", title: "Giả chủ: danh tính thứ hai ký thay authority để đăng ký", builder: "rawMint(signer=danh tính thứ hai)",
+    signers: [X, G], expect: "reject", checkpoint: "registry_beacon.mint R-SIG" },
+    () => rawMint({ [beaconUnit]: 1n }, [{ to: r.registryAddr, entry: goodEntry, assets: { [beaconUnit]: 1n } }], secondPkh));
+  await probe({ id: "A-X1", title: "Mint chéo: beacon mang tên platform khác với platform_id trong hồ sơ", builder: "rawMint",
+    signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-NAME `entry.platform_id == platform_id`" },
+    () => rawMint({ [otherUnit]: 1n }, [{ to: r.registryAddr, entry: goodEntry, assets: { [otherUnit]: 1n } }]));
+  await probe({ id: "A-X2", title: "Mint chéo: hai beacon của hai platform trong một giao dịch", builder: "rawMint",
+    signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-MINT-1 `dict.size(own_tokens) == 1`" },
+    () => rawMint({ [beaconUnit]: 1n, [otherUnit]: 1n }, [
+      { to: r.registryAddr, entry: goodEntry, assets: { [beaconUnit]: 1n } },
+      { to: r.registryAddr, entry: { ...goodEntry, platform_id: otherId }, assets: { [otherUnit]: 1n } }]));
+  await probe({ id: "A-X3", title: "Đúc hai beacon cùng tên, giữ một cái ở ví", builder: "rawMint",
+    signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-MINT-1 `qty == 1`" },
+    () => rawMint({ [beaconUnit]: 2n }, [
+      { to: r.registryAddr, entry: goodEntry, assets: { [beaconUnit]: 1n } }, { to: walletAddr, assets: { [beaconUnit]: 1n } }]));
+  await probe({ id: "A-X4", title: "Hồ sơ vào registry nhưng beacon về ví", builder: "rawMint",
+    signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-OUT-1 (output mang beacon phải ở registry)" },
+    () => rawMint({ [beaconUnit]: 1n }, [
+      { to: r.registryAddr, entry: goodEntry, assets: { lovelace: 3_000_000n } }, { to: walletAddr, assets: { [beaconUnit]: 1n } }]));
+  await probe({ id: "A-X5", title: "Mint thêm một policy khác trong giao dịch đăng ký (NFT kho thứ hai)", builder: "rawMint + mint NFT kho",
+    signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-MINT-2 `list.length(assets.policies(tx.mint)) == 1`" },
+    () => rawMint({ [beaconUnit]: 1n }, [{ to: r.registryAddr, entry: goodEntry, assets: { [beaconUnit]: 1n } }])
+      .mintAssets({ [seedPolicy + otherId]: 1n }).attach.MintingPolicy(seedScript));
+  await probe({ id: "A-X6", title: "Hồ sơ tự khai beacon_policy của policy giả", builder: "registerTx(entry đột biến)",
+    signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-POLICY `entry.beacon_policy == policy_id`" },
+    () => registerTx({ entry: { ...goodEntry, beacon_policy: forgedPolicy } }));
+  await probe({ id: "A-X7", title: "Khai kho mà ô tham chiếu không mang NFT của instance đó", builder: "registerTx(entry đột biến)",
+    signers: [A, G], expect: "reject", checkpoint: "registry_beacon.mint R-BIND `custody_bound`" },
+    () => registerTx({ entry: { ...goodEntry, platform_id: otherId, instance_id: asciiToHex(`${pidAscii}-b-vault`) } }));
+  await probe({ id: "G2", title: "Platform khác khai CHUNG kho của platform này, authority ký (gap đã biết)", builder: "registerTx(entry platform_id khác)",
+    signers: [A, G], expect: "gap-accept", checkpoint: "R-BIND chỉ đòi ô kho có thật; một kho cho hai hồ sơ là việc của khâu duyệt" },
+    () => registerTx({ entry: { ...goodEntry, platform_id: otherId } }));
 
   // ── S1: đăng ký hợp lệ ────────────────────────────────────
   const s1 = await positive(ctx, {
@@ -673,6 +780,19 @@ async function main(): Promise<void> {
     signers: [A, G], checkpoint: "registry.spend UpdateEntry: U-SIG · U-GOV · U-ID · U-MUT · U-NFT · U-VALUE",
   }, true, () => updateTx({ out: planned({ app_signer: newSigner }, true), consent: true })));
 
+  // ── Giả chủ ở cửa cập nhật ────────────────────────────────
+  await probe({ id: "A-I2", title: "Giả chủ: danh tính thứ hai đưa cổng CỦA MÌNH làm đồng thuận để đổi cut_bps", builder: "updateTx + ô quản trị thứ hai",
+    signers: [A, X], expect: "reject", checkpoint: "registry.spend U-GOV `governance_consented` (input ở script khác governance_ref)" },
+    () => updateTx({ out: { ...curEntry(), cut_bps: 9_999n } })
+      .collectFrom([secondUtxo]).attach.SpendingValidator(secondScript)
+      .pay.ToAddress(secondAddr, { lovelace: 2_000_000n }).addSignerKey(secondPkh));
+  await probe({ id: "A-I3", title: "Giả chủ: danh tính thứ hai ký thay authority, có đồng thuận thật của cổng quản trị", builder: "updateTx(signAuth=false, consent) + chữ ký lạ",
+    signers: [X, G], expect: "reject", checkpoint: "registry.spend U-SIG" },
+    () => updateTx({ out: { ...curEntry(), cut_bps: 9_999n }, signAuth: false, consent: true }).addSignerKey(secondPkh));
+  await probe({ id: "A-I4", title: "Chiếm cổng: đổi governance_ref sang cổng của danh tính thứ hai mà cổng mới không chạy", builder: "updateTx(consent)",
+    signers: [A, G], expect: "reject", checkpoint: "registry.spend U-GOV2 (bàn giao hai chiều)" },
+    () => updateTx({ out: { ...curEntry(), governance_ref: secondRef }, consent: true }));
+
   // ── (f) tấn công trên hồ sơ đang Active ───────────────────
   await probe({ id: "A-U2", title: "UpdateEntry (Pause) chỉ do khoá quản trị ký, không authority", builder: "updateTx(signAuth=false, consent)",
     signers: [G], expect: "reject", checkpoint: "registry.spend U-SIG (không phải pure_revive)" },
@@ -698,19 +818,62 @@ async function main(): Promise<void> {
   await probe({ id: "G1", title: "Đúc beacon TRÙNG platform_id, authority ký (gap đã biết)", builder: "registerTx()",
     signers: [A, G], expect: "gap-accept", checkpoint: "CONTRACT §3.2 — duy nhất bằng kỷ luật ký, không bằng state" },
     () => registerTx());
-  await probe({ id: "G3", title: "Di trú tới Script(beacon_policy) — đích không tiêu được (gap đã biết)", builder: "lucid + migrateEntryRedeemerToCbor",
-    signers: [A, G], expect: "gap-accept", checkpoint: "registry.ak M-DEST chỉ ép 28 byte (PoC newF)" },
-    () => lucid.newTx()
-      .collectFrom([entryUtxo], migrateEntryRedeemerToCbor(r.beaconPolicy, 3n))
+
+  // ── Di trú: khuôn + tấn công (hồ sơ đang Active) ──────────
+  interface MigOpts {
+    entry?: PlatformEntry;          // hồ sơ ghi ở đích (mặc định: hồ sơ hiện tại, spec_version 3)
+    cbor?: string;                  // datum thô thay cho `entry` (đổi số trường)
+    hash?: string; version?: bigint; to?: string;
+    signAuth?: boolean; consent?: boolean; dropNft?: boolean; signer?: string;
+  }
+  const migrateTx = (o: MigOpts = {}): TxBuilder => {
+    const hash = o.hash ?? dest.registryHash;
+    const e = o.entry ?? { ...curEntry(), spec_version: 3n };
+    const keep: Assets = { ...entryUtxo.assets };
+    if (o.dropNft) delete keep[beaconUnit];
+    let t = lucid.newTx()
+      .collectFrom([entryUtxo], migrateEntryRedeemerToCbor(hash, o.version ?? 3n))
       .attach.SpendingValidator(registrySpend)
-      .pay.ToAddressWithData(
-        credentialToAddress(NETWORK, scriptHashToCredential(r.beaconPolicy)),
-        { kind: "inline", value: platformEntryToCbor({ ...curEntry(), spec_version: 3n }) },
-        { ...entryUtxo.assets })
-      .addSignerKey(authPkh)
-      .collectFrom([govUtxo]).attach.SpendingValidator(govScript)
-      .pay.ToAddress(govAddr, { lovelace: govUtxo.assets.lovelace ?? 2_000_000n })
-      .addSignerKey(govPkh));
+      .pay.ToAddressWithData(o.to ?? credentialToAddress(NETWORK, scriptHashToCredential(hash)),
+        { kind: "inline", value: o.cbor ?? platformEntryToCbor(e) }, keep);
+    if (o.dropNft) t = t.pay.ToAddress(walletAddr, { [beaconUnit]: 1n });
+    if (o.signAuth ?? true) t = t.addSignerKey(o.signer ?? authPkh);
+    if (o.consent ?? true) {
+      t = t.collectFrom([govUtxo]).attach.SpendingValidator(govScript)
+        .pay.ToAddress(govAddr, { lovelace: govUtxo.assets.lovelace ?? 2_000_000n })
+        .addSignerKey(govPkh);
+    }
+    return t;
+  };
+  const next = (changes: Partial<PlatformEntry> = {}): PlatformEntry => ({ ...curEntry(), spec_version: 3n, ...changes });
+  const migrateAttack = (id: string, title: string, signers: string[], checkpoint: string, o: MigOpts) =>
+    probe({ id, title, builder: "migrateTx", signers, expect: "reject", checkpoint: `registry.spend MigrateEntry ${checkpoint}` },
+      () => migrateTx(o));
+  await migrateAttack("A-M1", "Di trú không có chữ ký authority", [G], "M-SIG", { signAuth: false });
+  await migrateAttack("A-M2", "Di trú không có đồng thuận quản trị", [A], "M-GOV", { consent: false });
+  await migrateAttack("A-M3", "Giả chủ: danh tính thứ hai ký thay authority để di trú", [X, G], "M-SIG", { signer: secondPkh });
+  await migrateAttack("A-M4", "Đích là Script(beacon_policy), không tiêu được", [A, G], "M-DEST `migrate_destination_distinct`", { hash: r.beaconPolicy });
+  await migrateAttack("A-M5", "Đích là Script(custody_hash)", [A, G], "M-DEST `migrate_destination_distinct`", { hash: custodyHash });
+  await migrateAttack("A-M6", "Đích là Script(seed_policy)", [A, G], "M-DEST `migrate_destination_distinct`", { hash: seedPolicy });
+  await migrateAttack("A-M7", "Đích là chính registry đang giữ hồ sơ", [A, G], "M-DEST `new_registry_hash != own_hash`", { hash: r.registryHash });
+  await migrateAttack("A-M8", "Redeemer khai registry đích nhưng ô hồ sơ về địa chỉ kho", [A, G], "M-DEST (đúng một output ở đích)", { to: custodyAddr });
+  await migrateAttack("A-M9", "Ô ở registry đích gắn stake credential", [A, G], "M-ADDR", {
+    to: credentialToAddress(NETWORK, scriptHashToCredential(dest.registryHash), keyHashToCredential(authPkh)) });
+  await migrateAttack("A-M10", "Rút beacon về ví trong lúc di trú", [A, G], "M-NFT", { dropNft: true });
+  await migrateAttack("A-M11", "spec_version giữ nguyên 2", [A, G], "M-VER (chỉ tiến)", { version: 2n, entry: next({ spec_version: 2n }) });
+  await migrateAttack("A-M12", "Datum khai spec_version khác redeemer", [A, G], "M-VER (datum khớp redeemer)", { entry: next({ spec_version: 4n }) });
+  await migrateAttack("A-M13", "Đổi platform_id khi di trú", [A, G], "M-ID", { entry: next({ platform_id: otherId }) });
+  await migrateAttack("A-M14", "Retire trá hình qua di trú", [A, G], "M-STATUS", { entry: next({ status: "Retired" }) });
+  await migrateAttack("A-M15", "Đổi governance_ref sang cổng thứ hai mà cổng mới không chạy", [A, G], "M-GOV2", { entry: next({ governance_ref: secondRef }) });
+  const fields = (encodePlatformEntry(next()) as Constr<Data>).fields;
+  await migrateAttack("A-M16", "Datum đích thiếu trường cuối (12 trường)", [A, G], "M-FORWARD `entry_from_migrated`", {
+    cbor: Data.to(new Constr(0, fields.slice(0, 12))) });
+  await probe({ id: "F1", title: "Datum đích thêm trường thứ 14 ở đuôi: lược đồ sau di trú được", builder: "migrateTx(cbor 14 trường)",
+    signers: [A, G], expect: "accept-unsent", checkpoint: "M-FORWARD. Không gửi: registry đích của bản thử đọc 13 trường nên ô sẽ kẹt" },
+    () => migrateTx({ cbor: Data.to(new Constr(0, [...fields, 0n])) }));
+  await probe({ id: "G3", title: "Di trú tới một script lạ ngoài ba hash của hồ sơ (gap đã biết)", builder: "migrateTx(hash=cổng của danh tính thứ hai)",
+    signers: [A, G], expect: "gap-accept", checkpoint: "M-DEST không biết đích có phải registry không; hai bên ký tự so hash đích" },
+    () => migrateTx({ hash: secondRef }));
 
   // ── (c) cập nhật thường: Active → Paused, chỉ authority ───
   advance(await positive(ctx, {
@@ -737,15 +900,139 @@ async function main(): Promise<void> {
     signers: [A, G], expect: "reject", checkpoint: "registry.spend U-TERMINAL `entry_in.status != Retired` (PK9 — cố ý)" },
     () => updateTx({ out: { ...curEntry(), status: "Active" }, consent: true }));
 
+  // ── Ghi đè dòng đã thu hồi ────────────────────────────────
+  await probe({ id: "A-T2", title: "Ghi đè hồ sơ Retired: đổi cut_bps, giữ status (đủ hai chữ ký)", builder: "updateTx(consent)",
+    signers: [A, G], expect: "reject", checkpoint: "registry.spend U-TERMINAL" },
+    () => updateTx({ out: { ...curEntry(), cut_bps: 1n }, consent: true }));
+  await probe({ id: "A-T3", title: "Chi hồ sơ Retired với datum y nguyên", builder: "updateTx(consent)",
+    signers: [A, G], expect: "reject", checkpoint: "registry.spend U-TERMINAL" },
+    () => updateTx({ consent: true }));
+  await probe({ id: "A-T4", title: "Danh tính thứ hai đúc lại beacon của dòng đã thu hồi", builder: "rawMint(signer=danh tính thứ hai)",
+    signers: [X, G], expect: "reject", checkpoint: "registry_beacon.mint R-SIG" },
+    () => rawMint({ [beaconUnit]: 1n }, [{ to: r.registryAddr, entry: goodEntry, assets: { [beaconUnit]: 1n } }], secondPkh));
+  await probe({ id: "G4", title: "Authority đúc lại platform_id của dòng đã thu hồi (gap đã biết)", builder: "registerTx()",
+    signers: [A, G], expect: "gap-accept", checkpoint: "CONTRACT §3.2 — như G1; bộ quét đánh dấu `duplicate`" },
+    () => registerTx());
+  await migrateAttack("A-T5", "Hồi sinh dòng đã thu hồi qua di trú", [A, G], "M-STATUS", { entry: next({ status: "Active" }) });
+
+  // ── Platform thứ hai, hạng KHÔNG KHO: đăng ký → di trú KÈM bàn giao → sống tiếp ở registry mới ──
+  const planB = planRegister({
+    config: { ...config, platformId: otherId, instanceId: "", acceptedAssets: [], cutBps: 0n, seedPolicy: "" },
+    scripts, custodyHash: "", seedPolicy: "", createdEpoch: validity.bucket,
+    timeBucketWindow: { from: validity.bucket, to: validity.bucket },
+    governanceProof: { spends: [{ scriptHash: govRef }] },
+  });
+  const s6 = await positive(ctx, {
+    id: "S6", title: `Đăng ký ${pidAscii}-b (hồ sơ KHÔNG KHO)`, builder: "planRegister → registerTx(readCustody=false)",
+    signers: [A, G], checkpoint: "registry_beacon.mint R-WF hạng KHÔNG KHO; R-BIND không áp",
+  }, true, () => registerTx({ entry: planB.entry, readCustody: false }));
+  const entryB = findOut(s6, (u) => (u.assets[otherUnit] ?? 0n) === 1n, "ô hồ sơ thứ hai");
+  govUtxo = findOut(s6, (u) => u.address === govAddr, "ô quản trị");
+  await probe({ id: "A-X8", title: "Chi hai ô hồ sơ của hai platform trong một giao dịch", builder: "migrateTx + collectFrom(hồ sơ thứ hai)",
+    signers: [A, G], expect: "reject", checkpoint: "registry.spend (đúng một input ở registry)" },
+    () => migrateTx().collectFrom([entryB], migrateEntryRedeemerToCbor(dest.registryHash, 3n))
+      .pay.ToAddressWithData(dest.registryAddr,
+        { kind: "inline", value: platformEntryToCbor({ ...planB.entry, spec_version: 3n }) }, { ...entryB.assets }));
+
+  const valueB = assetsToMap(entryB.assets);
+  const migB = planMigrateEntry({
+    entryIn: planB.entry, scripts, newRegistryHash: dest.registryHash, newSpecVersion: 3n,
+    governanceConsent: true, newGovernanceRef: secondRef,
+    governanceProof: { spends: [{ scriptHash: govRef }, { scriptHash: secondRef }] },
+    valueIn: valueB, valueOut: valueB,
+  });
+  const s7 = await positive(ctx, {
+    id: "S7", title: "Di trú hồ sơ Active sang registry mới, bàn giao governance_ref cho danh tính thứ hai",
+    builder: "planMigrateEntry → lucid", signers: [A, G, X], checkpoint: "registry.spend MigrateEntry: M-SIG · M-GOV · M-GOV2 · M-DEST · M-ID · M-VER · M-NFT",
+  }, [govKey, secondKey], () => lucid.newTx()
+    .collectFrom([entryB], migB.redeemerCbor).attach.SpendingValidator(registrySpend)
+    .pay.ToAddressWithData(dest.registryAddr, { kind: "inline", value: migB.entryDatumCbor }, { ...entryB.assets })
+    .addSignerKey(authPkh)
+    .collectFrom([govUtxo]).attach.SpendingValidator(govScript)
+    .pay.ToAddress(govAddr, { lovelace: govUtxo.assets.lovelace ?? 2_000_000n }).addSignerKey(govPkh)
+    .collectFrom([secondUtxo])
+    .attach.SpendingValidator(secondScript)
+    .pay.ToAddress(secondAddr, { lovelace: 2_000_000n }).addSignerKey(secondPkh));
+  const movedB = findOut(s7, (u) => (u.assets[otherUnit] ?? 0n) === 1n && u.address === dest.registryAddr, "hồ sơ thứ hai ở đích");
+  govUtxo = findOut(s7, (u) => u.address === govAddr, "ô quản trị");
+  const secondUtxo2 = findOut(s7, (u) => u.address === secondAddr, "ô quản trị thứ hai");
+
+  /** Cập nhật ở registry ĐÍCH. Authority ở đó là khoá quản trị; cổng đồng thuận là danh tính thứ hai. */
+  const destUpdate = (signer: string, gate: "old" | "new", out: PlatformEntry): TxBuilder => {
+    const t = lucid.newTx()
+      .collectFrom([movedB], updateEntryRedeemerToCbor()).attach.SpendingValidator(destSpend)
+      .pay.ToAddressWithData(dest.registryAddr, { kind: "inline", value: platformEntryToCbor(out) }, { ...movedB.assets })
+      .addSignerKey(signer);
+    return gate === "old"
+      ? t.collectFrom([govUtxo]).attach.SpendingValidator(govScript)
+        .pay.ToAddress(govAddr, { lovelace: govUtxo.assets.lovelace ?? 2_000_000n }).addSignerKey(govPkh)
+      : t.collectFrom([secondUtxo2]).attach.SpendingValidator(secondScript)
+        .pay.ToAddress(secondAddr, { lovelace: 2_000_000n }).addSignerKey(secondPkh);
+  };
+  const retiredB: PlatformEntry = { ...migB.entryOut, status: "Retired" };
+  await probe({ id: "A-D1", title: "Authority CŨ cập nhật hồ sơ đã sang registry mới", builder: "destUpdate",
+    signers: [A, X], expect: "reject", checkpoint: "registry đích U-SIG" }, () => destUpdate(authPkh, "new", retiredB));
+  await probe({ id: "A-D2", title: "Cổng quản trị CŨ đồng thuận sau khi đã bàn giao", builder: "destUpdate",
+    signers: [G], expect: "reject", checkpoint: "registry đích U-GOV" }, () => destUpdate(govPkh, "old", retiredB));
+  await positive(ctx, {
+    id: "S8", title: "Retire ở registry mới: authority mới + cổng quản trị mới", builder: "destUpdate",
+    signers: [G, X], checkpoint: "registry đích UpdateEntry U-SIG · U-GOV",
+  }, [govKey, secondKey], () => destUpdate(govPkh, "new", retiredB));
+
+  // ── Di trú hồ sơ đã Retired ───────────────────────────────
+  const valueA = assetsToMap(entryUtxo.assets);
+  const migA = planMigrateEntry({
+    entryIn: curEntry(), scripts, newRegistryHash: dest.registryHash, newSpecVersion: 3n,
+    governanceConsent: true, governanceProof: { spends: [{ scriptHash: govRef }] }, valueIn: valueA, valueOut: valueA,
+  });
+  const s9 = await positive(ctx, {
+    id: "S9", title: "Di trú hồ sơ Retired sang registry mới, giữ status", builder: "planMigrateEntry → migrateTx",
+    signers: [A, G], checkpoint: "registry.spend MigrateEntry (không áp U-TERMINAL) · M-STATUS",
+  }, true, () => migrateTx({ entry: migA.entryOut }));
+  const movedA = findOut(s9, (u) => (u.assets[beaconUnit] ?? 0n) === 1n && u.address === dest.registryAddr, "hồ sơ Retired ở đích");
+  govUtxo = findOut(s9, (u) => u.address === govAddr, "ô quản trị");
+
+  // ── Ô hồ sơ GIẢ: ai cũng gửi được một ô vào địa chỉ registry ──
+  const forgedUnit = forgedPolicy + platformId;
+  await positive(ctx, {
+    id: "S10", title: "Danh tính thứ hai gửi ô hồ sơ GIẢ (beacon tự đúc, trùng tên) vào địa chỉ registry",
+    builder: "lucid trực tiếp", signers: [A, X], checkpoint: "— (gửi vào địa chỉ script không chạy validator; bộ quét phải loại)",
+  }, [secondKey], () => lucid.newTx()
+    .mintAssets({ [forgedUnit]: 1n }).attach.MintingPolicy(forgedScript).addSignerKey(secondPkh)
+    .pay.ToAddressWithData(r.registryAddr, { kind: "inline", value: platformEntryToCbor(goodEntry) }, { [forgedUnit]: 1n }));
+  const scanAt = async (address: string, registryScriptHash: string) => {
+    const utxos: QueryUtxo[] = (await lucid.utxosAt(address)).map((u) => {
+      const d = getAddressDetails(u.address);
+      return { assets: u.assets, datum: u.datum ?? null, ...(d.paymentCredential ? { scriptHash: d.paymentCredential.hash } : {}),
+        stakeCredential: d.stakeCredential?.hash ?? null, txHash: u.txHash, outputIndex: u.outputIndex };
+    });
+    return { utxos, scan: scanRegistry(utxos, r.beaconPolicy, { registryScriptHash }) };
+  };
+  await check("C1", "Registry cũ: ô giả nằm trên chuỗi nhưng bộ quét không trả nó, và không còn hồ sơ nào",
+    "scanRegistry lọc theo beacon policy", async () => {
+      const { utxos, scan } = await scanAt(r.registryAddr, r.registryHash);
+      if (!utxos.some((u) => (u.assets[forgedUnit] ?? 0n) === 1n)) return "chưa thấy ô giả trên chuỗi";
+      const left = scan.platforms.filter((p) => [platformId, otherId].includes(p.entry.platform_id));
+      return left.length === 0 ? null : `còn ${left.length} hồ sơ ở registry cũ`;
+    });
+  await check("C2", "Registry mới: đúng hai hồ sơ, đều Retired, spec_version 3, không cờ lạ",
+    "scanRegistry với beacon policy cũ (beacon đi theo hồ sơ)", async () => {
+      const { scan } = await scanAt(dest.registryAddr, dest.registryHash);
+      const got = scan.platforms.filter((p) => [platformId, otherId].includes(p.entry.platform_id));
+      const bad = got.filter((p) => p.entry.status !== "Retired" || p.entry.spec_version !== 3n
+        || p.duplicate || p.policyMismatch || p.foreignScript !== false || p.stakedVariant !== false);
+      return got.length === 2 && bad.length === 0 ? null : `thấy ${got.length} hồ sơ, ${bad.length} sai`;
+    });
+
   console.log("\nKhoá còn lại sau E2E (không tự thu hồi):");
-  console.log(`   ô hồ sơ ${entryUtxo.txHash}#${entryUtxo.outputIndex}: ${entryUtxo.assets.lovelace ?? 0n} lovelace — `
+  console.log(`   ô hồ sơ ${movedA.txHash}#${movedA.outputIndex} (và hồ sơ thứ hai): ${movedA.assets.lovelace ?? 0n} lovelace — `
     + "KHOÁ VĨNH VIỄN (beacon cấm đốt, Retired cấm Update; Migrate chỉ dời chỗ khoá)");
   console.log(`   ô kho giả: thu hồi được bằng chữ ký authority (native all[sig])`);
   console.log(`   ô quản trị: thu hồi được bằng khoá quản trị (native sig)`);
 }
 
 async function finish(fatal: string | null): Promise<void> {
-  const bad = results.filter((x) => !["PASS-BUILT", "PASS-SUBMITTED", "REJECTED", "GAP-ACCEPTED"].includes(x.outcome));
+  const bad = results.filter((x) => !OK_OUTCOMES.includes(x.outcome));
   // Có hỏi node mà không tách được phần Mint của A-R13 thì lượt chạy KHÔNG xanh; chế độ không hỏi
   // node (CHỈ DỰNG, cổng Koios) thì không chấm mục này.
   const nodeAsked = SUBMIT && resolveChainApi()?.kind === "blockfrost";
