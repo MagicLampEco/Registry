@@ -2,7 +2,7 @@
   "name": "@magiclamp/registry-kit",
   "version": "0.2.0",
   "type": "module",
-  "description": "Registry off-chain SDK — cổng đăng ký MagicLamp: codec datum v2, builder đăng ký/cập nhật/di trú, quét sổ + ba van đối soát trước khi route phí",
+  "description": "Registry off-chain SDK — cổng đăng ký MagicLamp: codec datum v2, builder đăng ký/cập nhật/di trú/đóng, quét sổ + ba van đối soát trước khi route phí",
   "scripts": {
     "test":       "vitest run",
     "test:watch": "vitest",

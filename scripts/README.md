@@ -124,5 +124,11 @@ minh tx bị từ chối, KHÔNG chứng minh chốt khai còn sống — ghim c
 - **Ô hồ sơ giả** (S10): danh tính thứ hai gửi vào địa chỉ registry một ô mang beacon tự đúc trùng tên.
   Chuỗi không chặn được việc gửi vào một địa chỉ; C1 đọc lại sổ và đòi `scanRegistry` không trả ô đó.
   C2 đòi registry mới có đúng hai hồ sơ. C1, C2 chỉ chạy khi `--submit`.
-- **Ô hồ sơ khoá min-ADA vĩnh viễn** sau E2E: beacon cấm đốt, `Retired` cấm `UpdateEntry`.
+- **Đóng hồ sơ**: S11 đóng hồ sơ thứ hai chỉ bằng chữ ký cổng quản trị, không có authority. S12 đóng hồ sơ
+  đầu, beacon của nó thuộc policy của registry cũ. Mỗi lượt đốt beacon và trả đủ lovelace về cổng. A-C1…A-C12
+  là các đòn vào bước này: hồ sơ còn Active/Paused, thiếu đồng thuận, cổng của platform khác, ADA về ví, trả
+  thiếu 1 lovelace, rút beacon thay vì đốt, để lại ô ở registry, mint kèm, đóng hai hồ sơ một lần, đốt bằng
+  redeemer đăng ký, đúc qua nhánh đốt. C3 (chỉ khi `--submit`) đọc lại chuỗi: registry mới không còn hồ sơ
+  nào, hai cổng giữ đủ ADA. G5 ghi lại giới hạn đã biết: authority đúc lại được tên đã đóng.
+- **Ô còn khoá sau E2E**: chỉ ô hồ sơ giả của S10, vì beacon tự đúc không qua được chốt nào của registry.
   Ô kho giả và ô quản trị thu hồi được.
