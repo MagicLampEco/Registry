@@ -21,6 +21,7 @@ một policy — không có sổ trung tâm, nên đăng ký của bên này kh�
 | Đội đã quyết đăng ký, cần làm từng bước | [`Specs/onboarding.md`](Specs/onboarding.md) |
 | Người cần hiểu cơ chế đầy đủ | [`Specs/`](Specs/) — CONTRACT (bất biến) · FEAT (hành vi) · TECH (kiến trúc) · EXEC (lộ trình) |
 | Người muốn xem ai đã đăng ký | [`Registrations/`](Registrations/) |
+| Người muốn thử phá sổ trên Preprod | [`FireTry.md`](FireTry.md) — thử gì, dựng bản thử thế nào, cách báo lỗi |
 
 ## Bản đồ repo
 

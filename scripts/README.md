@@ -121,7 +121,8 @@ minh tx bị từ chối, KHÔNG chứng minh chốt khai còn sống — ghim c
 - **Bước "gap"** là việc sổ quyết định ghi validator cố ý không chặn (trùng `platform_id` khi
   authority ký, CONTRACT §3.2; hai hồ sơ khai chung một kho; di trú tới một script lạ). Di trú tới
   `beacon_policy`, `custody_hash`, `seed_policy`, `governance_ref` hoặc `app_signer` dạng `Script` của chính
-  hồ sơ thì bị chặn (A-M4…A-M6, A-M17; `app_signer` chỉ có bài `aiken check`). `app_signer` trỏ script nội bộ
+  hồ sơ thì bị chặn (A-M4…A-M6, A-M17). Nhánh `app_signer` chưa có bước E2E: nó do bài aiken
+  `migrate_dest_old_app_signer_script_rejected` và bài vitest `M-DEST` ở `tests/registryMigrate.test.ts` canh. `app_signer` trỏ script nội bộ
   từng là gap (#48), nay bị chặn (#50) và là bước tấn công.
   Kỳ vọng hiện tại là được nhận; bị từ chối thì ghi `GAP-CLOSED` để cập nhật sổ.
 - **Kho và cổng quản trị là native script giả**, suy từ `WALLET_SEED` (account 0 = authority)

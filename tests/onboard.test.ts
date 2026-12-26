@@ -89,6 +89,20 @@ describe("onboardPlatform — 2 bước", () => {
     expect(called).toBe(false);
   });
 
+  it("ONBOARD-POINTER: con trỏ kho trùng app_signer dạng Script → ném; dạng khoá trùng byte thì không", () => {
+    const hash = "9a".repeat(28);   // = custodyPointerPolicy của onboardArgs
+    let called = false;
+    const planSeed: typeof fakePlanSeed = (...args) => { called = true; return fakePlanSeed(...args); };
+    const asScript = { ...cfg, appSigner: { kind: "Script" as const, hash: hash.toUpperCase() } };
+    expect(() => onboardPlatform({ ...onboardArgs(asScript), planSeed }))
+      .toThrow(/ONBOARD-POINTER: custodyPointerPolicy == config\.appSigner/);
+    expect(called).toBe(false);
+
+    const asKey = { ...cfg, appSigner: { kind: "VerificationKey" as const, hash } };
+    expect(() => onboardPlatform({ ...onboardArgs(asKey), planSeed })).not.toThrow();
+    expect(called).toBe(true);
+  });
+
   it("phụ thuộc: entry.seed_policy == seed_policy của kho; instance_id khớp", () => {
     const plan = onboardPlatform(onboardArgs(cfg));
     expect(plan.register.entry.seed_policy).toBe(seedPolicy);

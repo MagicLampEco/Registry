@@ -138,6 +138,11 @@ export function onboardPlatform(params: OnboardParams): OnboardPlan {
     ["scripts.registryHash", scripts.registryHash],
     ["scripts.beaconPolicy", scripts.beaconPolicy],
   ];
+  // app_signer dạng Script cũng là một script hash đã có nghĩa khác. Dạng khoá thì không so:
+  // key hash và policy id là hai không gian, trùng byte không nói lên điều gì.
+  if (config.appSigner.kind === "Script") {
+    otherHashes.push(["config.appSigner (Script)", config.appSigner.hash]);
+  }
   for (const [name, hash] of otherHashes) {
     if (pointerPolicy === normHex(hash)) {
       throw new Error(

@@ -11,6 +11,12 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
 
 ---
 
+## 2026-12-26 — `ONBOARD-POINTER` chặn con trỏ kho trùng `app_signer` dạng Script
+
+- **Đổi gì.** `onboardPlatform` ném `ONBOARD-POINTER` khi `custodyPointerPolicy` bằng hash của `config.appSigner` dạng `Script`. Dạng `VerificationKey` trùng byte thì không ném. Thêm `FireTry.md`: hướng dẫn dựng bản thử trên Preprod cho người ngoài.
+- **Vì sao.** Con trỏ kho là policy NFT con trỏ quản trị; script ký vận hành của app là một hash đã mang nghĩa khác. Datum kho không sửa được sau khi lên chuỗi, nên khai nhầm phải hỏng trước bước seed.
+- **Cái gì gãy.** Bên gọi nào đang truyền cùng một script hash cho `custodyPointerPolicy` và `appSigner` dạng `Script` sẽ nhận lỗi ở `onboardPlatform` thay vì dựng ra kho. Validator không đổi, hai script hash không đổi.
+
 ## 2026-12-25 — đóng hồ sơ đã Retired: đốt beacon, trả ADA về cổng quản trị
 
 - **Đổi gì.**
