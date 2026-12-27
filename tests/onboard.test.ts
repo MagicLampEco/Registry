@@ -4,7 +4,7 @@
 // kho đi vào bằng tham số (`planSeed`), không bằng đường dẫn nhập.
 
 import { describe, it, expect } from "vitest";
-import { onboardPlatform } from "../offchain/src/onboard.js";
+import { custodyGenesisDatumFor, onboardPlatform } from "../offchain/src/onboard.js";
 import { entryWellFormed } from "../offchain/src/registrationBuilder.js";
 import { fakePlanSeed } from "./helpers/fakePlanSeed.js";
 import { phoenixKeyConfig } from "../examples/phoenixkey.js";
@@ -128,7 +128,38 @@ describe("onboardPlatform — 2 bước", () => {
     expect(received!.stake).toBeNull();
   });
 
+  // Kho đếm cửa sổ từ gốc riêng của mạng, Registry đếm từ mốc Unix. Ghi created_epoch vào datum kho
+  // thì luật "cửa sổ hiện tại >= datum.epoch" của kho trượt hàng chục năm.
   it.each([
+    ["Preprod", 1_654_041_600_000n],
+    ["Mainnet", 1_506_203_091_000n],
+  ])("epoch của datum kho không vượt cửa sổ hiện tại của kho trên %s", (_net, windowOriginMs) => {
+    const nowMs = 1_798_329_600_000n;   // 2026-12-27T00:00:00Z
+    const createdEpoch = nowMs / MS_PER_TIME_BUCKET;
+    const custodyWindow = (nowMs - windowOriginMs) / MS_PER_TIME_BUCKET;
+    const plan = onboardPlatform({
+      ...onboardArgs(cfg), createdEpoch, timeBucketWindow: { from: createdEpoch, to: createdEpoch },
+    });
+    expect(createdEpoch).toBeGreaterThan(custodyWindow);
+    expect(plan.register.entry.created_epoch).toBe(createdEpoch);
+    expect(plan.seed.datum.epoch).toBeLessThanOrEqual(custodyWindow);
+  });
+
+  it("custodyGenesisDatumFor trả đúng datum mà planSeed nhận, không phụ thuộc giờ đăng ký", () => {
+    const args = onboardArgs({ ...cfg, buckets: [...cfg.buckets].reverse() });
+    const before = custodyGenesisDatumFor(args);
+    let received: unknown;
+    onboardPlatform({
+      ...args, createdEpoch: 9n, timeBucketWindow: { from: 9n, to: 9n },
+      planSeed: (...a) => { received = a[0]; return fakePlanSeed(...a); },
+    });
+    expect(received).toEqual(before);
+  });
+
+  it.each([
+    ["LAMP kê dưới policy khác lampPolicy", /ONBOARD-LAMP: config\.acceptedAssets/, { lampPolicy: "ac".repeat(28) }],
+    ["khoang nạp từ Reserve", /ONBOARD-BUCKETS: khoang id 1000000 /, { config: { ...cfg, buckets: [{ id: 1_000_000n, label: "a" }] } }],
+    ["khoang thưởng stake", /ONBOARD-BUCKETS: khoang id 1000001 /, { config: { ...cfg, buckets: [{ id: 1_000_001n, label: "a" }] } }],
     ["lampPolicy rỗng", /ONBOARD-LAMP/, { lampPolicy: "" }],
     ["lampPolicy 27 byte", /ONBOARD-LAMP/, { lampPolicy: "ab".repeat(27) }],
     ["không khoang nào", /ONBOARD-BUCKETS/, { config: { ...cfg, buckets: [] } }],

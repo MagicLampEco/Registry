@@ -323,6 +323,15 @@ describe("safeToRouteFees — gộp bốn van thành một lượt kiểm", () =
     expect(r.reasons[0]).toMatch(/CHƯA ĐO van #3 và #4/);
   });
 
+  it("stakeCredential là chuỗi rỗng → coi như chưa đo, không coi là enterprise", () => {
+    const [p] = discoverPlatforms(
+      [{ ...entryUtxo(mkEntry("PhoenixKey")), scriptHash: REGISTRY_HASH, stakeCredential: "" }],
+      BEACON, { registryScriptHash: REGISTRY_HASH },
+    );
+    expect(p!.stakedVariant).toBeUndefined();
+    expect(safeToRouteFees(p!, okCustody).ok).toBe(false);
+  });
+
   it("không cấp stakeCredential → chặn, nêu van #4 chưa đo", () => {
     const found = discoverPlatforms(
       [{ ...entryUtxo(mkEntry("PhoenixKey")), scriptHash: REGISTRY_HASH }],

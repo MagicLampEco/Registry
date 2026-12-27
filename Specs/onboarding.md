@@ -98,7 +98,8 @@ export type PriceFn = (event: FeeEvent) => PricedItem | null;
 Trước khi đăng ký, custody instance phải tồn tại trên chain. Treasury SDK lo bước này:
 
 1. `applyCustody(compiledCode, custodyScriptParams({...}))` → script `custody`. Tham số gồm UTxO genesis và
-   băm của datum genesis, nên datum kho phải chốt **trước** bước này. Một script giữ cả vai mint lẫn spend.
+   băm của datum genesis, nên lấy datum bằng `custodyGenesisDatumFor({ config, custodyPointerPolicy,
+   lampPolicy })` **trước** bước này; `onboardPlatform` dùng đúng datum đó. Một script giữ cả vai mint lẫn spend.
 2. `seedPolicyId(custodyScript)` → `seed_policy`. Đây cũng chính là `custody_hash`.
 3. `planSeed(custodyDatum, seedPolicy, reservedMinAda)` → kiểm gương `seedDatumOk` + dựng custody value
    (mint đúng 1 NFT authenticity `(seed_policy, instance_id)`).
@@ -133,7 +134,9 @@ const plan = onboardPlatform({
 
 Sáu tham số `scripts`, `timeBucketWindow`, `governanceProof`, `planSeed`, `custodyPointerPolicy`,
 `lampPolicy` đều **bắt buộc**. `lampPolicy` không phải 28 byte hex thì hàm ném `ONBOARD-LAMP`; `config.buckets`
-rỗng hoặc trùng id thì ném `ONBOARD-BUCKETS`. Hai con trỏ quản trị trùng nhau thì hàm
+rỗng, trùng id hoặc dùng khoang Treasury dành riêng thì ném `ONBOARD-BUCKETS`. `config.acceptedAssets` kê LAMP
+dưới policy khác `lampPolicy` thì cũng ném `ONBOARD-LAMP`. Datum kho luôn có `epoch = 0`, không lấy `createdEpoch`:
+kho đếm cửa sổ từ gốc riêng của mạng, không từ mốc Unix. Hai con trỏ quản trị trùng nhau thì hàm
 ném `ONBOARD-POINTER` trước khi gọi `planSeed`. `config.registryAuthority` phải trùng
 `scripts.registryAuthority` — lệch thì hàm ném `ONBOARD-AUTH` **trước** khi gọi `planSeed`.
 
@@ -183,7 +186,7 @@ Trước khi tin một entry để route phí, đối soát với custody UTxO T
 // Thiếu một trong hai, hoặc thiếu `registryScriptHash`, thì van tương ứng CHƯA ĐO và hàm từ chối.
 const platforms = discoverPlatforms(utxos, beaconPolicy, { registryScriptHash });
 const p = findPlatform(platforms, asciiToHex("YourPlatform"));
-if (!p) { /* không có trên sổ: dừng */ }
+if (!p) throw new Error("không có trên sổ");
 
 const route = safeToRouteFees(p, custodyUtxo);
 if (!route.ok) { /* KHÔNG route phí; route.reasons nêu van nào chặn */ }

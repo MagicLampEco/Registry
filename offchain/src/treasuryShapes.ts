@@ -59,6 +59,13 @@ export interface CustodyGenesisDatum extends CustodyDatum {
   stake        : null;
 }
 
+/**
+ * Hai khoang Treasury giữ riêng: dòng nạp từ Reserve và phần thưởng stake. Chép từ
+ * `RESERVE_INFLOW_BUCKET_ID`, `STAKE_REWARD_BUCKET_ID` @ LAMP/Treasury/offchain/src/constants.ts,
+ * đọc ở LAMP `79e25135` ngày 2026-12-27. Kho có một trong hai ở `buckets` thì không gieo được.
+ */
+export const TREASURY_RESERVED_BUCKET_IDS: readonly bigint[] = [1_000_000n, 1_000_001n];
+
 /** Một micro-collect (đã định giá ở app — Treasury KHÔNG định giá). */
 export interface CollectItem {
   app_id   : string;   // hex — ai trả

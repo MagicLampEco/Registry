@@ -226,10 +226,11 @@ export function scanRegistry(
       //
       // `exactOptionalPropertyTypes` bật ⇒ "chưa đo" phải là KHÔNG CÓ KHOÁ, không phải khoá
       // mang `undefined`. Hợp với ngữ nghĩa: cờ vắng mặt = van này chưa chạy.
-      if (foreignScript || u.stakeCredential === undefined) {
+      // Chuỗi rỗng cũng là chưa đo: enterprise phải ghi rõ `null`, còn "" thường là giải mã hỏng.
+      if (foreignScript || u.stakeCredential === undefined || u.stakeCredential === "") {
         out.push({ ...base, foreignScript });
       } else {
-        const stakedVariant = u.stakeCredential !== null && u.stakeCredential !== "";
+        const stakedVariant = u.stakeCredential !== null;
         out.push({ ...base, foreignScript, stakedVariant });
       }
     } else {
@@ -344,6 +345,11 @@ function assetLabel(a: AssetKey): string {
  * `accepted_assets` so theo TẬP: kho chỉ nối đuôi nên thứ tự được phép khác. Kho nhận LAMP qua
  * `lamp_policy` dù không kê, nên hồ sơ kê LAMP còn kho không kê thì KHÔNG lệch; muốn nhận ra đúng
  * token đó phải cấp `lampAssetName`, thiếu thì báo "chưa đo được" chứ không đoán.
+ *
+ * Chiều ngược lại không báo: kho luôn nhận LAMP qua `lamp_policy`, hồ sơ không kê LAMP thì hàm im.
+ *
+ * Hàm tin `custodyUtxo` do bên gọi đưa: ai cũng dựng được một kho mang NFT đúng tên, nên phải đọc
+ * UTxO từ chuỗi và nối hồ sơ về đúng sổ (`safeToRouteFees`) trước khi dùng `custody`.
  *
  * KHÔNG so `governance_ref`: hai trường trùng tên nhưng khác nghĩa (CONTRACT §2).
  */

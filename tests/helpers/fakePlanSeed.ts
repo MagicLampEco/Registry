@@ -6,7 +6,9 @@
 // giữ min-UTxO. Nó KHÔNG thay Treasury: mọi bất biến của kho vẫn do validator kho ép, ở repo
 // khác. Bên gọi thật truyền `planSeed` của Treasury SDK vào đúng chỗ này.
 
-import type { AssetMap, PlanSeedFn } from "../../offchain/src/treasuryShapes.js";
+import {
+  TREASURY_RESERVED_BUCKET_IDS, type AssetMap, type PlanSeedFn,
+} from "../../offchain/src/treasuryShapes.js";
 
 const LOVELACE_KEY = "|";
 
@@ -36,6 +38,9 @@ export const fakePlanSeed: PlanSeedFn = (datumIn, seedPolicy, reservedMinAda) =>
   if (datumIn.buckets.length === 0
       || datumIn.buckets.some((id, i) => i > 0 && id <= datumIn.buckets[i - 1]!)) {
     throw new Error("FAKE-SEED-001: buckets rỗng hoặc không tăng nghiêm ngặt");
+  }
+  if (datumIn.buckets.some((id) => TREASURY_RESERVED_BUCKET_IDS.includes(id))) {
+    throw new Error("FAKE-SEED-001: buckets chứa khoang Treasury dành riêng");
   }
 
   const datum = { ...datumIn, ledger, consumed_proposals: [] };

@@ -17,8 +17,9 @@
 //   kho và hồ sơ ⇒ BƯỚC 1 PHẢI SUBMIT trước BƯỚC 2 (R-BIND: bước 2 readFrom UTxO kho của bước
 //   1). Bên gọi điền `custodyOutRef` (txHash#index) sau khi submit bước 1.
 
-import { normHex } from "./encoding.js";
+import { LAMP_NAME, normHex } from "./encoding.js";
 import type { PlatformConfig, RegistryScripts } from "./types.js";
+import { TREASURY_RESERVED_BUCKET_IDS } from "./treasuryShapes.js";
 import type { CustodyGenesisDatum, LedgerEntry, PlanSeedFn, SeedPlanLike } from "./treasuryShapes.js";
 import {
   isScriptHash28, planRegister, type CustodyRef, type TimeBucketWindow, type RegisterPlan,
@@ -60,7 +61,7 @@ export interface OnboardParams {
   lampPolicy: string;
   /** seed_policy = policy id của script `custody` đã apply đủ tham số (trùng `custodyHash`). */
   seedPolicy: string;
-  /** ô thời gian đăng ký (vào trường `created_epoch`) ≥ 0. */
+  /** ô thời gian đăng ký (vào trường `created_epoch` của HỒ SƠ, không vào datum kho) ≥ 0. */
   createdEpoch: bigint;
   /**
    * Cửa sổ ô thời gian của tx đăng ký (R-EPOCH) — BẮT BUỘC, chuyển thẳng xuống `planRegister`.
@@ -93,6 +94,89 @@ export interface OnboardPlan {
   summary: string;
 }
 
+/** Phần của `OnboardParams` quyết định datum genesis của kho. */
+export type CustodyGenesisParams =
+  Pick<OnboardParams, "config" | "custodyPointerPolicy" | "lampPolicy" | "genesisLedger">;
+
+/**
+ * Datum genesis của kho, đúng bản mà `onboardPlatform` đưa vào `planSeed`.
+ *
+ * Script kho nhận băm datum này làm tham số, nên phải có datum TRƯỚC khi apply script. Gọi hàm này
+ * để băm rồi gọi `onboardPlatform` với cùng tham số; tự gõ lại datum mà lệch thứ tự khoang là
+ * giao dịch gieo bị từ chối. Datum không phụ thuộc thời điểm đăng ký.
+ *
+ * `epoch` = 0, như Treasury tự gieo kho của mình (`genesisCustodyDatum`). KHÔNG ghi `created_epoch`
+ * vào đây: kho đếm cửa sổ từ gốc riêng của từng mạng, còn Registry đếm từ mốc Unix, số lớn hơn
+ * hàng nghìn. Kho đòi cửa sổ hiện tại >= `datum.epoch` ở mọi nhánh chi, nên ghi nhầm thang là kho
+ * đứng yên hàng chục năm.
+ */
+export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGenesisDatum {
+  const { config } = params;
+  const pointerPolicy = normHex(params.custodyPointerPolicy);
+  if (!isScriptHash28(pointerPolicy)) {
+    throw new Error(
+      `ONBOARD-POINTER: custodyPointerPolicy (${pointerPolicy || "(rỗng)"}) không phải policy id `
+      + "28 byte hex",
+    );
+  }
+  if (pointerPolicy === normHex(config.governanceRef)) {
+    throw new Error(
+      `ONBOARD-POINTER: custodyPointerPolicy == config.governanceRef (${pointerPolicy}). Một bên là `
+      + "policy NFT con trỏ quản trị của kho, một bên là script hash cổng đồng thuận của hồ sơ; "
+      + "dùng chung một giá trị là khai nhầm một trong hai",
+    );
+  }
+
+  const lampPolicy = normHex(params.lampPolicy);
+  if (!isScriptHash28(lampPolicy)) {
+    throw new Error(
+      `ONBOARD-LAMP: lampPolicy (${lampPolicy || "(rỗng)"}) không phải policy id 28 byte hex`,
+    );
+  }
+  // Policy LAMP khai ở hai nguồn: tham số này và dòng LAMP trong accepted_assets. Lệch nhau thì
+  // kho nhận một token còn hồ sơ niêm yết token khác, và lamp_policy không sửa được về sau.
+  const otherLamp = config.acceptedAssets.find(
+    (a) => normHex(a.name) === LAMP_NAME && normHex(a.policy) !== lampPolicy,
+  );
+  if (otherLamp !== undefined) {
+    throw new Error(
+      `ONBOARD-LAMP: config.acceptedAssets kê LAMP dưới policy ${normHex(otherLamp.policy)}, khác `
+      + `lampPolicy (${lampPolicy})`,
+    );
+  }
+
+  // Danh sách khoang: kho ép khác rỗng và tăng nghiêm ngặt, không nhánh nào sửa được về sau.
+  // Sắp thứ tự hộ bên gọi thì vô hại; trùng id thì không, vì đó là hai khoang khai chung một số.
+  const buckets = config.buckets.map((b) => b.id).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  if (buckets.length === 0) {
+    throw new Error("ONBOARD-BUCKETS: config.buckets rỗng — kho không có khoang nào để ghi sổ");
+  }
+  const repeated = buckets.find((id, i) => i > 0 && id === buckets[i - 1]);
+  if (repeated !== undefined) {
+    throw new Error(`ONBOARD-BUCKETS: hai khoang cùng id ${repeated} trong config.buckets`);
+  }
+  const reserved = buckets.find((id) => TREASURY_RESERVED_BUCKET_IDS.includes(id));
+  if (reserved !== undefined) {
+    throw new Error(
+      `ONBOARD-BUCKETS: khoang id ${reserved} là khoang Treasury dành riêng, platform không khai được`,
+    );
+  }
+
+  return {
+    lamp_policy:     lampPolicy,
+    instance_id:     config.instanceId,
+    accepted_assets: config.acceptedAssets,
+    ledger:          params.genesisLedger ?? [],
+    cut_bps:         config.cutBps,
+    governance_ref:  pointerPolicy,
+    epoch:           0n,
+    consumed_proposals: [],
+    buckets,
+    spend_policy:    null,
+    stake:           null,
+  };
+}
+
 /**
  * Dựng plan onboard đầy đủ một platform. KHÔNG submit — trả plan + tự kiểm gương validator
  * (hàm seed được tiêm tự kiểm phần kho; planRegister kiểm phần hồ sơ). Ném lỗi fail-fast nếu
@@ -122,44 +206,17 @@ export function onboardPlatform(params: OnboardParams): OnboardPlan {
     );
   }
 
-  // ONBOARD-POINTER: kiểm TRƯỚC bước seed, vì datum kho không sửa được sau khi lên chuỗi.
-  const pointerPolicy = normHex(params.custodyPointerPolicy);
-  if (!isScriptHash28(pointerPolicy)) {
-    throw new Error(
-      `ONBOARD-POINTER: custodyPointerPolicy (${pointerPolicy || "(rỗng)"}) không phải policy id `
-      + "28 byte hex",
-    );
-  }
-  if (pointerPolicy === normHex(config.governanceRef)) {
-    throw new Error(
-      `ONBOARD-POINTER: custodyPointerPolicy == config.governanceRef (${pointerPolicy}). Một bên là `
-      + "policy NFT con trỏ quản trị của kho, một bên là script hash cổng đồng thuận của hồ sơ; "
-      + "dùng chung một giá trị là khai nhầm một trong hai",
-    );
-  }
-  const lampPolicy = normHex(params.lampPolicy);
-  if (!isScriptHash28(lampPolicy)) {
-    throw new Error(
-      `ONBOARD-LAMP: lampPolicy (${lampPolicy || "(rỗng)"}) không phải policy id 28 byte hex`,
-    );
-  }
-  // Danh sách khoang: kho ép khác rỗng và tăng nghiêm ngặt, không nhánh nào sửa được về sau.
-  // Sắp thứ tự hộ bên gọi thì vô hại; trùng id thì không, vì đó là hai khoang khai chung một số.
-  const buckets = config.buckets.map((b) => b.id).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  if (buckets.length === 0) {
-    throw new Error("ONBOARD-BUCKETS: config.buckets rỗng — kho không có khoang nào để ghi sổ");
-  }
-  const repeated = buckets.find((id, i) => i > 0 && id === buckets[i - 1]);
-  if (repeated !== undefined) {
-    throw new Error(`ONBOARD-BUCKETS: hai khoang cùng id ${repeated} trong config.buckets`);
-  }
+  // Dựng datum kho TRƯỚC bước seed: các chốt ONBOARD-POINTER/LAMP/BUCKETS nằm trong hàm này, và
+  // datum kho không sửa được sau khi lên chuỗi.
+  const custodyDatumIn = custodyGenesisDatumFor(params);
+  const pointerPolicy = custodyDatumIn.governance_ref;
   // Các hash khác bên gọi cầm sẵn trên tay; cái nào cũng không phải policy NFT con trỏ quản trị.
   const otherHashes: [string, string][] = [
     ["custodyHash", params.custodyHash],
     ["seedPolicy", params.seedPolicy],
     ["scripts.registryHash", scripts.registryHash],
     ["scripts.beaconPolicy", scripts.beaconPolicy],
-    ["lampPolicy", lampPolicy],
+    ["lampPolicy", custodyDatumIn.lamp_policy],
   ];
   // app_signer dạng Script cũng là một script hash đã có nghĩa khác. Dạng khoá thì không so:
   // key hash và policy id là hai không gian, trùng byte không nói lên điều gì.
@@ -176,19 +233,6 @@ export function onboardPlatform(params: OnboardParams): OnboardPlan {
   }
 
   // ── BƯỚC 1: dựng kho ──────────────────────────────────────────────────────
-  const custodyDatumIn: CustodyGenesisDatum = {
-    lamp_policy:     lampPolicy,
-    instance_id:     config.instanceId,
-    accepted_assets: config.acceptedAssets,
-    ledger:          params.genesisLedger ?? [],
-    cut_bps:         config.cutBps,
-    governance_ref:  pointerPolicy,
-    epoch:           createdEpoch,
-    consumed_proposals: [],
-    buckets,
-    spend_policy:    null,
-    stake:           null,
-  };
   const seed = params.planSeed(custodyDatumIn, seedPolicy, config.reservedMinAda);
 
   // Canh hàm được tiêm: nó phải trả về ĐÚNG seed_policy đã yêu cầu. Hàm tiêm là mã của bên
