@@ -6,12 +6,13 @@ import {
 } from "../examples/phoenixkey.js";
 import { entryWellFormed, planRegister } from "../offchain/src/registrationBuilder.js";
 import { eventToCollectItem } from "../offchain/src/collectAdapter.js";
-import { asciiToHex } from "../offchain/src/encoding.js";
+import { asciiToHex, TLAMP_NAME } from "../offchain/src/encoding.js";
 import { MS_PER_TIME_BUCKET } from "../offchain/src/types.js";
 
 const opts = {
   appSigner: { kind: "VerificationKey" as const, hash: "ab".repeat(28) },
   lampPolicy: "ab".repeat(28),
+  lampName: TLAMP_NAME,
   magicPolicy: "cd".repeat(28),
   registryAuthority: "ef".repeat(28),
   msPerEpoch: MS_PER_TIME_BUCKET,
@@ -24,7 +25,7 @@ describe("phoenixKeyConfig hợp lệ", () => {
     const cfg = phoenixKeyConfig(opts);
     expect(cfg.acceptedAssets.length).toBe(3);
     expect(cfg.acceptedAssets[0]).toEqual({ policy: "", name: "" });   // ADA.
-    expect(cfg.acceptedAssets[1]!.name).toBe(asciiToHex("LAMP"));
+    expect(cfg.acceptedAssets[1]!.name).toBe(TLAMP_NAME);
     expect(cfg.acceptedAssets[2]!.name).toBe(asciiToHex("MAGIC"));
     expect(cfg.cutBps).toBe(500n);
     expect(cfg.buckets.map((b) => b.label)).toEqual(["ops", "community", "emergency"]);

@@ -331,7 +331,9 @@ export interface CustodyComparison {
 
 function assetLabel(a: AssetKey): string {
   const policy = normHex(a.policy);
-  return policy === "" ? "ADA" : `${policy}.${normHex(a.name)}`;
+  const name = normHex(a.name);
+  // Policy rỗng mà tên khác rỗng không phải ADA: giữ nguyên cặp để nó lộ ra là lệch.
+  return policy === "" && name === "" ? "ADA" : `${policy}.${name}`;
 }
 
 /**
@@ -346,7 +348,8 @@ function assetLabel(a: AssetKey): string {
  * `lamp_policy` dù không kê, nên hồ sơ kê LAMP còn kho không kê thì KHÔNG lệch; muốn nhận ra đúng
  * token đó phải cấp `lampAssetName`, thiếu thì báo "chưa đo được" chứ không đoán.
  *
- * Chiều ngược lại không báo: kho luôn nhận LAMP qua `lamp_policy`, hồ sơ không kê LAMP thì hàm im.
+ * Chiều ngược lại không báo: kho luôn nhận LAMP qua `lamp_policy`, nên hồ sơ không kê LAMP thì hàm
+ * im, dù kho có kê LAMP trong `accepted_assets` hay không (có kê thì cần `lampAssetName` để đo).
  *
  * Hàm tin `custodyUtxo` do bên gọi đưa: ai cũng dựng được một kho mang NFT đúng tên, nên phải đọc
  * UTxO từ chuỗi và nối hồ sơ về đúng sổ (`safeToRouteFees`) trước khi dùng `custody`.
@@ -403,8 +406,17 @@ export function compareEntryWithCustodyDatum(
     }
     reasons.push(`${label}: hồ sơ kê, kho KHÔNG nhận`);
   }
-  for (const label of accepted) {
-    if (!listed.has(label)) reasons.push(`${label}: kho nhận, hồ sơ không kê`);
+  for (const asset of custody.accepted_assets) {
+    const label = assetLabel(asset);
+    if (listed.has(label)) continue;
+    if (normHex(asset.policy) === lampPolicy && lampPolicy !== "") {
+      if (opts.lampAssetName === undefined) {
+        reasons.push(`${label}: cùng policy LAMP của kho nhưng chưa cấp lampAssetName, chưa đo được`);
+        continue;
+      }
+      if (normHex(asset.name) === normHex(opts.lampAssetName)) continue;
+    }
+    reasons.push(`${label}: kho nhận, hồ sơ không kê`);
   }
   return { ok: reasons.length === 0, reasons, custody };
 }

@@ -18,7 +18,7 @@
 
 import type { PlatformConfig } from "../offchain/src/types.js";
 import type { FeeEvent, PriceFn, PricedItem } from "../offchain/src/collectAdapter.js";
-import { ADA, asciiToHex, magicAsset, padHash28, LOVELACE, NANOGIC } from "../offchain/src/encoding.js";
+import { ADA, asciiToHex, lampAsset, magicAsset, padHash28, LOVELACE, NANOGIC } from "../offchain/src/encoding.js";
 
 // ── Bucket map (id ổn định — khớp CustodyDatum.ledger.category) ──────────────
 export const PHOENIXKEY_BUCKETS = {
@@ -85,6 +85,8 @@ export function makePhoenixKeyPriceFn(magicPolicy: string): PriceFn {
  */
 export function phoenixKeyConfig(opts: {
   lampPolicy: string;
+  /** Asset name LAMP của mạng (`lampNameFor`): testnet và Mainnet khác nhau. */
+  lampName: string;
   magicPolicy: string;
   registryAuthority: string;     // key-hash committee→DAO (ký RegisterPlatform/UpdateEntry).
   msPerEpoch: bigint;
@@ -103,7 +105,7 @@ export function phoenixKeyConfig(opts: {
     instanceId: asciiToHex("phoenixkey-custody-v1"),
     acceptedAssets: [
       { ...ADA },
-      { policy: opts.lampPolicy.toLowerCase(), name: asciiToHex("LAMP") },
+      lampAsset(opts.lampPolicy, opts.lampName),
       { policy: opts.magicPolicy.toLowerCase(), name: asciiToHex("MAGIC") },
     ],
     buckets: [

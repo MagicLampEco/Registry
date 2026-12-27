@@ -11,7 +11,7 @@ import { phoenixKeyConfig } from "../examples/phoenixkey.js";
 import { oriLifeConfig } from "../examples/orilife.js";
 import { exampleConfig, makeExamplePriceFn } from "../examples/_template.js";
 import { eventToCollectItem } from "../offchain/src/collectAdapter.js";
-import { asciiToHex } from "../offchain/src/encoding.js";
+import { asciiToHex, LAMP_NAME, TLAMP_NAME } from "../offchain/src/encoding.js";
 import { MS_PER_TIME_BUCKET } from "../offchain/src/types.js";
 
 const seedPolicy = "56".repeat(28);
@@ -20,6 +20,7 @@ const LAMP_POLICY = "ab".repeat(28);
 const cfg = phoenixKeyConfig({
   appSigner: { kind: "VerificationKey" as const, hash: "ab".repeat(28) },
   lampPolicy: "ab".repeat(28),
+  lampName: TLAMP_NAME,
   magicPolicy: "cd".repeat(28),
   registryAuthority: "ef".repeat(28),
   msPerEpoch: MS_PER_TIME_BUCKET,
@@ -156,8 +157,19 @@ describe("onboardPlatform — 2 bước", () => {
     expect(received).toEqual(before);
   });
 
-  it.each([
+  it.each<[string, RegExp, object]>([
     ["LAMP kê dưới policy khác lampPolicy", /ONBOARD-LAMP: config\.acceptedAssets/, { lampPolicy: "ac".repeat(28) }],
+    ...[LAMP_NAME, TLAMP_NAME, asciiToHex("LAMP"), asciiToHex("tLAMP")].map((name) => [
+      `token tên ${name} dưới policy lạ`, /ONBOARD-LAMP: config\.acceptedAssets kê LAMP/,
+      { config: { ...cfg, acceptedAssets: [{ policy: "ac".repeat(28), name }] } },
+    ] as [string, RegExp, object]),
+    ["đúng lampPolicy mà tên thiếu nhãn CIP-68", /ONBOARD-LAMP: .* kê tên 4c414d50 /, {
+      config: { ...cfg, acceptedAssets: [{ policy: LAMP_POLICY, name: asciiToHex("LAMP") }] },
+    }],
+    ["không tài sản nào", /ONBOARD-ASSETS/, { config: { ...cfg, acceptedAssets: [] } }],
+    ["sổ genesis có dòng token", /ONBOARD-LEDGER/, {
+      genesisLedger: [{ bucket_id: 0n, policy: LAMP_POLICY, name: TLAMP_NAME, amount: 1n }],
+    }],
     ["khoang nạp từ Reserve", /ONBOARD-BUCKETS: khoang id 1000000 /, { config: { ...cfg, buckets: [{ id: 1_000_000n, label: "a" }] } }],
     ["khoang thưởng stake", /ONBOARD-BUCKETS: khoang id 1000001 /, { config: { ...cfg, buckets: [{ id: 1_000_001n, label: "a" }] } }],
     ["lampPolicy rỗng", /ONBOARD-LAMP/, { lampPolicy: "" }],
@@ -261,6 +273,7 @@ describe("onboardPlatform — 2 bước", () => {
     const ori = oriLifeConfig({
       appSigner: { kind: "VerificationKey" as const, hash: "ab".repeat(28) },
       lampPolicy: "ab".repeat(28),
+      lampName: TLAMP_NAME,
       registryAuthority: "ef".repeat(28),
       msPerEpoch: MS_PER_TIME_BUCKET,
       reservedMinAda: 2_000_000n,

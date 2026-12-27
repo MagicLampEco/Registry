@@ -88,7 +88,7 @@ export function exampleConfig(opts: {
     // accepted assets: danh sách asset platform CHẤP NHẬN thu. ADA = {policy:"",name:""}.
     acceptedAssets: [
       { ...ADA },
-      // ĐIỀN thêm: { policy: lampPolicy, name: asciiToHex("LAMP") }, ... nếu thu token.
+      // ĐIỀN thêm: lampAsset(lampPolicy, lampNameFor(network)), ... nếu thu token.
     ],
     // buckets: khai báo các khoang kế toán (khớp EXAMPLE_BUCKETS). ĐIỀN.
     buckets: [

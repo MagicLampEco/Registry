@@ -10,7 +10,7 @@ import {
 import { planRegister } from "../offchain/src/registrationBuilder.js";
 import { platformEntryToCbor } from "../offchain/src/registryDatum.js";
 import type { PlatformEntry } from "../offchain/src/types.js";
-import { asciiToHex } from "../offchain/src/encoding.js";
+import { asciiToHex, LAMP_NAME } from "../offchain/src/encoding.js";
 import { MS_PER_TIME_BUCKET } from "../offchain/src/types.js";
 
 const BEACON = "12".repeat(28);
@@ -358,7 +358,6 @@ describe("safeToRouteFees — gộp bốn van thành một lượt kiểm", () =
 
 describe("compareEntryWithCustodyDatum — hồ sơ là bản sao, kho là chuẩn (PK7)", () => {
   const LAMP = "1a".repeat(28);
-  const LAMP_NAME = asciiToHex("LAMP");
   const MAGIC = { policy: "2b".repeat(28), name: asciiToHex("MAGIC") };
   const ADA = { policy: "", name: "" };
   const entry: PlatformEntry = { ...mkEntry("PhoenixKey"), accepted_assets: [ADA, MAGIC] };
@@ -408,6 +407,19 @@ describe("compareEntryWithCustodyDatum — hồ sơ là bản sao, kho là chu�
     const wrong = compare(withLamp, {}, { lampAssetName: asciiToHex("OTHER") });
     expect(wrong.ok).toBe(false);
     expect(wrong.reasons[0]).toMatch(/kho KHÔNG nhận/);
+  });
+
+  it("kho kê LAMP tường minh, hồ sơ không kê: cho kết quả như kho nhận LAMP ngầm", () => {
+    const withLamp = { accepted_assets: [ADA, MAGIC, { policy: LAMP, name: LAMP_NAME }] };
+    expect(compare({}, withLamp, { lampAssetName: LAMP_NAME }).ok).toBe(true);
+    expect(compare({}, withLamp).reasons[0]).toMatch(/chưa đo được/);
+    expect(compare({}, withLamp, { lampAssetName: asciiToHex("OTHER") }).reasons[0]).toMatch(/hồ sơ không kê/);
+  });
+
+  it("policy rỗng mà tên khác rỗng không được coi là ADA", () => {
+    const r = compare({ accepted_assets: [{ policy: "", name: "ff" }, MAGIC] }, {});
+    expect(r.ok).toBe(false);
+    expect(r.reasons).toHaveLength(2);
   });
 
   it("sai kho → từ chối và KHÔNG gọi bộ giải mã", () => {

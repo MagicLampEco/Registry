@@ -18,10 +18,13 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
   - `onboardPlatform` dựng datum kho đủ 11 trường của Treasury (`MagicLampEco/LAMP@79e25135`). Thêm tham số bắt buộc `lampPolicy`, mã lỗi `ONBOARD-LAMP` và `ONBOARD-BUCKETS`. `ONBOARD-POINTER` chặn thêm con trỏ kho trùng `lampPolicy`.
   - Datum kho do `onboardPlatform` dựng ghi `epoch = 0`, trước đây ghi `createdEpoch`. Thêm `custodyGenesisDatumFor` trả đúng datum đó để băm trước khi apply script kho.
   - `ONBOARD-LAMP` chặn thêm hồ sơ kê LAMP dưới policy khác `lampPolicy`; `ONBOARD-BUCKETS` chặn hai khoang Treasury dành riêng.
+  - Tên token LAMP trong SDK và hồ sơ mẫu mang nhãn CIP-68 và theo mạng: `LAMP_NAME`, `TLAMP_NAME`, `lampNameFor`. Trước đây là chữ `LAMP` trần. `lampAsset` nhận thêm tên; ba hàm dựng hồ sơ mẫu và hai hàm giá mẫu nhận thêm `lampName` bắt buộc.
+  - Thêm mã lỗi `ONBOARD-ASSETS` (danh sách tài sản rỗng) và `ONBOARD-LEDGER` (sổ genesis có token).
   - `safeToRouteFees` trả `ok: false` khi van script lạ hoặc van biến thể stake chưa được đo. `stakeCredential` là chuỗi rỗng thì tính là chưa đo.
   - Neo `tệp:dòng` nội bộ trong đặc tả và chú thích mã đổi sang tên hàm hoặc mã ràng buộc.
 - **Vì sao.** `planSeed` của Treasury ném `SEED-007` với datum thiếu `lamp_policy`, nên đường đăng ký kèm seed không dựng được kho. `safeToRouteFees` coi cờ vắng mặt là đã qua: bên gọi quên `registryScriptHash` vẫn nhận `ok: true` với ô ở script lạ. Kho đòi cửa sổ hiện tại không nhỏ hơn `datum.epoch`, đếm từ gốc riêng của mạng; `createdEpoch` đếm từ mốc Unix nên lớn hơn hàng nghìn, và kho gieo với giá trị đó không chi được trong hàng chục năm.
 - **Cái gì gãy.**
+  - Hồ sơ kê LAMP bằng tên trần `4c414d50` trỏ tới token không tồn tại; `onboardPlatform` ném `ONBOARD-LAMP`.
   - Lời gọi `onboardPlatform` không có `lampPolicy` không qua được typecheck và ném `ONBOARD-LAMP`.
   - Kiểu `CustodyDatum` có thêm bốn trường, `consumed_proposals` đổi kiểu phần tử; `PlanSeedFn` nhận `CustodyGenesisDatum`.
   - Bên gọi `safeToRouteFees` phải quét bằng `discoverPlatforms` có `registryScriptHash`, với UTxO mang đủ `scriptHash` và `stakeCredential`.

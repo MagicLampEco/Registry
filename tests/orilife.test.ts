@@ -5,7 +5,7 @@ import {
   estimateFeeUsd, usdToOildrop, makeOriLifePriceFn, oriLifeConfig, ORILIFE_BUCKETS,
 } from "../examples/orilife.js";
 import { eventToCollectItem } from "../offchain/src/collectAdapter.js";
-import { asciiToHex } from "../offchain/src/encoding.js";
+import { TLAMP_NAME } from "../offchain/src/encoding.js";
 import { MS_PER_TIME_BUCKET } from "../offchain/src/types.js";
 
 // Ca tham chiếu tính từ animal_fee.estimate_fee (lifecycle=1, batch_daily, demand=1.0):
@@ -52,7 +52,7 @@ describe("usdToOildrop (USD → oildrop LAMP×10^6)", () => {
 
 describe("OriLife PriceFn adapter", () => {
   const lampPolicy = "ab".repeat(28);
-  const priceFn = makeOriLifePriceFn({ lampPolicy, lampUsd: 0.01 });
+  const priceFn = makeOriLifePriceFn({ lampPolicy, lampName: TLAMP_NAME, lampUsd: 0.01 });
 
   it("animal.enroll cattle → CollectItem LAMP, amount = oildrop(0.14), bucket PROTOCOL", () => {
     const item = eventToCollectItem(
@@ -62,7 +62,7 @@ describe("OriLife PriceFn adapter", () => {
     );
     expect(item).not.toBeNull();
     expect(item!.policy).toBe(lampPolicy);
-    expect(item!.name).toBe(asciiToHex("LAMP"));
+    expect(item!.name).toBe(TLAMP_NAME);
     expect(item!.amount).toBe(14_000_000n);
     expect(item!.category).toBe(ORILIFE_BUCKETS.PROTOCOL);
   });
@@ -94,7 +94,7 @@ describe("OriLife PriceFn adapter", () => {
 describe("oriLifeConfig", () => {
   it("accepted = [LAMP, ADA], cutBps 700, 3 bucket", () => {
     const cfg = oriLifeConfig({
-      lampPolicy: "ab".repeat(28),
+      lampPolicy: "ab".repeat(28), lampName: TLAMP_NAME,
       registryAuthority: "cd".repeat(28),
       msPerEpoch: MS_PER_TIME_BUCKET,
       reservedMinAda: 2_000_000n,
@@ -102,7 +102,7 @@ describe("oriLifeConfig", () => {
     });
     expect(cfg.cutBps).toBe(700n);
     expect(cfg.acceptedAssets.length).toBe(2);
-    expect(cfg.acceptedAssets[0]!.name).toBe(asciiToHex("LAMP"));
+    expect(cfg.acceptedAssets[0]!.name).toBe(TLAMP_NAME);
     expect(cfg.acceptedAssets[1]).toEqual({ policy: "", name: "" });   // ADA.
     expect(cfg.buckets.map((b) => b.label)).toEqual(["protocol", "lampnet_reward", "anchor"]);
   });

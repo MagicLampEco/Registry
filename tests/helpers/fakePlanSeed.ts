@@ -43,6 +43,11 @@ export const fakePlanSeed: PlanSeedFn = (datumIn, seedPolicy, reservedMinAda) =>
     throw new Error("FAKE-SEED-001: buckets chứa khoang Treasury dành riêng");
   }
 
+  if (datumIn.accepted_assets.length === 0) throw new Error("FAKE-SEED-001: accepted_assets rỗng");
+  if (ledger.some((l) => l.policy !== "" || l.name !== "")) {
+    throw new Error("FAKE-SEED-001: sổ genesis chỉ được có ADA");
+  }
+
   const datum = { ...datumIn, ledger, consumed_proposals: [] };
   const nftName = datum.instance_id.toLowerCase();
 
