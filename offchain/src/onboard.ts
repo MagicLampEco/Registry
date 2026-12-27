@@ -104,8 +104,8 @@ export type CustodyGenesisParams =
   Pick<OnboardParams, "config" | "custodyPointerPolicy" | "lampPolicy" | "lampName" | "genesisLedger">;
 
 /**
- * Tên đọc ra "LAMP"/"tLAMP", có hoặc không có nhãn CIP-68. Dùng để nhận ra token giả danh.
- * Chặn cả token của bên khác trùng tên LAMP, có chủ ý: người đọc sổ không phân biệt được hai bên.
+ * Bốn dạng tên "LAMP"/"tLAMP", chữ trần hoặc mang nhãn CIP-68 FT (333). Dùng để nhận ra token giả
+ * danh; dạng khác (nhãn NFT, chữ thường) không bị bắt. Chặn cả token của bên khác trùng tên LAMP, có chủ ý: người đọc sổ không phân biệt được hai bên.
  */
 const LOOKS_LIKE_LAMP = /^(0014df10)?(74)?4c414d50$/;
 
@@ -194,6 +194,15 @@ export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGen
   if (ledger.some((l, i) => i > 0 && l.bucket_id === ledger[i - 1]!.bucket_id)) {
     throw new Error("ONBOARD-LEDGER: genesisLedger có hai dòng cùng khoang");
   }
+  if (ledger.some((l) => TREASURY_RESERVED_BUCKET_IDS.includes(l.bucket_id))) {
+    throw new Error("ONBOARD-LEDGER: genesisLedger có dòng ở khoang Treasury dành riêng");
+  }
+  const acceptedAssets = config.acceptedAssets.map(
+    (a) => ({ policy: normHex(a.policy), name: normHex(a.name) }),
+  );
+  if (ledger.length > 0 && !acceptedAssets.some((a) => a.policy === "" && a.name === "")) {
+    throw new Error("ONBOARD-LEDGER: genesisLedger có dòng ADA nhưng config.acceptedAssets không kê ADA");
+  }
 
   // Danh sách khoang: kho ép khác rỗng và tăng nghiêm ngặt, không nhánh nào sửa được về sau.
   // Sắp thứ tự hộ bên gọi thì vô hại; trùng id thì không, vì đó là hai khoang khai chung một số.
@@ -215,7 +224,7 @@ export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGen
   return {
     lamp_policy:     lampPolicy,
     instance_id:     config.instanceId,
-    accepted_assets: config.acceptedAssets,
+    accepted_assets: acceptedAssets,
     ledger,
     cut_bps:         config.cutBps,
     governance_ref:  pointerPolicy,

@@ -346,8 +346,8 @@ function assetLabel(a: AssetKey): string {
  *
  * `accepted_assets` so theo TẬP: kho chỉ nối đuôi nên thứ tự được phép khác. Kho nhận LAMP qua
  * `lamp_policy` dù không kê, nên hồ sơ kê LAMP còn kho không kê thì KHÔNG lệch; muốn nhận ra đúng
- * token đó phải cấp `lampAssetName` (từ `lampNameFor(network)`, KHÔNG lấy từ chính hồ sơ), thiếu thì
- * báo "chưa đo được" chứ không đoán.
+ * token đó phải cấp `lampAssetName` (từ `lampNameFor(network)`, KHÔNG lấy từ chính hồ sơ), thiếu hoặc
+ * rỗng thì báo "chưa đo được" chứ không đoán.
  *
  * Chiều ngược lại không báo: kho luôn nhận LAMP qua `lamp_policy`, nên hồ sơ không kê LAMP thì hàm
  * im, dù kho có kê LAMP trong `accepted_assets` hay không (có kê thì cần `lampAssetName` để đo).
@@ -372,6 +372,11 @@ export function compareEntryWithCustodyDatum(
   let custody: ComparableCustodyDatum;
   try {
     custody = decodeCustodyDatum(custodyUtxo.datum);
+    if (typeof custody?.lamp_policy !== "string" || typeof custody.instance_id !== "string"
+      || typeof custody.cut_bps !== "bigint" || !Array.isArray(custody.accepted_assets)
+      || custody.accepted_assets.some((a) => typeof a?.policy !== "string" || typeof a.name !== "string")) {
+      throw new Error("bộ giải mã trả datum thiếu trường hoặc sai kiểu");
+    }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     return { ok: false, reasons: [`không giải mã được datum kho: ${msg}`] };
@@ -395,15 +400,17 @@ export function compareEntryWithCustodyDatum(
   const listed = new Set(entry.accepted_assets.map(assetLabel));
   const accepted = new Set(custody.accepted_assets.map(assetLabel));
   const lampPolicy = normHex(custody.lamp_policy);
+  // Tên rỗng là bên gọi chưa đọc được tên token, không phải token LAMP mang tên rỗng.
+  const lampAssetName = normHex(opts.lampAssetName ?? "");
   for (const asset of entry.accepted_assets) {
     const label = assetLabel(asset);
     if (accepted.has(label)) continue;
     if (normHex(asset.policy) === lampPolicy && lampPolicy !== "") {
-      if (opts.lampAssetName === undefined) {
+      if (lampAssetName === "") {
         reasons.push(`${label}: cùng policy LAMP của kho nhưng chưa cấp lampAssetName, chưa đo được`);
         continue;
       }
-      if (normHex(asset.name) === normHex(opts.lampAssetName)) continue;
+      if (normHex(asset.name) === lampAssetName) continue;
     }
     reasons.push(`${label}: hồ sơ kê, kho KHÔNG nhận`);
   }
@@ -411,11 +418,11 @@ export function compareEntryWithCustodyDatum(
     const label = assetLabel(asset);
     if (listed.has(label)) continue;
     if (normHex(asset.policy) === lampPolicy && lampPolicy !== "") {
-      if (opts.lampAssetName === undefined) {
+      if (lampAssetName === "") {
         reasons.push(`${label}: cùng policy LAMP của kho nhưng chưa cấp lampAssetName, chưa đo được`);
         continue;
       }
-      if (normHex(asset.name) === normHex(opts.lampAssetName)) continue;
+      if (normHex(asset.name) === lampAssetName) continue;
     }
     reasons.push(`${label}: kho nhận, hồ sơ không kê`);
   }

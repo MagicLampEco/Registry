@@ -71,6 +71,7 @@ describe("PhoenixKey collect adapter (STUB pricing)", () => {
   it("rotateKey → ADA 0.5, bucket COMMUNITY", () => {
     const item = eventToCollectItem({ eventType: "rotateKey", payer: "11".repeat(28) }, priceFn);
     expect(item!.policy).toBe("");
+    expect(item!.name).toBe("");
     expect(item!.amount).toBe(500_000n);
     expect(item!.category).toBe(PHOENIXKEY_BUCKETS.COMMUNITY);
   });

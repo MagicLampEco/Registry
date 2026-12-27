@@ -11,7 +11,7 @@ import { phoenixKeyConfig } from "../examples/phoenixkey.js";
 import { oriLifeConfig } from "../examples/orilife.js";
 import { exampleConfig, makeExamplePriceFn } from "../examples/_template.js";
 import { eventToCollectItem } from "../offchain/src/collectAdapter.js";
-import { asciiToHex, LAMP_NAME, TLAMP_NAME } from "../offchain/src/encoding.js";
+import { ADA, asciiToHex, LAMP_NAME, lampNameFor, TLAMP_NAME } from "../offchain/src/encoding.js";
 import { MS_PER_TIME_BUCKET } from "../offchain/src/types.js";
 
 const seedPolicy = "56".repeat(28);
@@ -160,6 +160,19 @@ describe("onboardPlatform — 2 bước", () => {
     expect(onboardPlatform(args).seed.datum).toEqual(toHash);
   });
 
+  it("datum để băm ghi tài sản bằng hex chữ thường", () => {
+    const acceptedAssets = [ADA, { policy: LAMP_POLICY.toUpperCase(), name: TLAMP_NAME.toUpperCase() }];
+    const datum = custodyGenesisDatumFor({ ...onboardArgs(cfg), config: { ...cfg, acceptedAssets } });
+    expect(datum.accepted_assets).toEqual([ADA, { policy: LAMP_POLICY, name: TLAMP_NAME }]);
+  });
+
+  it("lampNameFor: Mainnet một tên, hai testnet một tên, mạng lạ thì ném", () => {
+    expect(lampNameFor("Mainnet")).toBe("0014df104c414d50");
+    expect(lampNameFor("Preprod")).toBe("0014df10744c414d50");
+    expect(lampNameFor("Preview")).toBe("0014df10744c414d50");
+    expect(() => lampNameFor("Custom")).toThrow(/LAMP-NAME/);
+  });
+
   it("custodyHash trùng seedPolicy, như kho Treasury thật, vẫn dựng được cả hai bước", () => {
     const { entry } = onboardPlatform({ ...onboardArgs(cfg), custodyHash: seedPolicy }).register;
     expect(entry.custody_hash).toBe(seedPolicy);
@@ -204,6 +217,14 @@ describe("onboardPlatform — 2 bước", () => {
         { bucket_id: 0n, policy: "", name: "", amount: 1n },
         { bucket_id: 0n, policy: "", name: "", amount: 2n },
       ],
+    }],
+    ...[1_000_000n, 1_000_001n].map((bucket_id) => [
+      `sổ genesis ghi vào khoang dành riêng ${bucket_id}`, /ONBOARD-LEDGER: .*dành riêng/,
+      { genesisLedger: [{ bucket_id, policy: "", name: "", amount: 1n }] },
+    ] as [string, RegExp, object]),
+    ["sổ genesis có ADA mà hồ sơ không kê ADA", /ONBOARD-LEDGER: .*không kê ADA/, {
+      config: { ...cfg, acceptedAssets: [{ policy: LAMP_POLICY, name: TLAMP_NAME }] },
+      genesisLedger: [{ bucket_id: 0n, policy: "", name: "", amount: 1n }],
     }],
     ["không khoang nào", /ONBOARD-BUCKETS/, { config: { ...cfg, buckets: [] } }],
     ["hai khoang cùng id", /ONBOARD-BUCKETS/, {

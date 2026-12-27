@@ -141,7 +141,8 @@ rỗng, trùng id hoặc dùng khoang Treasury dành riêng thì ném `ONBOARD-B
 dưới policy khác `lampPolicy`, hoặc kê đúng policy mà sai tên, thì cũng ném `ONBOARD-LAMP`. Tên token LAMP khác
 nhau theo mạng, lấy bằng `lampNameFor(network)`. Token của bên khác trùng tên LAMP
 cũng bị chặn, có chủ ý. `acceptedAssets` rỗng ném `ONBOARD-ASSETS`; `genesisLedger` có dòng không phải ADA,
-dòng âm hoặc hai dòng cùng khoang ném `ONBOARD-LEDGER`. Datum kho luôn có `epoch = 0`, không lấy `createdEpoch`:
+dòng âm, hai dòng cùng khoang, dòng ở khoang Treasury dành riêng, hoặc có dòng ADA mà `acceptedAssets`
+không kê ADA thì ném `ONBOARD-LEDGER`. Datum kho luôn có `epoch = 0`, không lấy `createdEpoch`:
 kho đếm cửa sổ từ gốc riêng của mạng, không từ mốc Unix. Hai con trỏ quản trị trùng nhau thì hàm
 ném `ONBOARD-POINTER` trước khi gọi `planSeed`. `config.registryAuthority` phải trùng
 `scripts.registryAuthority` — lệch thì hàm ném `ONBOARD-AUTH` **trước** khi gọi `planSeed`.
@@ -198,14 +199,16 @@ const route = safeToRouteFees(p, custodyUtxo);
 if (!route.ok) { /* KHÔNG route phí; route.reasons nêu van nào chặn */ }
 
 // Hồ sơ chỉ là bản sao: đọc cut_bps và accepted_assets thật từ datum kho.
-const cmp = compareEntryWithCustodyDatum(p.entry, custodyUtxo, custodyDatumFromCbor);
+const cmp = compareEntryWithCustodyDatum(p.entry, custodyUtxo, custodyDatumFromCbor, {
+  lampAssetName: lampNameFor(network),
+});
 if (!cmp.ok) { /* lệch: dùng cmp.custody, báo platform cập nhật hồ sơ */ }
 ```
 
 `safeToRouteFees` gộp bốn van: đối soát kho (NFT authenticity `(seed_policy, instance_id)` đúng 1 ở
 `Script(custody_hash)`), trùng `platform_id`, ô nằm ngoài registry thật, ô ở biến thể địa chỉ có stake.
-`custodyDatumFromCbor` lấy từ Treasury SDK. Hồ sơ có kê LAMP thì truyền thêm `{ lampAssetName }`, vì
-datum kho chỉ giữ policy LAMP, không giữ tên token.
+`custodyDatumFromCbor` lấy từ Treasury SDK. Luôn truyền `lampAssetName`: hồ sơ hoặc kho có kê LAMP
+mà thiếu tên thì hàm báo "chưa đo được" và trả `ok: false`, vì datum kho chỉ giữ policy LAMP, không giữ tên token.
 
 ---
 

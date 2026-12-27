@@ -329,7 +329,9 @@ describe("safeToRouteFees — gộp bốn van thành một lượt kiểm", () =
       BEACON, { registryScriptHash: REGISTRY_HASH },
     );
     expect(p!.stakedVariant).toBeUndefined();
-    expect(safeToRouteFees(p!, okCustody).ok).toBe(false);
+    const r = safeToRouteFees(p!, okCustody);
+    expect(r.ok).toBe(false);
+    expect(r.reasons.join()).toMatch(/CHƯA ĐO van #4/);
   });
 
   it("không cấp stakeCredential → chặn, nêu van #4 chưa đo", () => {
@@ -407,6 +409,26 @@ describe("compareEntryWithCustodyDatum — hồ sơ là bản sao, kho là chu�
     const wrong = compare(withLamp, {}, { lampAssetName: asciiToHex("OTHER") });
     expect(wrong.ok).toBe(false);
     expect(wrong.reasons[0]).toMatch(/kho KHÔNG nhận/);
+  });
+
+  it("lampAssetName rỗng là chưa đo, kể cả khi hồ sơ hoặc kho kê token tên rỗng dưới policy LAMP", () => {
+    const nameless = { accepted_assets: [ADA, MAGIC, { policy: LAMP, name: "" }] };
+    for (const r of [
+      compare(nameless, {}, { lampAssetName: "" }), compare({}, nameless, { lampAssetName: "" }),
+    ]) {
+      expect(r.ok).toBe(false);
+      expect(r.reasons[0]).toMatch(/chưa đo được/);
+    }
+  });
+
+  it.each([
+    ["accepted_assets", undefined], ["accepted_assets", [{ policy: "" }]],
+    ["cut_bps", 300], ["lamp_policy", undefined], ["instance_id", undefined],
+  ])("bộ giải mã trả %s hỏng (%j) → từ chối như giải mã hỏng, không ném", (field, value) => {
+    const r = compare({}, { [field]: value } as unknown as Partial<ComparableCustodyDatum>);
+    expect(r.ok).toBe(false);
+    expect(r.reasons[0]).toMatch(/không giải mã được datum kho/);
+    expect(r.custody).toBeUndefined();
   });
 
   it("kho kê LAMP tường minh, hồ sơ không kê: cho kết quả như kho nhận LAMP ngầm", () => {
