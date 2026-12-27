@@ -66,6 +66,14 @@ export interface CustodyGenesisDatum extends CustodyDatum {
  */
 export const TREASURY_RESERVED_BUCKET_IDS: readonly bigint[] = [1_000_000n, 1_000_001n];
 
+/**
+ * Hai trần kho ép lúc gieo. Chép từ `max_accepted_assets` @ LAMP/Treasury `accepted.ak` và
+ * `max_ledger_lines` @ `ledger.ak`, đọc ở LAMP `79e25135` ngày 2026-12-27. Trần tài sản của hồ sơ
+ * Registry rộng hơn, nên hồ sơ hợp lệ vẫn có thể gieo hỏng.
+ */
+export const TREASURY_MAX_ACCEPTED_ASSETS = 16;
+export const TREASURY_MAX_LEDGER_LINES = 20;
+
 /** Một micro-collect (đã định giá ở app — Treasury KHÔNG định giá). */
 export interface CollectItem {
   app_id   : string;   // hex — ai trả

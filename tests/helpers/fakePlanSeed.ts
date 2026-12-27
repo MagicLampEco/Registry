@@ -7,7 +7,7 @@
 // khác. Bên gọi thật truyền `planSeed` của Treasury SDK vào đúng chỗ này.
 
 import {
-  TREASURY_RESERVED_BUCKET_IDS, type AssetMap, type PlanSeedFn,
+  TREASURY_MAX_ACCEPTED_ASSETS, TREASURY_MAX_LEDGER_LINES, TREASURY_RESERVED_BUCKET_IDS, type AssetMap, type PlanSeedFn,
 } from "../../offchain/src/treasuryShapes.js";
 
 const LOVELACE_KEY = "|";
@@ -46,6 +46,9 @@ export const fakePlanSeed: PlanSeedFn = (datumIn, seedPolicy, reservedMinAda) =>
   }
 
   if (datumIn.accepted_assets.length === 0) throw new Error("FAKE-SEED-001: accepted_assets rỗng");
+  if (datumIn.accepted_assets.length > TREASURY_MAX_ACCEPTED_ASSETS) throw new Error("FAKE-SEED-001: quá trần tài sản");
+  if (ledger.length > TREASURY_MAX_LEDGER_LINES) throw new Error("FAKE-SEED-001: quá trần dòng sổ");
+  if (datumIn.cut_bps < 0n || datumIn.cut_bps > 10_000n) throw new Error("FAKE-SEED-001: cut_bps ngoài khoảng");
   if (ledger.some((l) => l.policy !== "" || l.name !== "")) {
     throw new Error("FAKE-SEED-001: sổ genesis chỉ được có ADA");
   }

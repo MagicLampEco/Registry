@@ -54,6 +54,14 @@ const onboardArgs = (config: typeof cfg) => ({
   governanceProof: { spends: [{ scriptHash: config.governanceRef }] },
 });
 
+/** ADA rồi tới n-1 token khác nhau, không cái nào mang tên LAMP. */
+const manyAssets = (n: number) => [
+  ADA, ...Array.from({ length: n - 1 }, (_, i) => ({ policy: "cd".repeat(28), name: (i + 16).toString(16) })),
+];
+const manyBuckets = (n: number) => Array.from({ length: n }, (_, i) => ({ id: BigInt(i), label: `b${i}` }));
+const manyLines = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({ bucket_id: BigInt(i), policy: "", name: "", amount: 1n }));
+
 describe("onboardPlatform — 2 bước", () => {
   it("trả seed + register; hồ sơ well-formed v2; kho mang NFT authenticity", () => {
     const plan = onboardPlatform(onboardArgs(cfg));
@@ -176,6 +184,27 @@ describe("onboardPlatform — 2 bước", () => {
     expect(plan.register.entry.instance_id).toBe(plan.seed.datum.instance_id);
   });
 
+  it("dòng sổ ghi ADA bằng 0x vẫn ra datum mang policy và tên rỗng", () => {
+    const { ledger } = custodyGenesisDatumFor({
+      ...onboardArgs(cfg), genesisLedger: [{ bucket_id: 0n, policy: "0x", name: "0x", amount: 1n }],
+    });
+    expect(ledger).toEqual([{ bucket_id: 0n, policy: "", name: "", amount: 1n }]);
+  });
+
+  it("đúng trần của kho thì qua: 16 tài sản, 20 dòng sổ, cut_bps 0 và 10000, instance_id 32 byte", () => {
+    const base = onboardArgs(cfg);
+    for (const cutBps of [0n, 10_000n]) {
+      const { datum } = onboardPlatform({
+        ...base,
+        config: {
+          ...cfg, cutBps, instanceId: "ab".repeat(32), acceptedAssets: manyAssets(16), buckets: manyBuckets(20),
+        },
+        genesisLedger: manyLines(20),
+      }).seed;
+      expect([datum.accepted_assets.length, datum.ledger.length, datum.cut_bps]).toEqual([16, 20, cutBps]);
+    }
+  });
+
   it("lampNameFor: Mainnet một tên, hai testnet một tên, mạng lạ thì ném", () => {
     expect(lampNameFor("Mainnet")).toBe("0014df104c414d50");
     expect(lampNameFor("Preprod")).toBe("0014df10744c414d50");
@@ -210,6 +239,26 @@ describe("onboardPlatform — 2 bước", () => {
       config: { ...cfg, acceptedAssets: [{ policy: LAMP_POLICY, name: asciiToHex("LAMP") }] },
     }],
     ["không tài sản nào", /ONBOARD-ASSETS/, { config: { ...cfg, acceptedAssets: [] } }],
+    ["17 tài sản", /ONBOARD-ASSETS: .*17 tài sản/, { config: { ...cfg, acceptedAssets: manyAssets(17) } }],
+    ["hai tài sản trùng sau chuẩn hoá", /ONBOARD-ASSETS: .*kê trùng/, {
+      config: { ...cfg, acceptedAssets: [ADA, { policy: "0x", name: "" }] },
+    }],
+    ...[
+      { policy: "", name: "aa" }, { policy: "cd".repeat(27), name: "aa" },
+      { policy: "cd".repeat(28), name: "abc" }, { policy: "cd".repeat(28), name: "ab".repeat(33) },
+    ].map((a) => [
+      `tài sản sai dạng ${a.policy.length}|${a.name.length}`, /ONBOARD-ASSETS: .*sai dạng/,
+      { config: { ...cfg, acceptedAssets: [a] } },
+    ] as [string, RegExp, object]),
+    ...["", "0x", "abc", "zz", "0Xab", "ab".repeat(33)].map((instanceId) => [
+      `instance_id "${instanceId.slice(0, 6)}" dài ${instanceId.length}`, /ONBOARD-INSTANCE/, { config: { ...cfg, instanceId } },
+    ] as [string, RegExp, object]),
+    ...[-1n, 10_001n].map((cutBps) => [
+      `cut_bps ${cutBps}`, /ONBOARD-CUT/, { config: { ...cfg, cutBps } },
+    ] as [string, RegExp, object]),
+    ["21 dòng sổ", /ONBOARD-LEDGER: .*21 dòng/, {
+      config: { ...cfg, buckets: manyBuckets(21) }, genesisLedger: manyLines(21),
+    }],
     ["sổ genesis có dòng token", /ONBOARD-LEDGER/, {
       genesisLedger: [{ bucket_id: 0n, policy: LAMP_POLICY, name: TLAMP_NAME, amount: 1n }],
     }],

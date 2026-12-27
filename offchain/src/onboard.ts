@@ -19,7 +19,9 @@
 
 import { LAMP_NAME, normHex, TLAMP_NAME } from "./encoding.js";
 import type { PlatformConfig, RegistryScripts } from "./types.js";
-import { TREASURY_RESERVED_BUCKET_IDS } from "./treasuryShapes.js";
+import {
+  TREASURY_MAX_ACCEPTED_ASSETS, TREASURY_MAX_LEDGER_LINES, TREASURY_RESERVED_BUCKET_IDS,
+} from "./treasuryShapes.js";
 import type { CustodyGenesisDatum, LedgerEntry, PlanSeedFn, SeedPlanLike } from "./treasuryShapes.js";
 import {
   isScriptHash28, planRegister, type CustodyRef, type TimeBucketWindow, type RegisterPlan,
@@ -109,6 +111,9 @@ export type CustodyGenesisParams =
  */
 const LOOKS_LIKE_LAMP = /^(0014df10)?(74)?4c414d50$/;
 
+/** Tên token trên Cardano: tối đa 32 byte, hex trần chữ thường. */
+const ASSET_NAME_HEX = /^([0-9a-f]{2}){0,32}$/;
+
 /**
  * Datum genesis của kho, đúng bản mà `onboardPlatform` đưa vào `planSeed`.
  *
@@ -125,6 +130,16 @@ const LOOKS_LIKE_LAMP = /^(0014df10)?(74)?4c414d50$/;
  */
 export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGenesisDatum {
   const { config } = params;
+  // instance_id là tên NFT của kho; kho ép khác rỗng.
+  const instanceId = normHex(config.instanceId);
+  if (instanceId === "" || !ASSET_NAME_HEX.test(instanceId)) {
+    throw new Error(
+      `ONBOARD-INSTANCE: config.instanceId (${instanceId || "(rỗng)"}) phải là hex của 1 đến 32 byte`,
+    );
+  }
+  if (config.cutBps < 0n || config.cutBps > 10_000n) {
+    throw new Error(`ONBOARD-CUT: config.cutBps (${config.cutBps}) phải nằm trong 0 đến 10000`);
+  }
   const pointerPolicy = normHex(params.custodyPointerPolicy);
   if (!isScriptHash28(pointerPolicy)) {
     throw new Error(
@@ -179,6 +194,29 @@ export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGen
   if (config.acceptedAssets.length === 0) {
     throw new Error("ONBOARD-ASSETS: config.acceptedAssets rỗng, kho không nhận được tài sản nào");
   }
+  if (config.acceptedAssets.length > TREASURY_MAX_ACCEPTED_ASSETS) {
+    throw new Error(
+      `ONBOARD-ASSETS: config.acceptedAssets có ${config.acceptedAssets.length} tài sản, kho chỉ nhận `
+      + `tối đa ${TREASURY_MAX_ACCEPTED_ASSETS} lúc gieo`,
+    );
+  }
+  const acceptedAssets = config.acceptedAssets.map(
+    (a) => ({ policy: normHex(a.policy), name: normHex(a.name) }),
+  );
+  const malformed = acceptedAssets.find(
+    (a) => a.policy === "" ? a.name !== "" : !isScriptHash28(a.policy) || !ASSET_NAME_HEX.test(a.name),
+  );
+  if (malformed !== undefined) {
+    throw new Error(
+      `ONBOARD-ASSETS: config.acceptedAssets có tài sản sai dạng (${malformed.policy}|${malformed.name})`,
+    );
+  }
+  // Kho không ép điều này lúc gieo; dòng trùng ăn vào trần số tài sản và không có ích gì.
+  const assetKeys = acceptedAssets.map((a) => `${a.policy}|${a.name}`);
+  const duplicate = assetKeys.find((k, i) => assetKeys.indexOf(k) !== i);
+  if (duplicate !== undefined) {
+    throw new Error(`ONBOARD-ASSETS: config.acceptedAssets kê trùng tài sản ${duplicate}`);
+  }
   const rawLedger = params.genesisLedger ?? [];
   if (rawLedger.some((l) => normHex(l.policy) !== "" || normHex(l.name) !== "")) {
     throw new Error("ONBOARD-LEDGER: genesisLedger chỉ được có dòng ADA lúc gieo kho");
@@ -190,6 +228,7 @@ export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGen
   // Chỉ có dòng ADA nên khoá sắp còn lại là khoang.
   const ledger = rawLedger
     .filter((l) => l.amount !== 0n)
+    .map((l) => ({ ...l, policy: "", name: "" }))
     .sort((a, b) => (a.bucket_id < b.bucket_id ? -1 : a.bucket_id > b.bucket_id ? 1 : 0));
   if (ledger.some((l, i) => i > 0 && l.bucket_id === ledger[i - 1]!.bucket_id)) {
     throw new Error("ONBOARD-LEDGER: genesisLedger có hai dòng cùng khoang");
@@ -197,9 +236,11 @@ export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGen
   if (ledger.some((l) => TREASURY_RESERVED_BUCKET_IDS.includes(l.bucket_id))) {
     throw new Error("ONBOARD-LEDGER: genesisLedger có dòng ở khoang Treasury dành riêng");
   }
-  const acceptedAssets = config.acceptedAssets.map(
-    (a) => ({ policy: normHex(a.policy), name: normHex(a.name) }),
-  );
+  if (ledger.length > TREASURY_MAX_LEDGER_LINES) {
+    throw new Error(
+      `ONBOARD-LEDGER: genesisLedger có ${ledger.length} dòng, kho chỉ nhận tối đa ${TREASURY_MAX_LEDGER_LINES}`,
+    );
+  }
   if (ledger.length > 0 && !acceptedAssets.some((a) => a.policy === "" && a.name === "")) {
     throw new Error("ONBOARD-LEDGER: genesisLedger có dòng ADA nhưng config.acceptedAssets không kê ADA");
   }
@@ -230,7 +271,7 @@ export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGen
 
   return {
     lamp_policy:     lampPolicy,
-    instance_id:     normHex(config.instanceId),
+    instance_id:     instanceId,
     accepted_assets: acceptedAssets,
     ledger,
     cut_bps:         config.cutBps,

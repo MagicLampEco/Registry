@@ -19,7 +19,7 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
   - Datum kho do `onboardPlatform` dựng ghi `epoch = 0`, trước đây ghi `createdEpoch`. Thêm `custodyGenesisDatumFor` trả đúng datum đó để băm trước khi apply script kho.
   - `ONBOARD-LAMP` chặn thêm hồ sơ kê LAMP dưới policy khác `lampPolicy`; `ONBOARD-BUCKETS` chặn hai khoang Treasury dành riêng.
   - Tên token LAMP trong SDK và hồ sơ mẫu mang nhãn CIP-68 và theo mạng: `LAMP_NAME`, `TLAMP_NAME`, `lampNameFor`. Trước đây là chữ `LAMP` trần. `lampAsset` nhận thêm tên; ba hàm dựng hồ sơ mẫu và hai hàm giá mẫu nhận thêm `lampName` bắt buộc.
-  - Thêm mã lỗi `ONBOARD-ASSETS` (danh sách tài sản rỗng) và `ONBOARD-LEDGER` (sổ genesis có token, dòng âm, trùng khoang, dòng ở khoang Treasury dành riêng hoặc khoang không khai, hoặc dòng ADA khi hồ sơ không kê ADA).
+  - Thêm mã lỗi `ONBOARD-ASSETS` (danh sách tài sản rỗng, quá 16, kê trùng hoặc sai dạng), `ONBOARD-INSTANCE` (`instanceId` không phải hex của 1 đến 32 byte), `ONBOARD-CUT` (`cutBps` ngoài 0 đến 10000) và `ONBOARD-LEDGER` (sổ genesis có token, dòng âm, quá 20 dòng, trùng khoang, dòng ở khoang Treasury dành riêng hoặc khoang không khai, hoặc dòng ADA khi hồ sơ không kê ADA).
   - `onboardPlatform` và `custodyGenesisDatumFor` nhận thêm `lampName` bắt buộc; hồ sơ kê tên LAMP của mạng khác bị chặn. Sổ genesis trong datum để băm được sắp và bỏ dòng 0, trùng bản `planSeed` ghi lên chuỗi.
   - Bỏ `magicAsset`, `MAGIC_NAME` và biến `MAGIC_POLICY_ID`: MAGIC là số trong datum két, không phải token, nên không hồ sơ nào nhận được nó. Hồ sơ mẫu PhoenixKey chỉ kê ADA và LAMP.
   - `safeToRouteFees` trả `ok: false` khi van script lạ hoặc van biến thể stake chưa được đo. `stakeCredential` là chuỗi rỗng thì tính là chưa đo.

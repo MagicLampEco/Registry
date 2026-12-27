@@ -140,8 +140,8 @@ Bảy tham số `scripts`, `timeBucketWindow`, `governanceProof`, `planSeed`, `c
 rỗng, trùng id hoặc dùng khoang Treasury dành riêng thì ném `ONBOARD-BUCKETS`. `config.acceptedAssets` kê LAMP
 dưới policy khác `lampPolicy`, hoặc kê đúng policy mà sai tên, thì cũng ném `ONBOARD-LAMP`. Tên token LAMP khác
 nhau theo mạng, lấy bằng `lampNameFor(network)`. Token của bên khác trùng tên LAMP
-cũng bị chặn, có chủ ý. `acceptedAssets` rỗng ném `ONBOARD-ASSETS`; `genesisLedger` có dòng không phải ADA,
-dòng âm, hai dòng cùng khoang, dòng ở khoang Treasury dành riêng hoặc khoang không khai trong `buckets`, hoặc có dòng ADA mà `acceptedAssets`
+cũng bị chặn, có chủ ý. `acceptedAssets` rỗng, quá 16 tài sản, kê trùng hoặc sai dạng thì ném `ONBOARD-ASSETS`: hồ sơ chứa được 32 tài sản nhưng kho chỉ nhận 16 lúc gieo. `instanceId` không phải hex của 1 đến 32 byte ném `ONBOARD-INSTANCE`; `cutBps` ngoài 0 đến 10000 ném `ONBOARD-CUT`; `genesisLedger` có dòng không phải ADA,
+dòng âm, quá 20 dòng, hai dòng cùng khoang, dòng ở khoang Treasury dành riêng hoặc khoang không khai trong `buckets`, hoặc có dòng ADA mà `acceptedAssets`
 không kê ADA thì ném `ONBOARD-LEDGER`. Datum kho luôn có `epoch = 0`, không lấy `createdEpoch`:
 kho đếm cửa sổ từ gốc riêng của mạng, không từ mốc Unix. Hai con trỏ quản trị trùng nhau thì hàm
 ném `ONBOARD-POINTER` trước khi gọi `planSeed`. `config.registryAuthority` phải trùng
