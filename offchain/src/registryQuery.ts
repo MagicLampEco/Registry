@@ -346,7 +346,8 @@ function assetLabel(a: AssetKey): string {
  *
  * `accepted_assets` so theo TẬP: kho chỉ nối đuôi nên thứ tự được phép khác. Kho nhận LAMP qua
  * `lamp_policy` dù không kê, nên hồ sơ kê LAMP còn kho không kê thì KHÔNG lệch; muốn nhận ra đúng
- * token đó phải cấp `lampAssetName`, thiếu thì báo "chưa đo được" chứ không đoán.
+ * token đó phải cấp `lampAssetName` (từ `lampNameFor(network)`, KHÔNG lấy từ chính hồ sơ), thiếu thì
+ * báo "chưa đo được" chứ không đoán.
  *
  * Chiều ngược lại không báo: kho luôn nhận LAMP qua `lamp_policy`, nên hồ sơ không kê LAMP thì hàm
  * im, dù kho có kê LAMP trong `accepted_assets` hay không (có kê thì cần `lampAssetName` để đo).

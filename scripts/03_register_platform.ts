@@ -21,7 +21,7 @@
 import {
   NETWORK, MS_PER_TIME_BUCKET, txValidityForTimeBucket, validityFitsOneBucket,
   makeLucidOrNull, walletPkh,
-  resolveCustodyHash, resolveSeedPolicy, resolveLampPolicy, resolveMagicPolicy,
+  resolveCustodyHash, resolveSeedPolicy, resolveLampPolicy,
   resolveRegistryAuthority,
   loadRegistry, saveRegistered, explorerTx, applyRegistry,
   evaluateLiveGuards, warnLiveBlocked,
@@ -64,7 +64,6 @@ function buildConfig(
     seedPolicy: string;
     lampPolicy: string;
     lampName: string;
-    magicPolicy: string;
   },
 ): PlatformConfig {
   const common = {
@@ -79,7 +78,7 @@ function buildConfig(
     seedPolicy:        opts.seedPolicy,
     ...(GOVERNANCE_REF_ENV ? { governanceRef: GOVERNANCE_REF_ENV } : {}),
   };
-  if (name === "phoenixkey") return phoenixKeyConfig({ ...common, magicPolicy: opts.magicPolicy });
+  if (name === "phoenixkey") return phoenixKeyConfig(common);
   if (name === "orilife")    return oriLifeConfig(common);
   return aladinWorkConfig(common);
 }
@@ -143,7 +142,6 @@ async function main(): Promise<void> {
   const custody  = resolveCustodyHash();
   const seed     = resolveSeedPolicy();
   const lamp     = resolveLampPolicy();
-  const magic    = resolveMagicPolicy();
   const custodyOutRef = parseOutRef(process.env.CUSTODY_UTXO ?? "");
 
   // R-EPOCH: validity_range của tx đăng ký phải nằm GỌN trong MỘT Ô THỜI GIAN, và
@@ -174,7 +172,7 @@ async function main(): Promise<void> {
     { name: "registry_authority", value: registry.registryAuthority, placeholder: registry.authoritySource !== "env" },
     { name: "custody_hash",       value: custody.value, placeholder: custody.source !== "env" },
     { name: "seed_policy",        value: seed.value,    placeholder: seed.source !== "env" },
-    ...policyLiveParams(name, lamp, magic),
+    ...policyLiveParams(lamp),
     { name: "custody_utxo",       value: process.env.CUSTODY_UTXO ?? "", placeholder: custodyOutRef === null },
     // R-GOVLIVE: không có cách nối cổng quản trị vào tx thì tx đăng ký chắc chắn bị từ chối.
     // Van này chặn ngay, thay vì để dựng ra một tx chết.
@@ -206,7 +204,6 @@ async function main(): Promise<void> {
     seedPolicy: seed.value,
     lampPolicy: lamp.value,
     lampName: lampNameFor(NETWORK),
-    magicPolicy: magic.value,
   });
 
   // Mỗi hồ sơ nên có cổng quản trị riêng — cảnh báo sớm nếu trùng.
@@ -292,7 +289,7 @@ async function main(): Promise<void> {
         custodyPointerPolicy: CUSTODY_POINTER_POLICY_ENV,
         // Trường 0 của datum kho. Giá trị mẫu chỉ tới được đây ở chế độ KHÔ (xem policyLiveParams).
         lampPolicy: lamp.value,
-    lampName: lampNameFor(NETWORK),
+        lampName: lampNameFor(NETWORK),
         custodyHash: custody.value,
         seedPolicy: seed.value,
         createdEpoch, timeBucketWindow,

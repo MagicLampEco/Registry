@@ -12,11 +12,11 @@
 //     phải nằm gọn trong MỘT ô thời gian (5 ngày kể từ mốc Unix, KHÔNG phải epoch Cardano).
 //
 // Nguồn on-chain đối chiếu (đọc 2026-08-14, SAU bản vá U-GOV2/M-GOV2):
-//   onchain/lib/magiclamp/registry/platform.ak ▸ shape_*, entry_well_formed, mutable_fields_valid  shape_* / entry_well_formed / mutable_fields_valid
-//   onchain/lib/magiclamp/registry/util.ak ▸ ms_per_time_bucket, get_time_bucket_bounded ms_per_time_bucket / get_time_bucket_bounded
-//   onchain/validators/registry_beacon.ak ▸ R-GOVSELF, R-BIND  R-GOVSELF / R-BIND chỉ áp hạng CÓ KHO
-//   onchain/validators/registry.ak ▸ S-GOVSELF, U-SHAPE, M-DEST, M-MUT   S-GOVSELF / U-SHAPE / M-DEST / M-MUT
-//   onchain/validators/registry.ak ▸ U-GOVSELF-OUT, M-GOVSELF-OUT         U-GOVSELF-OUT / M-GOVSELF-OUT (nay NÉM)
+//   onchain/lib/magiclamp/registry/platform.ak ▸ shape_*, entry_well_formed, mutable_fields_valid
+//   onchain/lib/magiclamp/registry/util.ak ▸ ms_per_time_bucket, get_time_bucket_bounded
+//   onchain/validators/registry_beacon.ak ▸ R-GOVSELF, R-BIND (chỉ áp hạng CÓ KHO)
+//   onchain/validators/registry.ak ▸ S-GOVSELF, U-SHAPE, M-DEST, M-MUT
+//   onchain/validators/registry.ak ▸ U-GOVSELF-OUT, M-GOVSELF-OUT (nay NÉM)
 
 import { describe, it, expect } from "vitest";
 import {

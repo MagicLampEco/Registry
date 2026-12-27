@@ -59,6 +59,11 @@ export interface OnboardParams {
    * nên không có giá trị mặc định.
    */
   lampPolicy: string;
+  /**
+   * Tên token LAMP của mạng đang dùng, lấy bằng `lampNameFor(network)`. Không vào datum; dùng để
+   * chặn hồ sơ kê tên của mạng khác. Đừng lấy lại từ `config`, làm vậy là so một giá trị với chính nó.
+   */
+  lampName: string;
   /** seed_policy = policy id của script `custody` đã apply đủ tham số (trùng `custodyHash`). */
   seedPolicy: string;
   /** ô thời gian đăng ký (vào trường `created_epoch` của HỒ SƠ, không vào datum kho) ≥ 0. */
@@ -96,9 +101,12 @@ export interface OnboardPlan {
 
 /** Phần của `OnboardParams` quyết định datum genesis của kho. */
 export type CustodyGenesisParams =
-  Pick<OnboardParams, "config" | "custodyPointerPolicy" | "lampPolicy" | "genesisLedger">;
+  Pick<OnboardParams, "config" | "custodyPointerPolicy" | "lampPolicy" | "lampName" | "genesisLedger">;
 
-/** Tên đọc ra "LAMP"/"tLAMP", có hoặc không có nhãn CIP-68. Dùng để nhận ra token giả danh. */
+/**
+ * Tên đọc ra "LAMP"/"tLAMP", có hoặc không có nhãn CIP-68. Dùng để nhận ra token giả danh.
+ * Chặn cả token của bên khác trùng tên LAMP, có chủ ý: người đọc sổ không phân biệt được hai bên.
+ */
 const LOOKS_LIKE_LAMP = /^(0014df10)?(74)?4c414d50$/;
 
 /**
@@ -106,8 +114,9 @@ const LOOKS_LIKE_LAMP = /^(0014df10)?(74)?4c414d50$/;
  *
  * Script kho nhận băm datum này làm tham số, nên phải có datum TRƯỚC khi apply script. Gọi hàm này
  * rồi băm theo `genesis_view` của Treasury (`custody_genesis.ak`: che `lamp_policy` và `stake`
- * trước khi băm, KHÔNG băm datum thô), sau đó gọi `onboardPlatform` với cùng tham số; tự gõ lại datum mà lệch thứ tự khoang là
- * giao dịch gieo bị từ chối. Datum không phụ thuộc thời điểm đăng ký.
+ * trước khi băm, KHÔNG băm datum thô), sau đó gọi `onboardPlatform` với cùng tham số; tự gõ lại
+ * datum mà lệch thứ tự khoang là giao dịch gieo bị từ chối. Sổ trả ra đã bỏ dòng 0 và sắp theo khoang,
+ * đúng bản `planSeed` ghi lên chuỗi. Datum không phụ thuộc thời điểm đăng ký.
  *
  * `epoch` = 0, như Treasury tự gieo kho của mình (`genesisCustodyDatum`). KHÔNG ghi `created_epoch`
  * vào đây: kho đếm cửa sổ từ gốc riêng của từng mạng, còn Registry đếm từ mốc Unix, số lớn hơn
@@ -137,6 +146,13 @@ export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGen
       `ONBOARD-LAMP: lampPolicy (${lampPolicy || "(rỗng)"}) không phải policy id 28 byte hex`,
     );
   }
+  const lampName = normHex(params.lampName ?? "");
+  if (lampName !== LAMP_NAME && lampName !== TLAMP_NAME) {
+    throw new Error(
+      `ONBOARD-LAMP: lampName (${lampName || "(rỗng)"}) phải là ${LAMP_NAME} (Mainnet) hoặc `
+      + `${TLAMP_NAME} (testnet)`,
+    );
+  }
   // Policy LAMP khai ở hai nguồn: tham số này và dòng LAMP trong accepted_assets. Lệch nhau thì
   // kho nhận một token còn hồ sơ niêm yết token khác, và lamp_policy không sửa được về sau.
   const otherLamp = config.acceptedAssets.find(
@@ -149,12 +165,13 @@ export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGen
     );
   }
   // Chiều kia: đúng policy mà sai tên là kê một token không tồn tại.
-  const misnamedLamp = config.acceptedAssets.find((a) => normHex(a.policy) === lampPolicy
-    && normHex(a.name) !== LAMP_NAME && normHex(a.name) !== TLAMP_NAME);
+  const misnamedLamp = config.acceptedAssets.find(
+    (a) => normHex(a.policy) === lampPolicy && normHex(a.name) !== lampName,
+  );
   if (misnamedLamp !== undefined) {
     throw new Error(
       `ONBOARD-LAMP: config.acceptedAssets kê tên ${normHex(misnamedLamp.name) || "(rỗng)"} dưới `
-      + `lampPolicy; tên đúng là ${LAMP_NAME} (Mainnet) hoặc ${TLAMP_NAME} (testnet)`,
+      + `lampPolicy; tên đúng của mạng này là ${lampName}`,
     );
   }
 
@@ -162,9 +179,20 @@ export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGen
   if (config.acceptedAssets.length === 0) {
     throw new Error("ONBOARD-ASSETS: config.acceptedAssets rỗng, kho không nhận được tài sản nào");
   }
-  const ledger = params.genesisLedger ?? [];
-  if (ledger.some((l) => normHex(l.policy) !== "" || normHex(l.name) !== "")) {
+  const rawLedger = params.genesisLedger ?? [];
+  if (rawLedger.some((l) => normHex(l.policy) !== "" || normHex(l.name) !== "")) {
     throw new Error("ONBOARD-LEDGER: genesisLedger chỉ được có dòng ADA lúc gieo kho");
+  }
+  if (rawLedger.some((l) => l.amount < 0n)) {
+    throw new Error("ONBOARD-LEDGER: genesisLedger có dòng âm");
+  }
+  // `planSeed` chuẩn hoá sổ trước khi gieo. Băm bản chưa chuẩn hoá là băm lệch với datum lên chuỗi.
+  // Chỉ có dòng ADA nên khoá sắp còn lại là khoang.
+  const ledger = rawLedger
+    .filter((l) => l.amount !== 0n)
+    .sort((a, b) => (a.bucket_id < b.bucket_id ? -1 : a.bucket_id > b.bucket_id ? 1 : 0));
+  if (ledger.some((l, i) => i > 0 && l.bucket_id === ledger[i - 1]!.bucket_id)) {
+    throw new Error("ONBOARD-LEDGER: genesisLedger có hai dòng cùng khoang");
   }
 
   // Danh sách khoang: kho ép khác rỗng và tăng nghiêm ngặt, không nhánh nào sửa được về sau.

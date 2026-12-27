@@ -13,7 +13,6 @@ const opts = {
   appSigner: { kind: "VerificationKey" as const, hash: "ab".repeat(28) },
   lampPolicy: "ab".repeat(28),
   lampName: TLAMP_NAME,
-  magicPolicy: "cd".repeat(28),
   registryAuthority: "ef".repeat(28),
   msPerEpoch: MS_PER_TIME_BUCKET,
   reservedMinAda: 2_000_000n,
@@ -21,12 +20,11 @@ const opts = {
 };
 
 describe("phoenixKeyConfig hợp lệ", () => {
-  it("accepted = [ADA, LAMP, MAGIC], 3 bucket, cutBps 500", () => {
+  it("accepted = [ADA, LAMP], không kê MAGIC, 3 bucket, cutBps 500", () => {
     const cfg = phoenixKeyConfig(opts);
-    expect(cfg.acceptedAssets.length).toBe(3);
+    expect(cfg.acceptedAssets.length).toBe(2);
     expect(cfg.acceptedAssets[0]).toEqual({ policy: "", name: "" });   // ADA.
     expect(cfg.acceptedAssets[1]!.name).toBe(TLAMP_NAME);
-    expect(cfg.acceptedAssets[2]!.name).toBe(asciiToHex("MAGIC"));
     expect(cfg.cutBps).toBe(500n);
     expect(cfg.buckets.map((b) => b.label)).toEqual(["ops", "community", "emergency"]);
   });
@@ -61,7 +59,7 @@ describe("phoenixKeyConfig hợp lệ", () => {
 });
 
 describe("PhoenixKey collect adapter (STUB pricing)", () => {
-  const priceFn = makePhoenixKeyPriceFn(opts.magicPolicy);
+  const priceFn = makePhoenixKeyPriceFn();
 
   it("createDID → ADA 1.5, bucket OPS", () => {
     const item = eventToCollectItem({ eventType: "createDID", payer: "11".repeat(28) }, priceFn);
@@ -70,11 +68,10 @@ describe("PhoenixKey collect adapter (STUB pricing)", () => {
     expect(item!.category).toBe(PHOENIXKEY_BUCKETS.OPS);
   });
 
-  it("rotateKey → MAGIC 0.5, bucket COMMUNITY", () => {
+  it("rotateKey → ADA 0.5, bucket COMMUNITY", () => {
     const item = eventToCollectItem({ eventType: "rotateKey", payer: "11".repeat(28) }, priceFn);
-    expect(item!.policy).toBe(opts.magicPolicy);
-    expect(item!.name).toBe(asciiToHex("MAGIC"));
-    expect(item!.amount).toBe(500_000_000n);
+    expect(item!.policy).toBe("");
+    expect(item!.amount).toBe(500_000n);
     expect(item!.category).toBe(PHOENIXKEY_BUCKETS.COMMUNITY);
   });
 

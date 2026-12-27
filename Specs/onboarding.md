@@ -75,7 +75,7 @@ Tham khảo 2 ví dụ thật trong `examples/`: `phoenixkey.ts` (phí cố đ�
 `orilife.ts` (value-based theo loài/giá trị). **Đây là VÍ DỤ THAM CHIẾU — số liệu là minh hoạ.**
 
 Helper generic dùng chung lấy từ lõi framework: `offchain/src/encoding.ts`
-(`asciiToHex`, `padHash28`, `ADA`, `lampAsset`, `lampNameFor`, `magicAsset`, `LOVELACE`, `NANOGIC`).
+(`asciiToHex`, `padHash28`, `ADA`, `lampAsset`, `lampNameFor`, `LOVELACE`, `NANOGIC`).
 
 ## (b) Viết PriceFn / collect-adapter
 
@@ -100,7 +100,8 @@ Trước khi đăng ký, custody instance phải tồn tại trên chain. Treasu
 1. `applyCustody(compiledCode, custodyScriptParams({...}))` → script `custody`. Tham số gồm UTxO genesis và
    băm của datum genesis **đã che** `lamp_policy` và `stake` (`genesis_view` ở `custody_genesis.ak`
    của Treasury; băm datum thô là giao dịch gieo bị từ chối), nên lấy datum bằng
-   `custodyGenesisDatumFor({ config, custodyPointerPolicy, lampPolicy })` **trước** bước này; `onboardPlatform` dùng đúng datum đó. Một script giữ cả vai mint lẫn spend.
+   `custodyGenesisDatumFor({ config, custodyPointerPolicy, lampPolicy, lampName })` **trước** bước này (có
+   `genesisLedger` thì truyền cùng; hàm trả sổ đã sắp và bỏ dòng 0, đúng bản lên chuỗi); `onboardPlatform` dùng đúng datum đó. Một script giữ cả vai mint lẫn spend.
 2. `seedPolicyId(custodyScript)` → `seed_policy`. Đây cũng chính là `custody_hash`.
 3. `planSeed(custodyDatum, seedPolicy, reservedMinAda)` → kiểm gương `seedDatumOk` + dựng custody value
    (mint đúng 1 NFT authenticity `(seed_policy, instance_id)`).
@@ -125,6 +126,7 @@ const plan = onboardPlatform({
   custodyPointerPolicy, // policy NFT con trỏ quản trị của KHO → CustodyDatum.governance_ref.
                      //   KHÁC config.governanceRef (script hash cổng đồng thuận → PlatformEntry)
   lampPolicy,        // policy LAMP của mạng → CustodyDatum.lamp_policy; bất biến sau khi seed
+  lampName,          // tên token LAMP của mạng, từ lampNameFor(network); hồ sơ kê tên khác thì bị chặn
   seedPolicy,        // = seedPolicyId(custodyScript)  (mục c)
   createdEpoch,      // ô thời gian đăng ký — đọc cảnh báo tên trường ở `PlatformEntry` (platform.ak)
   timeBucketWindow,  // cửa sổ validity của tx đăng ký — R-EPOCH
@@ -133,12 +135,13 @@ const plan = onboardPlatform({
 });
 ```
 
-Sáu tham số `scripts`, `timeBucketWindow`, `governanceProof`, `planSeed`, `custodyPointerPolicy`,
-`lampPolicy` đều **bắt buộc**. `lampPolicy` không phải 28 byte hex thì hàm ném `ONBOARD-LAMP`; `config.buckets`
+Bảy tham số `scripts`, `timeBucketWindow`, `governanceProof`, `planSeed`, `custodyPointerPolicy`,
+`lampPolicy`, `lampName` đều **bắt buộc**. `lampPolicy` không phải 28 byte hex thì hàm ném `ONBOARD-LAMP`; `config.buckets`
 rỗng, trùng id hoặc dùng khoang Treasury dành riêng thì ném `ONBOARD-BUCKETS`. `config.acceptedAssets` kê LAMP
 dưới policy khác `lampPolicy`, hoặc kê đúng policy mà sai tên, thì cũng ném `ONBOARD-LAMP`. Tên token LAMP khác
-nhau theo mạng, lấy bằng `lampNameFor(network)`. `acceptedAssets` rỗng ném `ONBOARD-ASSETS`; `genesisLedger` có dòng
-không phải ADA ném `ONBOARD-LEDGER`. Datum kho luôn có `epoch = 0`, không lấy `createdEpoch`:
+nhau theo mạng, lấy bằng `lampNameFor(network)`. Token của bên khác trùng tên LAMP
+cũng bị chặn, có chủ ý. `acceptedAssets` rỗng ném `ONBOARD-ASSETS`; `genesisLedger` có dòng không phải ADA,
+dòng âm hoặc hai dòng cùng khoang ném `ONBOARD-LEDGER`. Datum kho luôn có `epoch = 0`, không lấy `createdEpoch`:
 kho đếm cửa sổ từ gốc riêng của mạng, không từ mốc Unix. Hai con trỏ quản trị trùng nhau thì hàm
 ném `ONBOARD-POINTER` trước khi gọi `planSeed`. `config.registryAuthority` phải trùng
 `scripts.registryAuthority` — lệch thì hàm ném `ONBOARD-AUTH` **trước** khi gọi `planSeed`.

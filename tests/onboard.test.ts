@@ -21,7 +21,6 @@ const cfg = phoenixKeyConfig({
   appSigner: { kind: "VerificationKey" as const, hash: "ab".repeat(28) },
   lampPolicy: "ab".repeat(28),
   lampName: TLAMP_NAME,
-  magicPolicy: "cd".repeat(28),
   registryAuthority: "ef".repeat(28),
   msPerEpoch: MS_PER_TIME_BUCKET,
   reservedMinAda: 2_000_000n,
@@ -45,6 +44,7 @@ const onboardArgs = (config: typeof cfg) => ({
   custodyHash:  "34".repeat(28),
   custodyPointerPolicy: "9a".repeat(28),
   lampPolicy: LAMP_POLICY,
+  lampName: TLAMP_NAME,
   seedPolicy,
   createdEpoch: 7n,
   // R-EPOCH nay VÔ ĐIỀU KIỆN và được chuyển tiếp vô điều kiện xuống planRegister.
@@ -146,6 +146,26 @@ describe("onboardPlatform — 2 bước", () => {
     expect(plan.seed.datum.epoch).toBeLessThanOrEqual(custodyWindow);
   });
 
+  it("datum để băm trùng datum kho gieo, kể cả khi sổ genesis chưa sắp và có dòng 0", () => {
+    const args = {
+      ...onboardArgs(cfg),
+      genesisLedger: [
+        { bucket_id: 2n, policy: "", name: "", amount: 5n },
+        { bucket_id: 1n, policy: "", name: "", amount: 0n },
+        { bucket_id: 0n, policy: "", name: "", amount: 3n },
+      ],
+    };
+    const toHash = custodyGenesisDatumFor(args);
+    expect(toHash.ledger.map((l) => l.bucket_id)).toEqual([0n, 2n]);
+    expect(onboardPlatform(args).seed.datum).toEqual(toHash);
+  });
+
+  it("custodyHash trùng seedPolicy, như kho Treasury thật, vẫn dựng được cả hai bước", () => {
+    const { entry } = onboardPlatform({ ...onboardArgs(cfg), custodyHash: seedPolicy }).register;
+    expect(entry.custody_hash).toBe(seedPolicy);
+    expect(entry.seed_policy).toBe(seedPolicy);
+  });
+
   it("custodyGenesisDatumFor trả đúng datum mà planSeed nhận, không phụ thuộc giờ đăng ký", () => {
     const args = onboardArgs({ ...cfg, buckets: [...cfg.buckets].reverse() });
     const before = custodyGenesisDatumFor(args);
@@ -174,6 +194,17 @@ describe("onboardPlatform — 2 bước", () => {
     ["khoang thưởng stake", /ONBOARD-BUCKETS: khoang id 1000001 /, { config: { ...cfg, buckets: [{ id: 1_000_001n, label: "a" }] } }],
     ["lampPolicy rỗng", /ONBOARD-LAMP/, { lampPolicy: "" }],
     ["lampPolicy 27 byte", /ONBOARD-LAMP/, { lampPolicy: "ab".repeat(27) }],
+    ["lampName là chữ trần không nhãn CIP-68", /ONBOARD-LAMP: lampName/, { lampName: "744c414d50" }],
+    ["hồ sơ kê tên testnet khi lampName là của Mainnet", /ONBOARD-LAMP.*tên đúng của mạng này/, { lampName: LAMP_NAME }],
+    ["sổ genesis có dòng âm", /ONBOARD-LEDGER/, {
+      genesisLedger: [{ bucket_id: 0n, policy: "", name: "", amount: -1n }],
+    }],
+    ["sổ genesis hai dòng cùng khoang", /ONBOARD-LEDGER/, {
+      genesisLedger: [
+        { bucket_id: 0n, policy: "", name: "", amount: 1n },
+        { bucket_id: 0n, policy: "", name: "", amount: 2n },
+      ],
+    }],
     ["không khoang nào", /ONBOARD-BUCKETS/, { config: { ...cfg, buckets: [] } }],
     ["hai khoang cùng id", /ONBOARD-BUCKETS/, {
       config: { ...cfg, buckets: [{ id: 1n, label: "a" }, { id: 0n, label: "b" }, { id: 1n, label: "c" }] },
@@ -281,7 +312,7 @@ describe("onboardPlatform — 2 bước", () => {
     });
     const plan = onboardPlatform({
       config: ori, planSeed: fakePlanSeed, scripts: scriptsFor(ori),
-      custodyPointerPolicy: "9a".repeat(28), lampPolicy: LAMP_POLICY,
+      custodyPointerPolicy: "9a".repeat(28), lampPolicy: LAMP_POLICY, lampName: TLAMP_NAME,
       custodyHash: "34".repeat(28), seedPolicy, createdEpoch: 3n,
       timeBucketWindow: { from: 3n, to: 3n },
       governanceProof: { spends: [{ scriptHash: ori.governanceRef }] },
@@ -302,7 +333,7 @@ describe("onboardPlatform — 2 bước", () => {
     });
     const plan = onboardPlatform({
       config: tpl, planSeed: fakePlanSeed, scripts: scriptsFor(tpl),
-      custodyPointerPolicy: "9a".repeat(28), lampPolicy: LAMP_POLICY,
+      custodyPointerPolicy: "9a".repeat(28), lampPolicy: LAMP_POLICY, lampName: TLAMP_NAME,
       custodyHash: "34".repeat(28), seedPolicy, createdEpoch: 1n,
       timeBucketWindow: { from: 1n, to: 1n },
       governanceProof: { spends: [{ scriptHash: tpl.governanceRef }] },

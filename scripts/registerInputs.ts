@@ -5,16 +5,12 @@ export interface ResolvedHex { value: string; source: "env" | "placeholder" }
 
 /**
  * Policy ghi vào `accepted_assets`, đưa cho van chế độ THẬT. Policy mẫu lọt qua là hồ sơ nhận
- * một token không tồn tại. Chỉ `phoenixkey` khai MAGIC; hai hồ sơ kia không đọc biến đó.
+ * một token không tồn tại. Hồ sơ nào cũng khai LAMP.
  */
 export function policyLiveParams(
-  platform: string, lamp: ResolvedHex, magic: ResolvedHex,
+  lamp: ResolvedHex,
 ): { name: string; value: string; placeholder: boolean }[] {
-  const params = [{ name: "lamp_policy", value: lamp.value, placeholder: lamp.source !== "env" }];
-  if (platform === "phoenixkey") {
-    params.push({ name: "magic_policy", value: magic.value, placeholder: magic.source !== "env" });
-  }
-  return params;
+  return [{ name: "lamp_policy", value: lamp.value, placeholder: lamp.source !== "env" }];
 }
 
 /**

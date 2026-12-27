@@ -14,7 +14,7 @@
 
 import type { PlatformConfig } from "../offchain/src/types.js";
 import type { FeeEvent, PriceFn, PricedItem } from "../offchain/src/collectAdapter.js";
-import { ADA, asciiToHex, padHash28, LOVELACE, NANOGIC } from "../offchain/src/encoding.js";
+import { ADA, asciiToHex, padHash28, LOVELACE } from "../offchain/src/encoding.js";
 
 // ── BƯỚC A: Bucket map ───────────────────────────────────────────────────────
 // Mỗi bucket = 1 khoang kế toán trong custody của bạn (id bigint + nhãn người đọc).
@@ -28,10 +28,10 @@ export const EXAMPLE_BUCKETS = {
 
 // ── BƯỚC B: PriceFn (định giá) ───────────────────────────────────────────────
 // Framework trung lập với chính sách giá: BẠN tính amount (đơn vị nhỏ nhất, BigInt),
-// chọn asset (ADA / LAMP / MAGIC / token của bạn), và bucket đích cho phần cut.
+// chọn asset (ADA / LAMP / token của bạn), và bucket đích cho phần cut.
 // Trả null = sự kiện KHÔNG thu phí qua adapter này (bị bỏ qua).
 //
-// Đơn vị: LOVELACE = 1 ADA (10^6); NANOGIC = 1 MAGIC (10^9). Tự định đơn vị token của bạn.
+// Đơn vị: LOVELACE = 1 ADA (10^6). MAGIC không phải token nên không thu được ở đây. Tự định đơn vị token của bạn.
 // KHÔNG dùng Number cho amount — luôn BigInt (chống overflow/làm tròn).
 export function makeExamplePriceFn(opts: {
   // ĐIỀN: tham số runtime bạn cần để định giá. Ví dụ:
@@ -54,7 +54,7 @@ export function makeExamplePriceFn(opts: {
       case "example.premium":
         return {
           asset: tokenAsset,                   // ví dụ thu token thay vì ADA.
-          amount: 5n * NANOGIC,
+          amount: 5_000_000n,                  // ĐIỀN: theo số thập phân của token bạn.
           bucketCategory: EXAMPLE_BUCKETS.RESERVE,
         };
       default:

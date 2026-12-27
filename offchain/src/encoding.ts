@@ -37,7 +37,8 @@ export const LOVELACE = 1_000_000n;
 export const NANOGIC = 1_000_000_000n;
 
 // ── Asset key chuẩn hệ sinh thái ─────────────────────────────────────────────
-// ADA = (policy "", name ""). LAMP/MAGIC policy THẬT điền sau khi phát hành.
+// ADA = (policy "", name ""). Policy LAMP lấy từ mạng đang dùng.
+// MAGIC là số trong datum két, không phải token, nên không có AssetKey và không vào accepted_assets.
 
 /** ADA (lovelace) — policy & name rỗng. */
 export const ADA: AssetKey = { policy: "", name: "" };
@@ -56,17 +57,9 @@ export function lampNameFor(network: string): string {
   throw new Error(`LAMP-NAME: mạng '${network}' không có tên token LAMP`);
 }
 
-/** Asset name MAGIC (hex của ASCII). Policy điền lúc chạy. */
-export const MAGIC_NAME = asciiToHex("MAGIC");  // "4d41474943"
-
 /** Dựng AssetKey LAMP từ policy thật và tên theo mạng (`lampNameFor`). */
 export function lampAsset(policy: string, lampName: string): AssetKey {
   return { policy: policy.toLowerCase(), name: normHex(lampName) };
-}
-
-/** Dựng AssetKey MAGIC từ policy thật. */
-export function magicAsset(policy: string): AssetKey {
-  return { policy: policy.toLowerCase(), name: MAGIC_NAME };
 }
 
 /** Chuẩn hoá hex: bỏ tiền tố `0x`, hạ chữ thường (Plutus bytes là hex trần). */
