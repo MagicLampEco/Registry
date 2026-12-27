@@ -31,7 +31,14 @@ export const fakePlanSeed: PlanSeedFn = (datumIn, seedPolicy, reservedMinAda) =>
     if (l.amount < 0n) throw new Error("FAKE-SEED-003: dòng sổ âm");
   }
 
-  const datum = { ...datumIn, ledger, consumed_proposals: [] as string[] };
+  // Gương SEED-007 và S-BUCKETS-* của Treasury: thiếu trường nào là hàm thật cũng ném.
+  if (!/^[0-9a-f]{56}$/.test(datumIn.lamp_policy)) throw new Error("FAKE-SEED-007: lamp_policy sai");
+  if (datumIn.buckets.length === 0
+      || datumIn.buckets.some((id, i) => i > 0 && id <= datumIn.buckets[i - 1]!)) {
+    throw new Error("FAKE-SEED-001: buckets rỗng hoặc không tăng nghiêm ngặt");
+  }
+
+  const datum = { ...datumIn, ledger, consumed_proposals: [] };
   const nftName = datum.instance_id.toLowerCase();
 
   const custodyValue: AssetMap = {};

@@ -213,18 +213,21 @@ C-RETURN   ℓ(outputs @ Script(G)) − ℓ(inputs @ Script(G)) ≥ ℓ(in)
 
 ### 6.2 Mô hình tin cậy của bên định tuyến phí *(chuyển từ `CONTRACT.md` khối cuối §8)*
 
-Đọc sổ **không đủ** để tin. Bên định tuyến phí PHẢI làm ba việc, theo thứ tự:
+Đọc sổ **không đủ** để tin. Bên định tuyến phí PHẢI qua **bốn van**, rồi kiểm
+thêm dạng của A:
 
-1. **Kiểm trùng `pid`** — `discoverPlatforms` đánh dấu `duplicate`; gọi
+1. **Van #2, trùng `pid`** — `discoverPlatforms` đánh dấu `duplicate`; gọi
    `findDuplicatePlatformIds` trước khi tin (§14 L1).
-2. **Đối soát kho thật** — `verifyEntryAgainstCustody(entry, custodyUtxo)`. R-BIND **không** thay
+2. **Van #1, đối soát kho thật** — `verifyEntryAgainstCustody(entry, custodyUtxo)`. R-BIND **không** thay
    được việc này: cả ba giá trị R-BIND kiểm đều lấy từ chính datum người đăng ký khai
-   (`registry_beacon.ak:77-82`), nên một kho **tự dựng hoàn toàn** (policy riêng + script riêng)
+   (`registry_beacon.ak ▸ R-BIND`), nên một kho **tự dựng hoàn toàn** (policy riêng + script riêng)
    vẫn qua R-BIND. Đã kiểm bằng thực thi 2026-08-04.
-3. **Kiểm dạng của A** — nếu `registry_authority` còn là một key-hash đơn thì **chưa đủ cho
+3. **Van #3, script lạ** — `foreignScript`: ô mang beacon nằm ngoài registry thật.
+4. **Van #4, biến thể stake** — `stakedVariant`: ô ở đúng script nhưng địa chỉ có phần stake.
+5. **Kiểm dạng của A** — nếu `registry_authority` còn là một key-hash đơn thì **chưa đủ cho
    mainnet** (§8 T5, §14 L2).
 
-Ba việc trên là **van SDK**, validator không ép được. Bỏ qua = định tuyến phí tới kho giả.
+`safeToRouteFees` gộp bốn van; van nào chưa đo thì hàm từ chối. Bốn van là **van SDK**, validator không ép được. Bỏ qua = định tuyến phí tới kho giả.
 
 ---
 
@@ -238,7 +241,7 @@ Ba việc trên là **van SDK**, validator không ép được. Bỏ qua = đị
 > `val_nat(u) = { (P_b, pid) ↦ 1 }`.
 
 *Chứng minh.* Trường hợp cơ sở: R-VALUE ép đúng đẳng thức này tại `Register`
-(`registry_beacon.ak:169-173`). Bước quy nạp: U-VALUE và M-VALUE ép `val_nat(out) = val_nat(in)`.
+(`registry_beacon.ak ▸ R-VALUE`). Bước quy nạp: U-VALUE và M-VALUE ép `val_nat(out) = val_nat(in)`.
 Vậy đẳng thức được bảo toàn qua mọi phép chuyển. ∎
 
 **Giới hạn của T-CUSTODY:** nó chỉ phủ các UTxO **đi qua validator**. Theo A-LEDGER, không validator
@@ -325,8 +328,8 @@ quyền chi** ⇒ bán kính thiệt hại nhỏ khi một cổng quản trị b
 *Chứng minh.* `registry.ak` không đọc kho (không có reference input kho ở nhánh spend);
 `custody.ak` không đọc sổ. Không có mã ràng buộc nào nối hai bên sau lúc đăng ký. ∎
 
-Vậy entry là **bản sao niêm yết**. Lệch nhau thì **kho là chuẩn**. Đây là điều phải đối soát ở §6.2
-bước 2, không phải điều được bảo đảm.
+Vậy entry là **bản sao niêm yết**. Lệch nhau thì **kho là chuẩn**. Đây là điều phải đối soát bằng
+`compareEntryWithCustodyDatum`, không phải điều được bảo đảm.
 
 `governance_ref` không nằm trong tập này. Kho cũng có một trường tên đó, nhưng nó giữ policy id của NFT
 con trỏ quản trị (`custody.ak` đòi bằng `pointer_policy`), còn entry giữ script hash cổng đồng thuận mà
@@ -337,7 +340,7 @@ U-GOV/M-GOV hỏi. Hai giá trị khác nhau là trạng thái đúng.
 > **Mệnh đề (yếu, có chủ ý).** `Register` chỉ qua được nếu **tồn tại** một UTxO mang đúng 1 NFT
 > `(e.seed_policy, e.instance_id)` ở `Script(e.custody_hash)` **tại thời điểm giao dịch**.
 
-*Chứng minh.* R-BIND (`registry_beacon.ak:194-197`). ∎
+*Chứng minh.* R-BIND (`registry_beacon.ak ▸ R-BIND`). ∎
 
 > ⚠ **Đây KHÔNG phải phép xác thực "kho là Treasury thật".** Cả ba giá trị đều do người đăng ký tự
 > khai trong datum. Một kho tự dựng hoàn toàn vẫn qua — kiểm bằng thực thi 2026-08-04. Thứ R-BIND
@@ -391,7 +394,7 @@ giữa. Tiêu chí mà bản thi công receipt phải thoả: [§13](#13-biên-n
 > **T-CONSENT.** Mọi phép chuyển **không đảo ngược được** đều đòi **cả** `A` **và** `G`:
 > (a) `σ → Retired`; (b) đổi `governance_ref` / `accepted_assets` / `cut_bps`; (c) di trú.
 
-*Chứng minh.* (a) và (b): U-GOV (`registry.ak:245-255`) cộng U-SIG. (c): M-GOV cộng M-SIG. ∎
+*Chứng minh.* (a) và (b): U-GOV (`registry.ak ▸ U-GOV`) cộng U-SIG. (c): M-GOV cộng M-SIG. ∎
 
 > **Nguyên tắc cắt quyền.** Việc **đảo ngược được** thì một bên quyết; việc **không đảo ngược
 > được** thì hai bên cùng ký. Vì vậy `Active ↔ Paused` để `A` tự quyết: đó chính là quyền gỡ niêm
@@ -455,7 +458,7 @@ chuẩn đọc không ra mục**, tức đúng thứ sổ này tồn tại để
 đỏ, hồ sơ vẫn ở đó, chỉ là không ai thấy.
 
 Phép đếm KHÔNG được sửa để đóng chỗ này. `is_at_script` cố ý chỉ so payment credential
-(`onchain/lib/magiclamp/registry/util.ak:3-4`, bài học audit C1/C2/M1): gộp stake vào phép TÌM là mở
+(`onchain/lib/magiclamp/registry/util.ak ▸ đầu tệp`, bài học audit C1/C2/M1): gộp stake vào phép TÌM là mở
 lại double-satisfaction, vì khi đó hai ô cùng payment hash khác stake đếm thành hai chứ không phải
 một, và "đúng một ô" không còn chặn được gì. Nên đếm giữ nguyên theo payment hash, còn ô RA bị ghim
 thêm bằng `has_no_stake_part`. Hai ràng buộc cộng lại xác định địa chỉ ô ra là duy nhất.
@@ -768,15 +771,15 @@ trên bàn trước khi quyết.
 
 Bản trước của mục này nghiêng về máy-sinh với lý do: va chạm **tên hiển thị** sửa được, còn một
 `pid` bất biến bị chiếm thì không. Phản biện của ProofChat (thư 2026-08-18, hai agent soát độc lập)
-đo ba van định tuyến phí ở `offchain/src/registryQuery.ts:275-295` với một kẻ **đăng ký hợp lệ**:
+đo ba van định tuyến phí ở `offchain/src/registryQuery.ts ▸ safeToRouteFees` với một kẻ **đăng ký hợp lệ**:
 
 | Van | Hôm nay (pid chữ) | Sau máy-sinh |
 |---|---|---|
-| #2 trùng khít pid (`:192-200`) | `duplicate=true` ⇒ `safeToRouteFees` từ chối (`:280`) | pid duy nhất **theo cấu tạo** ⇒ `duplicate` vĩnh viễn `false` — van thành **hằng đúng** |
-| #1 `verifyEntryAgainstCustody` (`:234-268`) | PASS — chỉ kiểm hồ sơ tự nhất quán với kho bên gọi đưa vào | PASS, y hệt |
+| #2 trùng khít pid | `duplicate=true` ⇒ `safeToRouteFees` từ chối | pid duy nhất **theo cấu tạo** ⇒ `duplicate` vĩnh viễn `false` — van thành **hằng đúng** |
+| #1 `verifyEntryAgainstCustody` | PASS — chỉ kiểm hồ sơ tự nhất quán với kho bên gọi đưa vào | PASS, y hệt |
 | #3 `foreignScript`/`policyMismatch` | PASS | PASS, y hệt |
 
-Van #1 PASS với **kho tự dựng hoàn toàn** — chính `onchain/validators/registry_beacon.ak:186-189`
+Van #1 PASS với **kho tự dựng hoàn toàn** — chính `onchain/validators/registry_beacon.ak ▸ R-BIND`
 ghi điều đó bằng thực thi. ⇒ sau máy-sinh, hồ sơ mang tên hiển thị của người khác nhận
 `{ ok: true, reasons: [] }` và **phí chảy vào kho kẻ chiếm**. Tiền đã chảy thì không lùi. Nên phép
 đánh đổi thật là: đổi một hỏng hóc **thẩm mỹ, không lùi được** lấy một hỏng hóc **mất tiền, im
@@ -867,7 +870,7 @@ phải nằm trên chuỗi** — và điều kiện ấy chưa ai chứng minh. 
 **Trả lời: KHÔNG có lý do buộc `display_name` lên chuỗi.** Ba dữ kiện.
 
 *Thứ nhất — không mã nào đọc nó.* Định tuyến phí đi qua `platform_id` và đối soát `custody_hash`
-(`offchain/src/registryQuery.ts:275-295`); `grep -rn 'display_name\|displayName' offchain/src/` trả
+(`offchain/src/registryQuery.ts ▸ safeToRouteFees`); `grep -rn 'display_name\|displayName' offchain/src/` trả
 **rỗng**. Tên hiển thị chưa tồn tại trong bất kỳ đường quyết định nào của máy — nó là thứ cho **mắt
 người**.
 
@@ -946,10 +949,10 @@ Ba ứng viên độc lập về mục đích nhưng **dùng chung đúng một 
 nay là mất nó vĩnh viễn, không phải hoãn nó.
 
 **Và hai ứng viên sau còn vướng một chỗ thứ hai mà D4 không nói tới.** `governed_fields_changed`
-(`onchain/lib/magiclamp/registry/platform.ak:254-256`) chỉ khoá **ba** trường — `governance_ref`,
-`accepted_assets`, `cut_bps`. Một trường mới **mặc định KHÔNG nằm trong nhóm ấy**, nghĩa là nó đổi được
+(`onchain/lib/magiclamp/registry/platform.ak`) lúc cân ba ứng viên này chỉ khoá **ba** trường — `governance_ref`,
+`accepted_assets`, `cut_bps` (tập hiện hành: đọc ở chính hàm đó). Một trường mới **mặc định KHÔNG nằm trong nhóm ấy**, nghĩa là nó đổi được
 bằng **một chữ ký `registry_authority`**, không cần đồng thuận của chính platform (nhánh U-SIG,
-`onchain/validators/registry.ak:237-243`). Cộng với L2 — authority hôm nay là **một khoá đơn** — thì
+`onchain/validators/registry.ak`). Cộng với L2 — authority hôm nay là **một khoá đơn** — thì
 một trường quyết định *tiền đi về đâu* mà nằm ngoài nhóm quản trị là một đường O(1): chiếm khoá là
 viết lại toàn bộ hướng chi trong một giao dịch, và LAMP không đốt nên phần đã phát không thu về được.
 
@@ -1022,7 +1025,7 @@ tách sẵn hai thứ đó ("kiểm được ≠ không sửa được"); chỗ 
 **Ba dữ kiện dẫn tới chốt, mỗi cái tự đứng được:**
 
 1. **Thứ `payee_did` định mua thì hồ sơ đã có, rẻ hơn.** Đích trả tiền nằm sẵn ở `custody_hash` +
-   `instance_id` + `seed_policy` (`platform.ak:126-128`), và chi tiêu chỗ đó đã bị `governance_ref`
+   `instance_id` + `seed_policy` (`platform.ak ▸ PlatformEntry`), và chi tiêu chỗ đó đã bị `governance_ref`
    của chính platform gác. `payee_did` **không khép được vòng**: DID không phải payment credential,
    vẫn phải phân giải DID → địa chỉ ở ngoài chuỗi. Nó đổi một trường bất biến lấy thêm một chặng
    tin cậy — đúng biến thể L9 của cửa phân giải.
@@ -1095,12 +1098,12 @@ lên trong diff thay vì trốn trong một dòng bị bỏ quên.
 
 R1 của chuẩn đăng ký từ chối hồ sơ trùng `platform_id`, và nó **kiểm được bằng máy** — nhưng máy đó
 là bộ quét thư mục `Registrations/` chạy ngoài chuỗi (`REGISTRATION-STANDARD.md` §R1). Trên chuỗi,
-`onchain/validators/registry_beacon.ak` ép: mint đúng một token của policy này (R-MINT-1, `:92-95`),
-tên token khớp `entry.platform_id` (R-NAME, `:120-121`), và authority ký (R-SIG, `:89`). **Không bước
+`onchain/validators/registry_beacon.ak` ép: mint đúng một token của policy này (R-MINT-1),
+tên token khớp `entry.platform_id` (R-NAME), và authority ký (R-SIG). **Không bước
 nào so tên vừa mint với các beacon đã mint trước đó** — không có phép đo nào làm được việc ấy trong
 một validator, vì nó cần biết trạng thái toàn sổ.
 
-Chỗ này validator tự khai, không phải phát hiện ngầm — `registry_beacon.ak:6`:
+Chỗ này validator tự khai, không phải phát hiện ngầm — `registry_beacon.ak ▸ đầu tệp`:
 
 > mỗi đăng ký → đảm bảo platform_id DUY NHẤT (**authority không ký trùng**)
 
@@ -1114,7 +1117,7 @@ hợp lệ. Bên đọc sổ theo tên sẽ thấy hai hồ sơ chính danh, kh�
 1. **Nó độc lập với hình dạng hồ sơ.** Chọn thêm trường hay không thêm trường đều không chạm tới lỗ
    này — nó nằm ở tầng mint. Đừng tính nó vào bảng so sánh D6 như một điểm trừ của phương án nào.
 2. **Nó cộng hưởng với L2.** Khoá authority là khoá đơn, và cùng khoá đó vừa gác tính duy nhất vừa
-   là đường cứu duy nhất: `registry.ak:139-143` ghi thẳng — *"MẤT KHOÁ AUTHORITY ⇒ TOÀN SỔ ĐÔNG CỨNG.
+   là đường cứu duy nhất: `registry.ak ▸ đầu tệp` ghi thẳng — *"MẤT KHOÁ AUTHORITY ⇒ TOÀN SỔ ĐÔNG CỨNG.
    U-SIG và M-SIG đều đòi ĐÚNG `registry_authority`, kể cả nhánh cứu MigrateEntry"*. Nên hỏng ở đây
    không có đường lùi trên chuỗi: phải triển khai registry mới với policy beacon mới và onboard lại
    từ đầu.
@@ -1170,10 +1173,10 @@ PK11. Mọi lời hứa về uy tín dựa trên `app_id` hiện **không có n�
 
 ### L9 — cổng nhận ĐẦU-BÊN-KIA làm đối số: `verifyEntryAgainstCustody`
 
-`verifyEntryAgainstCustody(entry, custodyUtxo)` (`offchain/src/registryQuery.ts:234-268`) mang tên
+`verifyEntryAgainstCustody(entry, custodyUtxo)` (`offchain/src/registryQuery.ts`) mang tên
 "đối soát với kho", nhưng nó chỉ kiểm hồ sơ **tự nhất quán** với một UTxO mà **bên gọi tự đưa vào**.
 Kẻ gọi chọn luôn thứ mình sẽ bị đối chiếu với. Bảng ở §14 L1 D1 đã ghi hệ quả đo được: van này PASS
-với một kho **tự dựng hoàn toàn** (`onchain/validators/registry_beacon.ak:186-189`).
+với một kho **tự dựng hoàn toàn** (`onchain/validators/registry_beacon.ak ▸ R-BIND`).
 
 Đây không phải "cổng thiếu", cũng không phải "cổng sai" — nó là một lớp riêng, và lớp đó cần một câu
 hỏi riêng để bắt. Ba câu vẫn dùng để soi một cổng là: *(1) đầu bên kia có tồn tại không · (2) cổng

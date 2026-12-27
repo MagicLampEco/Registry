@@ -15,6 +15,7 @@ import { asciiToHex } from "../offchain/src/encoding.js";
 import { MS_PER_TIME_BUCKET } from "../offchain/src/types.js";
 
 const seedPolicy = "56".repeat(28);
+const LAMP_POLICY = "ab".repeat(28);
 
 const cfg = phoenixKeyConfig({
   appSigner: { kind: "VerificationKey" as const, hash: "ab".repeat(28) },
@@ -42,6 +43,7 @@ const onboardArgs = (config: typeof cfg) => ({
   scripts: scriptsFor(config),
   custodyHash:  "34".repeat(28),
   custodyPointerPolicy: "9a".repeat(28),
+  lampPolicy: LAMP_POLICY,
   seedPolicy,
   createdEpoch: 7n,
   // R-EPOCH nay VÔ ĐIỀU KIỆN và được chuyển tiếp vô điều kiện xuống planRegister.
@@ -79,6 +81,7 @@ describe("onboardPlatform — 2 bước", () => {
     ["trùng seedPolicy", seedPolicy],
     ["trùng registryHash", scriptsFor(cfg).registryHash],
     ["trùng beaconPolicy", scriptsFor(cfg).beaconPolicy],
+    ["trùng lampPolicy", LAMP_POLICY],
   ])("ONBOARD-POINTER: con trỏ kho %s → ném TRƯỚC khi gọi planSeed", (_label, pointer) => {
     let called = false;
     expect(() => onboardPlatform({
@@ -101,6 +104,44 @@ describe("onboardPlatform — 2 bước", () => {
     const asKey = { ...cfg, appSigner: { kind: "VerificationKey" as const, hash } };
     expect(() => onboardPlatform({ ...onboardArgs(asKey), planSeed })).not.toThrow();
     expect(called).toBe(true);
+  });
+
+  // Datum đưa vào planSeed phải đủ trường của kho Treasury hiện hành. Thiếu lamp_policy thì
+  // planSeed thật ném SEED-007; bản giả từng không đòi nên bộ kiểm xanh trong khi đường thật hỏng.
+  it("datum kho mang lamp_policy, buckets đã sắp thứ tự, spend_policy và stake rỗng", () => {
+    let received: Parameters<typeof fakePlanSeed>[0] | undefined;
+    const reversed = { ...cfg, buckets: [...cfg.buckets].reverse() };
+    onboardPlatform({
+      ...onboardArgs(reversed),
+      lampPolicy: LAMP_POLICY.toUpperCase(),
+      planSeed: (...args) => { received = args[0]; return fakePlanSeed(...args); },
+    });
+    expect(Object.keys(received!).sort()).toEqual([
+      "accepted_assets", "buckets", "consumed_proposals", "cut_bps", "epoch", "governance_ref",
+      "instance_id", "lamp_policy", "ledger", "spend_policy", "stake",
+    ]);
+    expect(received!.lamp_policy).toBe(LAMP_POLICY);
+    const ids = cfg.buckets.map((b) => b.id).sort((a, b) => Number(a - b));
+    expect(ids.length).toBeGreaterThan(1);
+    expect(received!.buckets).toEqual(ids);
+    expect(received!.spend_policy).toBeNull();
+    expect(received!.stake).toBeNull();
+  });
+
+  it.each([
+    ["lampPolicy rỗng", /ONBOARD-LAMP/, { lampPolicy: "" }],
+    ["lampPolicy 27 byte", /ONBOARD-LAMP/, { lampPolicy: "ab".repeat(27) }],
+    ["không khoang nào", /ONBOARD-BUCKETS/, { config: { ...cfg, buckets: [] } }],
+    ["hai khoang cùng id", /ONBOARD-BUCKETS/, {
+      config: { ...cfg, buckets: [{ id: 1n, label: "a" }, { id: 0n, label: "b" }, { id: 1n, label: "c" }] },
+    }],
+  ])("%s → ném TRƯỚC khi gọi planSeed", (_label, code, override) => {
+    let called = false;
+    expect(() => onboardPlatform({
+      ...onboardArgs(cfg), ...override,
+      planSeed: (...args) => { called = true; return fakePlanSeed(...args); },
+    })).toThrow(code);
+    expect(called).toBe(false);
   });
 
   it("phụ thuộc: entry.seed_policy == seed_policy của kho; instance_id khớp", () => {
@@ -196,7 +237,7 @@ describe("onboardPlatform — 2 bước", () => {
     });
     const plan = onboardPlatform({
       config: ori, planSeed: fakePlanSeed, scripts: scriptsFor(ori),
-      custodyPointerPolicy: "9a".repeat(28),
+      custodyPointerPolicy: "9a".repeat(28), lampPolicy: LAMP_POLICY,
       custodyHash: "34".repeat(28), seedPolicy, createdEpoch: 3n,
       timeBucketWindow: { from: 3n, to: 3n },
       governanceProof: { spends: [{ scriptHash: ori.governanceRef }] },
@@ -217,7 +258,7 @@ describe("onboardPlatform — 2 bước", () => {
     });
     const plan = onboardPlatform({
       config: tpl, planSeed: fakePlanSeed, scripts: scriptsFor(tpl),
-      custodyPointerPolicy: "9a".repeat(28),
+      custodyPointerPolicy: "9a".repeat(28), lampPolicy: LAMP_POLICY,
       custodyHash: "34".repeat(28), seedPolicy, createdEpoch: 1n,
       timeBucketWindow: { from: 1n, to: 1n },
       governanceProof: { spends: [{ scriptHash: tpl.governanceRef }] },

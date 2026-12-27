@@ -143,8 +143,8 @@ Trạng thái mốc dùng bộ đóng của chuẩn: `not_started` / `blocked-by
 - **Output:** gói TypeScript trong `offchain/` với bốn khối `onboard`, `registrationBuilder`,
   `collectAdapter`, `registryQuery`.
 - **Test:** giải mã datum khớp Aiken; `planRegister` / `planUpdateEntry` dựng được giao dịch hợp lệ
-  và **từ chối** đúng chỗ (`REG-BIND`, `UPD-TERMINAL`); `discoverPlatforms` đánh dấu `duplicate` và
-  `foreignScript`; `verifyEntryAgainstCustody` bắt được entry lệch kho.
+  và **từ chối** đúng chỗ (`REG-BIND`, `UPD-TERMINAL`); `discoverPlatforms` đánh dấu `duplicate`,
+  `foreignScript` và `stakedVariant`; `verifyEntryAgainstCustody` bắt được entry lệch kho.
 - **Acceptance:** **bốn van** ở [`Math-Spec.md`](./Math-Spec.md) §6.2 đều gọi được và đều có ca kiểm
   thử; tài liệu SDK nói rõ bỏ van là tự chịu.
 - **Evidence:** output thô của bộ kiểm thử.
@@ -323,8 +323,8 @@ quyền release** (blast-radius nhỏ) — dùng chung KHÔNG còn rủi ro an t
       custody tách nên `governance_ref` khác custody chính (blast-radius nhỏ — không còn vì replay).
 - [ ] **Cửa 3 integrate:** collect nối ở **lớp touchable** (Frontend/SDK/mobile), KHÔNG backend; sự kiện
       → CollectItem → settlement tx → custody tăng + receipt.
-- [ ] **Đối soát:** entry `(cut_bps/accepted)` khớp custody (custody là chuẩn — PK7). SDK chưa có hàm
-      cho phép so này, bên tích hợp tự làm. `governance_ref` của kho là policy NFT con trỏ, không so với entry.
+- [ ] **Đối soát:** entry `(cut_bps/accepted)` khớp custody (custody là chuẩn — PK7), gọi
+      `compareEntryWithCustodyDatum`. `governance_ref` của kho là policy NFT con trỏ, không so với entry.
 
 ---
 
@@ -340,7 +340,7 @@ quyền release** (blast-radius nhỏ) — dùng chung KHÔNG còn rủi ro an t
 | **Entry nói dối custody (audit #6)** | **R-BIND** ép entry trỏ custody THẬT lúc đăng ký; reader route phí gọi `verifyEntryAgainstCustody` đối soát custody hậu kỳ (G6). |
 | **Revive platform đã Retired** | **U-TERMINAL** ép on-chain (Retired terminal, cấm spend entry Retired); off-chain `UPD-TERMINAL`. |
 | Replay chéo proposal (#1B) | **ĐÓNG (F10)** — Treasury `spend_spec_hash` gồm `instance_id`. PK6 governance_ref riêng nay là khuyến nghị tách quyền. Governance commit đúng instance_id khi tạo proposal. |
-| Entry lệch custody (DAO đổi custody) | Bên tích hợp tự so với custody datum (SDK chưa có hàm); custody là chuẩn (PK7); lệch thì update entry. |
+| Entry lệch custody (DAO đổi custody) | Bên tích hợp gọi `compareEntryWithCustodyDatum`; custody là chuẩn (PK7); lệch thì update entry. |
 | Entry beacon đặt sai Script (audit #3, G5) | Authority chỉ ký tx đặt đúng registry; `discoverPlatforms` đánh dấu `foreignScript`; v1.x khóa cứng nếu cần. |
 | Đụng backend ngoài ranh giới | Chỉ nối lớp touchable; phát hiện backend thiếu field → báo, KHÔNG tự sửa (§5). |
 | **Hiểu nhầm "Retired=quỹ đóng" (F7)** | Ghi rõ status = nhãn discovery, KHÔNG gác custody (registry ⊥ custody). Đóng quỹ thật = release/governance ở custody. v1.x custody đọc entry nếu cần Pause thật (G7). |

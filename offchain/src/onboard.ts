@@ -19,7 +19,7 @@
 
 import { normHex } from "./encoding.js";
 import type { PlatformConfig, RegistryScripts } from "./types.js";
-import type { CustodyDatum, LedgerEntry, PlanSeedFn, SeedPlanLike } from "./treasuryShapes.js";
+import type { CustodyGenesisDatum, LedgerEntry, PlanSeedFn, SeedPlanLike } from "./treasuryShapes.js";
 import {
   isScriptHash28, planRegister, type CustodyRef, type TimeBucketWindow, type RegisterPlan,
   type GovernanceProof,
@@ -52,7 +52,13 @@ export interface OnboardParams {
    * nhầm cổng đồng thuận vào kho là dựng một kho không bao giờ chi được.
    */
   custodyPointerPolicy: string;
-  /** seed_policy = policy id của custody_seed đã apply genesis_ref. */
+  /**
+   * Policy LAMP của mạng đang dùng — vào trường 0 của datum kho (`CustodyDatum.lamp_policy`).
+   * Kho nhận LAMP theo trường này dù `accepted_assets` không kê. Bất biến sau khi kho lên chuỗi,
+   * nên không có giá trị mặc định.
+   */
+  lampPolicy: string;
+  /** seed_policy = policy id của script `custody` đã apply đủ tham số (trùng `custodyHash`). */
   seedPolicy: string;
   /** ô thời gian đăng ký (vào trường `created_epoch`) ≥ 0. */
   createdEpoch: bigint;
@@ -131,12 +137,29 @@ export function onboardPlatform(params: OnboardParams): OnboardPlan {
       + "dùng chung một giá trị là khai nhầm một trong hai",
     );
   }
-  // Bốn hash khác bên gọi cầm sẵn trên tay; cái nào cũng không phải policy NFT con trỏ quản trị.
+  const lampPolicy = normHex(params.lampPolicy);
+  if (!isScriptHash28(lampPolicy)) {
+    throw new Error(
+      `ONBOARD-LAMP: lampPolicy (${lampPolicy || "(rỗng)"}) không phải policy id 28 byte hex`,
+    );
+  }
+  // Danh sách khoang: kho ép khác rỗng và tăng nghiêm ngặt, không nhánh nào sửa được về sau.
+  // Sắp thứ tự hộ bên gọi thì vô hại; trùng id thì không, vì đó là hai khoang khai chung một số.
+  const buckets = config.buckets.map((b) => b.id).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  if (buckets.length === 0) {
+    throw new Error("ONBOARD-BUCKETS: config.buckets rỗng — kho không có khoang nào để ghi sổ");
+  }
+  const repeated = buckets.find((id, i) => i > 0 && id === buckets[i - 1]);
+  if (repeated !== undefined) {
+    throw new Error(`ONBOARD-BUCKETS: hai khoang cùng id ${repeated} trong config.buckets`);
+  }
+  // Các hash khác bên gọi cầm sẵn trên tay; cái nào cũng không phải policy NFT con trỏ quản trị.
   const otherHashes: [string, string][] = [
     ["custodyHash", params.custodyHash],
     ["seedPolicy", params.seedPolicy],
     ["scripts.registryHash", scripts.registryHash],
     ["scripts.beaconPolicy", scripts.beaconPolicy],
+    ["lampPolicy", lampPolicy],
   ];
   // app_signer dạng Script cũng là một script hash đã có nghĩa khác. Dạng khoá thì không so:
   // key hash và policy id là hai không gian, trùng byte không nói lên điều gì.
@@ -153,7 +176,8 @@ export function onboardPlatform(params: OnboardParams): OnboardPlan {
   }
 
   // ── BƯỚC 1: dựng kho ──────────────────────────────────────────────────────
-  const custodyDatumIn: CustodyDatum = {
+  const custodyDatumIn: CustodyGenesisDatum = {
+    lamp_policy:     lampPolicy,
     instance_id:     config.instanceId,
     accepted_assets: config.acceptedAssets,
     ledger:          params.genesisLedger ?? [],
@@ -161,6 +185,9 @@ export function onboardPlatform(params: OnboardParams): OnboardPlan {
     governance_ref:  pointerPolicy,
     epoch:           createdEpoch,
     consumed_proposals: [],
+    buckets,
+    spend_policy:    null,
+    stake:           null,
   };
   const seed = params.planSeed(custodyDatumIn, seedPolicy, config.reservedMinAda);
 

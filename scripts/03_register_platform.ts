@@ -286,6 +286,8 @@ async function main(): Promise<void> {
         scripts,
         // Bắt buộc ở đường này; thiếu hoặc trùng governance_ref thì hàm ném ONBOARD-POINTER.
         custodyPointerPolicy: CUSTODY_POINTER_POLICY_ENV,
+        // Trường 0 của datum kho. Giá trị mẫu chỉ tới được đây ở chế độ KHÔ (xem policyLiveParams).
+        lampPolicy: lamp.value,
         custodyHash: custody.value,
         seedPolicy: seed.value,
         createdEpoch, timeBucketWindow,

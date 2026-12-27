@@ -52,7 +52,7 @@ pub fn is_at_script(addr: Address, script_hash: ByteArray) -> Bool {
 /// `scripts/02_*`/`03_*` "thật sự dùng". SAI, và sai theo chiều đắt: nó làm cái giá dưới
 /// đây trông như đang trả cho một bên hưởng lợi trong kho.
 ///   command grep -rn "utxosAt("     offchain/src scripts/*.ts tests/  → 3 dòng, CẢ BA là chú thích
-///   command grep -rn "utxosByOutRef" scripts/*.ts                     → 03_register_platform.ts:228,341,354
+///   command grep -rn "utxosByOutRef" scripts/*.ts                     → chỉ ở 03_register_platform.ts
 /// Kho này KHÔNG có call site `utxosAt` nào. `scripts/config.ts:126` chỉ DỰNG địa chỉ,
 /// không ĐỌC theo nó. Bên hưởng lợi thật là bên tích hợp NGOÀI kho — SDK riêng, dịch vụ
 /// định tuyến phí, bảng theo dõi. Vẫn đáng đóng, nhưng phải biết đang trả cho ai.
@@ -231,7 +231,7 @@ pub fn current_time_bucket(tx: Transaction) -> Int {
 /// Nếu `governance_ref` có một nhánh ai cũng chạy được (vd withdraw-0 không điều kiện),
 /// thì "đồng thuận quản trị" là thủ tục rỗng.
 ///
-/// ⚠ GIẢ ĐỊNH LOAD-BEARING (v1 triển khai): `Specs/CONTRACT.md:129-131, 284-286` đặt
+/// ⚠ GIẢ ĐỊNH LOAD-BEARING (v1 triển khai): `Specs/CONTRACT.md` ▸ "committee bootstrap" đặt
 /// `registry_authority` và `governance_ref` là CÙNG một committee bootstrap ⇒ "hai bên
 /// đồng thuận" trong v1 THỰC CHẤT LÀ MỘT BÊN. Đây là cấu hình triển khai, không vá được
 /// bằng mã. Rào hai bên chỉ có nghĩa thật khi platform vận hành `governance_ref` riêng.

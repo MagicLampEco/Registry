@@ -30,7 +30,7 @@ Hồ sơ còn cần policy của token ghi vào `accepted_assets`. Thiếu biế
 
 | Biến | Cần cho |
 |---|---|
-| `LAMP_POLICY_ID`  | mọi hồ sơ |
+| `LAMP_POLICY_ID`  | mọi hồ sơ; cũng ghi vào `lamp_policy` của datum kho khi chạy cả bước seed |
 | `MAGIC_POLICY_ID` | `phoenixkey` |
 
 `REGISTRY_AUTHORITY` được đặt ở bước `deploy-registry` và ghi vào `registry.json`. Bước đăng ký

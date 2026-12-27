@@ -5,7 +5,7 @@ import { describe, it, expect } from "vitest";
 import {
   discoverPlatforms, scanRegistry, filterByStatus, findPlatform, platformNftPresent,
   findDuplicatePlatformIds, verifyEntryAgainstCustody, safeToRouteFees,
-  type QueryUtxo,
+  compareEntryWithCustodyDatum, type ComparableCustodyDatum, type QueryUtxo,
 } from "../offchain/src/registryQuery.js";
 import { planRegister } from "../offchain/src/registrationBuilder.js";
 import { platformEntryToCbor } from "../offchain/src/registryDatum.js";
@@ -276,7 +276,7 @@ describe("safeToRouteFees — gộp bốn van thành một lượt kiểm", () =
 
   it("sạch cả bốn van + Active + kho khớp → ok", () => {
     const found = discoverPlatforms(
-      [{ ...entryUtxo(mkEntry("PhoenixKey")), scriptHash: REGISTRY_HASH }],
+      [{ ...entryUtxo(mkEntry("PhoenixKey")), scriptHash: REGISTRY_HASH, stakeCredential: null }],
       BEACON, { registryScriptHash: REGISTRY_HASH },
     );
     expect(safeToRouteFees(found[0]!, okCustody)).toEqual({ ok: true, reasons: [] });
@@ -284,8 +284,8 @@ describe("safeToRouteFees — gộp bốn van thành một lượt kiểm", () =
 
   it("trùng id → chặn, nêu lý do", () => {
     const utxos = [
-      { ...entryUtxo(mkEntry("PhoenixKey")), scriptHash: REGISTRY_HASH },
-      { ...entryUtxo(mkEntry("PhoenixKey", "Active")), scriptHash: REGISTRY_HASH, outputIndex: 1 },
+      { ...entryUtxo(mkEntry("PhoenixKey")), scriptHash: REGISTRY_HASH, stakeCredential: null },
+      { ...entryUtxo(mkEntry("PhoenixKey", "Active")), scriptHash: REGISTRY_HASH, stakeCredential: null, outputIndex: 1 },
     ];
     const found = discoverPlatforms(utxos, BEACON, { registryScriptHash: REGISTRY_HASH });
     const r = safeToRouteFees(found[0]!, okCustody);
@@ -295,7 +295,7 @@ describe("safeToRouteFees — gộp bốn van thành một lượt kiểm", () =
 
   it("status Paused → chặn khi đòi Active; bỏ đòi hỏi thì qua", () => {
     const found = discoverPlatforms(
-      [{ ...entryUtxo(mkEntry("PhoenixKey", "Paused")), scriptHash: REGISTRY_HASH }],
+      [{ ...entryUtxo(mkEntry("PhoenixKey", "Paused")), scriptHash: REGISTRY_HASH, stakeCredential: null }],
       BEACON, { registryScriptHash: REGISTRY_HASH },
     );
     expect(safeToRouteFees(found[0]!, okCustody).ok).toBe(false);
@@ -304,11 +304,124 @@ describe("safeToRouteFees — gộp bốn van thành một lượt kiểm", () =
 
   it("kho sai → chặn, nêu van #1", () => {
     const found = discoverPlatforms(
-      [{ ...entryUtxo(mkEntry("PhoenixKey")), scriptHash: REGISTRY_HASH }],
+      [{ ...entryUtxo(mkEntry("PhoenixKey")), scriptHash: REGISTRY_HASH, stakeCredential: null }],
       BEACON, { registryScriptHash: REGISTRY_HASH },
     );
     const r = safeToRouteFees(found[0]!, { assets: { lovelace: 2_000_000n }, scriptHash: CUSTODY_HASH });
     expect(r.ok).toBe(false);
     expect(r.reasons.some((x) => /van #1/.test(x))).toBe(true);
+  });
+
+  // Cờ vắng mặt = van chưa chạy. Bản trước đọc nó thành "đã qua" và trả ok:true.
+  it("không cấp registryScriptHash → chặn, nêu van #3 và #4 chưa đo", () => {
+    const found = discoverPlatforms(
+      [{ ...entryUtxo(mkEntry("PhoenixKey")), scriptHash: REGISTRY_HASH, stakeCredential: null }], BEACON,
+    );
+    const r = safeToRouteFees(found[0]!, okCustody);
+    expect(r.ok).toBe(false);
+    expect(r.reasons).toHaveLength(1);
+    expect(r.reasons[0]).toMatch(/CHƯA ĐO van #3 và #4/);
+  });
+
+  it("không cấp stakeCredential → chặn, nêu van #4 chưa đo", () => {
+    const found = discoverPlatforms(
+      [{ ...entryUtxo(mkEntry("PhoenixKey")), scriptHash: REGISTRY_HASH }],
+      BEACON, { registryScriptHash: REGISTRY_HASH },
+    );
+    const r = safeToRouteFees(found[0]!, okCustody);
+    expect(r.ok).toBe(false);
+    expect(r.reasons).toHaveLength(1);
+    expect(r.reasons[0]).toMatch(/CHƯA ĐO van #4/);
+  });
+
+  it("hồ sơ ở biến thể stake hoặc ở script lạ → chặn, chỉ nêu đúng van đó", () => {
+    const at = (u: Partial<QueryUtxo>) => safeToRouteFees(discoverPlatforms(
+      [{ ...entryUtxo(mkEntry("PhoenixKey")), ...u }], BEACON, { registryScriptHash: REGISTRY_HASH },
+    )[0]!, okCustody).reasons;
+    const staked = at({ scriptHash: REGISTRY_HASH, stakeCredential: "ee".repeat(28) });
+    expect(staked).toHaveLength(1);
+    expect(staked[0]).toMatch(/BIẾN THỂ STAKE/);
+    const foreign = at({ scriptHash: "de".repeat(28), stakeCredential: null });
+    expect(foreign).toHaveLength(1);
+    expect(foreign[0]).toMatch(/van #3/);
+  });
+});
+
+describe("compareEntryWithCustodyDatum — hồ sơ là bản sao, kho là chuẩn (PK7)", () => {
+  const LAMP = "1a".repeat(28);
+  const LAMP_NAME = asciiToHex("LAMP");
+  const MAGIC = { policy: "2b".repeat(28), name: asciiToHex("MAGIC") };
+  const ADA = { policy: "", name: "" };
+  const entry: PlatformEntry = { ...mkEntry("PhoenixKey"), accepted_assets: [ADA, MAGIC] };
+  const utxo: QueryUtxo = {
+    assets: { lovelace: 2_000_000n, [SEED_POLICY + entry.instance_id]: 1n },
+    scriptHash: CUSTODY_HASH,
+    datum: "d87980",
+  };
+  const datum: ComparableCustodyDatum = {
+    lamp_policy: LAMP, instance_id: entry.instance_id, accepted_assets: [ADA, MAGIC], cut_bps: 300n,
+  };
+  const compare = (
+    e: Partial<PlatformEntry>, d: Partial<ComparableCustodyDatum>, opts?: { lampAssetName?: string },
+  ) => compareEntryWithCustodyDatum({ ...entry, ...e }, utxo, () => ({ ...datum, ...d }), opts);
+
+  it("khớp, kể cả khi khác thứ tự và khác hoa thường → ok, trả giá trị của kho", () => {
+    const accepted = [{ policy: MAGIC.policy.toUpperCase(), name: MAGIC.name.toUpperCase() }, ADA];
+    const r = compare({}, { accepted_assets: accepted });
+    expect(r.reasons).toEqual([]);
+    expect(r.ok).toBe(true);
+    expect(r.custody!.cut_bps).toBe(300n);
+  });
+
+  it("giải mã đúng datum của UTxO kho đã đối soát", () => {
+    const seen: string[] = [];
+    compareEntryWithCustodyDatum(entry, utxo, (cbor) => { seen.push(cbor); return datum; });
+    expect(seen).toEqual(["d87980"]);
+  });
+
+  it("lệch cut_bps và lệch hai chiều ở accepted_assets → nêu đủ cả ba", () => {
+    const other = { policy: "3c".repeat(28), name: "" };
+    const r = compare({}, { cut_bps: 500n, accepted_assets: [ADA, other] });
+    expect(r.ok).toBe(false);
+    expect(r.reasons).toHaveLength(3);
+    expect(r.reasons[0]).toMatch(/hồ sơ 300, kho 500/);
+    expect(r.reasons[1]).toMatch(/2b2b.*kho KHÔNG nhận/);
+    expect(r.reasons[2]).toMatch(/3c3c.*hồ sơ không kê/);
+    expect(r.custody!.cut_bps).toBe(500n);
+  });
+
+  it("hồ sơ kê LAMP, kho không kê: đúng token thì khớp, thiếu tên hoặc sai tên thì không", () => {
+    const withLamp = { accepted_assets: [ADA, MAGIC, { policy: LAMP, name: LAMP_NAME }] };
+    expect(compare(withLamp, {}, { lampAssetName: LAMP_NAME }).ok).toBe(true);
+    const unnamed = compare(withLamp, {});
+    expect(unnamed.ok).toBe(false);
+    expect(unnamed.reasons[0]).toMatch(/chưa đo được/);
+    const wrong = compare(withLamp, {}, { lampAssetName: asciiToHex("OTHER") });
+    expect(wrong.ok).toBe(false);
+    expect(wrong.reasons[0]).toMatch(/kho KHÔNG nhận/);
+  });
+
+  it("sai kho → từ chối và KHÔNG gọi bộ giải mã", () => {
+    let called = false;
+    const r = compareEntryWithCustodyDatum(
+      entry, { ...utxo, scriptHash: "de".repeat(28) }, () => { called = true; return datum; },
+    );
+    expect(r.ok).toBe(false);
+    expect(r.custody).toBeUndefined();
+    expect(called).toBe(false);
+  });
+
+  it("thiếu datum, giải mã hỏng, instance_id lệch → từ chối, không trả giá trị kho", () => {
+    const { datum: _omitted, ...bare } = utxo;
+    const missing = compareEntryWithCustodyDatum(entry, bare, () => datum);
+    const broken = compareEntryWithCustodyDatum(entry, utxo, () => { throw new Error("TDATUM-1"); });
+    const swapped = compare({}, { instance_id: asciiToHex("khac") });
+    for (const [r, reason] of [
+      [missing, /datum trống/], [broken, /TDATUM-1/], [swapped, /instance_id/],
+    ] as const) {
+      expect(r.ok).toBe(false);
+      expect(r.reasons[0]).toMatch(reason);
+      expect(r.custody).toBeUndefined();
+    }
   });
 });

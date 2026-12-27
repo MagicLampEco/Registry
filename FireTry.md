@@ -27,16 +27,18 @@ Cần `aiken` v1.1.21, Node 24, một ví Preprod có tADA (một lượt `--sub
 cổng API chuỗi (Koios hoặc cổng khuôn Blockfrost). Chép `scripts/.env.example` thành `.env` ở gốc kho, điền `NETWORK=Preprod`,
 ba biến `CHAIN_API_*` và `WALLET_SEED`. Chỉ dùng ví thử.
 
+Mỗi lệnh dưới đây chạy từ gốc kho:
+
 ```bash
-cd onchain && aiken build
+(cd onchain && aiken build)
 ```
 
 ```bash
-cd scripts && npm install
+(cd scripts && npm install)
 ```
 
 ```bash
-npm run e2e-preprod -- --submit
+(cd scripts && npm run e2e-preprod -- --submit)
 ```
 
 Lệnh cuối dựng hai sổ, đăng ký, sửa, di trú rồi đóng hồ sơ bằng giao dịch thật, và dựng các giao dịch
@@ -46,10 +48,10 @@ không ký, không gửi. Chi tiết từng bước ở [`scripts/README.md`](sc
 
 Muốn thử một đòn mới: thêm một bước `probe` vào `scripts/04_e2e_preprod.ts` cạnh các bước `A-*`.
 
-Bài kiểm của đúng bản mã bạn đang cầm:
+Bài kiểm của đúng bản mã bạn đang cầm, cũng chạy từ gốc kho:
 
 ```bash
-cd onchain && aiken check
+(cd onchain && aiken check)
 ```
 
 ```bash

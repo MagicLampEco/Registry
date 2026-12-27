@@ -99,6 +99,7 @@ export function exampleConfig(opts: {
     cutBps: 500n,
     // governance_ref của HỒ SƠ: script hash cổng đồng thuận. Trống → placeholder dev (KHÔNG cho mainnet).
     // Con trỏ quản trị của KHO là giá trị khác: truyền `custodyPointerPolicy` vào onboardPlatform.
+    // Policy LAMP cũng vào datum kho: truyền `lampPolicy`.
     governanceRef: opts.governanceRef ?? padHash28(asciiToHex("example-committee")),
     // Lời khai nền — bit 0 PhoenixKey · 1 MAGIC · 2 LampNet · 3 VeData.
     // Để `0n` trong ví dụ CÓ CHỦ Ý: đây là lời khai của chính đội sở hữu, không ai khai hộ

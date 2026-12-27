@@ -8,8 +8,8 @@
 // Ba kiểu dưới đây là hình dạng ĐỌC ĐƯỢC từ Treasury:
 //   - LedgerEntry / CustodyDatum : datum kho, để dựng đầu vào cho hàm seed được tiêm.
 //   - CollectItem                : một dòng thu phí, đầu ra của collectAdapter.
-// Cột mốc đối chiếu: LAMP/Treasury/offchain/src/types.ts
-// (LedgerEntry dòng 8-13, CustodyDatum dòng 23-33, CollectItem dòng 37-43 — đo lại 2026-09-02).
+// Cột mốc đối chiếu: `LedgerEntry`, `ConsumedProposal`, `CustodyDatum`, `CollectItem` @
+// LAMP/Treasury/offchain/src/types.ts, đọc ở LAMP `79e25135` ngày 2026-12-27.
 // Treasury đổi hình dạng mà không báo ⇒ đối soát lại file trên, KHÔNG đoán.
 
 import type { AssetKey } from "./types.js";
@@ -22,15 +22,41 @@ export interface LedgerEntry {
   amount    : bigint;
 }
 
-/** Datum kho (Treasury custody). Registry chỉ ĐỌC/dựng, không tự ép bất biến của kho. */
+/** Một proposal đã chi, kèm hạn dùng của dấu chống chi lại. */
+export interface ConsumedProposal {
+  proposal_id  : string;   // hex
+  expire_epoch : bigint;
+}
+
+/**
+ * Datum kho (Treasury custody), 11 trường. Registry chỉ ĐỌC/dựng, không tự ép bất biến của kho.
+ *
+ * `spend_policy` và `stake` để kiểu mờ (`object | null`): Registry không đọc bên trong hai trường
+ * này, chỉ cần biết chúng có mặt. Đầu vào của bước seed siết cả hai về `null`, xem
+ * `CustodyGenesisDatum`.
+ */
 export interface CustodyDatum {
+  lamp_policy        : string;   // hex 28 byte; LAMP được kho nhận dù không kê ở accepted_assets
   instance_id        : string;
   accepted_assets    : AssetKey[];
   ledger             : LedgerEntry[];
   cut_bps            : bigint;
   governance_ref     : string;
   epoch              : bigint;
-  consumed_proposals : string[];
+  consumed_proposals : ConsumedProposal[];
+  buckets            : bigint[];        // khoang `Collect` được ghi vào, tăng nghiêm ngặt
+  spend_policy       : object | null;   // cấu hình két Eco; null = kho thường
+  stake              : object | null;   // phần stake của địa chỉ kho; null = địa chỉ enterprise
+}
+
+/**
+ * Datum kho mà `onboardPlatform` dựng để đưa vào `planSeed`: kho thường ở địa chỉ enterprise.
+ * Két Eco và kho có phần stake không dựng qua đường này; dựng kho bằng SDK Treasury rồi gọi
+ * thẳng `planRegister`.
+ */
+export interface CustodyGenesisDatum extends CustodyDatum {
+  spend_policy : null;
+  stake        : null;
 }
 
 /** Một micro-collect (đã định giá ở app — Treasury KHÔNG định giá). */
@@ -60,7 +86,7 @@ export interface SeedPlanLike {
  * typecheck hay chạy test.
  */
 export type PlanSeedFn = (
-  datumIn: CustodyDatum, seedPolicy: string, reservedMinAda: bigint,
+  datumIn: CustodyGenesisDatum, seedPolicy: string, reservedMinAda: bigint,
 ) => SeedPlanLike;
 
 /** Hình dạng tối thiểu tham số của hàm dựng tx Collect được tiêm (chỉ phần Registry chạm). */

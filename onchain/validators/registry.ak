@@ -13,7 +13,7 @@
 // `pure_revive && governance_consented(entry_in.governance_ref)`; trong ô tự dựng thì
 // `governance_ref` CŨNG do kẻ dựng khai ⇒ spend `Paused → Active` với
 // `extra_signatories: []` là ĐI QUA. Xem khối đính chính đầy đủ ở
-// `lib/magiclamp/registry/platform.ak:19`.
+// `lib/magiclamp/registry/platform.ak ▸ đầu tệp`.
 //
 // ÉP (chung cả ba nhánh):
 //   S-GOVSELF `entry_in.governance_ref != own_hash`. LỖ ĐÃ CHẶN: `governance_consented`
@@ -67,7 +67,7 @@
 //                luôn ⇒ gỡ niêm yết vĩnh viễn bằng một chữ ký. PoC đã dựng, validator
 //                NHẬN tx đó trước bản vá. Hai ca kia là cửa TỰ KHOÁ (minting policy không
 //                có nhánh spend ⇒ đồng thuận hằng False). Lý lẽ + phân biệt với chốt
-//                "KHÔNG vá bằng mã" ở util.ak:215 — xem `platform.governance_ref_distinct`.
+//                "KHÔNG vá bằng mã" ở util.ak ▸ governance_consented — xem `platform.governance_ref_distinct`.
 //              · CAP `len(accepted_assets) ≤ platform.max_accepted_assets` (=32). Số đo và
 //                vì sao 32 ở platform.ak.
 //   U-GOVSELF-OUT `entry_out.governance_ref != own_hash`. ĐÂY LÀ NỬA CÒN LẠI của

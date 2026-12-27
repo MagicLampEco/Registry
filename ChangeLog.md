@@ -11,6 +11,20 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
 
 ---
 
+## 2026-12-27 — SDK so hồ sơ với datum kho; datum kho đủ 11 trường; van chưa đo thì từ chối
+
+- **Đổi gì.**
+  - Thêm `compareEntryWithCustodyDatum`: so `cut_bps` và `accepted_assets` của hồ sơ với datum kho, sau khi `verifyEntryAgainstCustody` đạt. Bộ giải mã datum tiêm từ Treasury SDK.
+  - `onboardPlatform` dựng datum kho đủ 11 trường của Treasury (`MagicLampEco/LAMP@79e25135`). Thêm tham số bắt buộc `lampPolicy`, mã lỗi `ONBOARD-LAMP` và `ONBOARD-BUCKETS`. `ONBOARD-POINTER` chặn thêm con trỏ kho trùng `lampPolicy`.
+  - `safeToRouteFees` trả `ok: false` khi van script lạ hoặc van biến thể stake chưa được đo.
+  - Neo `tệp:dòng` nội bộ trong đặc tả và chú thích mã đổi sang tên hàm hoặc mã ràng buộc.
+- **Vì sao.** `planSeed` của Treasury ném `SEED-007` với datum thiếu `lamp_policy`, nên đường đăng ký kèm seed không dựng được kho. `safeToRouteFees` coi cờ vắng mặt là đã qua: bên gọi quên `registryScriptHash` vẫn nhận `ok: true` với ô ở script lạ.
+- **Cái gì gãy.**
+  - Lời gọi `onboardPlatform` không có `lampPolicy` không qua được typecheck và ném `ONBOARD-LAMP`.
+  - Kiểu `CustodyDatum` có thêm bốn trường, `consumed_proposals` đổi kiểu phần tử; `PlanSeedFn` nhận `CustodyGenesisDatum`.
+  - Bên gọi `safeToRouteFees` phải quét bằng `discoverPlatforms` có `registryScriptHash`, với UTxO mang đủ `scriptHash` và `stakeCredential`.
+  - Validator không đổi hành vi, chỉ đổi chú thích.
+
 ## 2026-12-26 — `ONBOARD-POINTER` chặn con trỏ kho trùng `app_signer` dạng Script
 
 - **Đổi gì.** `onboardPlatform` ném `ONBOARD-POINTER` khi `custodyPointerPolicy` bằng hash của `config.appSigner` dạng `Script`. Dạng `VerificationKey` trùng byte thì không ném. Thêm `FireTry.md`: hướng dẫn dựng bản thử trên Preprod cho người ngoài.

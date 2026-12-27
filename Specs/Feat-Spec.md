@@ -188,10 +188,11 @@ một UTxO mới mang beacon → quét lần sau là thấy, không phải cập
 
 ### 3.3 Đối soát entry với custody (entry là chỉ-mục, custody là chuẩn)
 
-Entry niêm yết `(cut_bps, accepted_assets, governance_ref)` là **bản sao đọc nhanh**. Khi cần con số
+Entry niêm yết `(cut_bps, accepted_assets)` là **bản sao đọc nhanh**. Khi cần con số
 **ràng buộc** (vd verify cut thực một platform đang dùng), SDK đọc lại **custody datum** (nguồn chân lý
 — CONTRACT §2 ghi chú, PK7). Nếu lệch (DAO đổi custody nhưng chưa cập nhật entry), custody thắng; SDK
-nên gợi ý update entry cho khớp.
+nên gợi ý update entry cho khớp. Hàm: `compareEntryWithCustodyDatum`. `governance_ref` không nằm trong phép
+so: trường cùng tên ở kho giữ policy NFT con trỏ, nghĩa khác.
 
 ### 3.4 Tin discover TỚI ĐÂU — bắt buộc đối soát custody trước khi route phí (audit)
 
@@ -278,7 +279,7 @@ ký + ký register/update + đảm bảo `platform_id` duy nhất. KHÔNG độn
 Bất kỳ ai cần biết "hệ sinh thái này có platform nào" — quét beacon policy ra danh sách. Không cần quyền,
 không cần ai vận hành danh bạ. **Nếu định route phí** (không chỉ liệt kê): phải qua bốn van §3.4 — đối
 soát custody thật (`verifyEntryAgainstCustody`), kiểm trùng id (`duplicate`), cảnh báo script lạ
-(`foreignScript`). Discover một mình KHÔNG đủ tin để gửi tiền.
+(`foreignScript`), cảnh báo biến thể stake (`stakedVariant`). `safeToRouteFees` gộp cả bốn. Discover một mình KHÔNG đủ tin để gửi tiền.
 
 ### 5.4 User story
 
