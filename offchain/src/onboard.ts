@@ -220,10 +220,17 @@ export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGen
       `ONBOARD-BUCKETS: khoang id ${reserved} là khoang Treasury dành riêng, platform không khai được`,
     );
   }
+  // Kho không ép điều này lúc gieo, nên khai nhầm khoang sẽ lên chuỗi trót lọt.
+  const undeclared = ledger.find((l) => !buckets.includes(l.bucket_id));
+  if (undeclared !== undefined) {
+    throw new Error(
+      `ONBOARD-LEDGER: genesisLedger ghi vào khoang ${undeclared.bucket_id} không có trong config.buckets`,
+    );
+  }
 
   return {
     lamp_policy:     lampPolicy,
-    instance_id:     config.instanceId,
+    instance_id:     normHex(config.instanceId),
     accepted_assets: acceptedAssets,
     ledger,
     cut_bps:         config.cutBps,

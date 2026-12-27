@@ -21,12 +21,14 @@ function assetKey(policy: string, name: string): string {
 export const fakePlanSeed: PlanSeedFn = (datumIn, seedPolicy, reservedMinAda) => {
   if (reservedMinAda < 0n) throw new Error("FAKE-SEED-002: reserved_min_ada < 0");
 
-  // Sổ canonical tối giản: bỏ dòng 0, sắp theo khoá; genesis chưa chi proposal nào.
+  // Sổ canonical tối giản: bỏ dòng 0, sắp theo khoá; genesis chưa chi proposal nào. Khoang so theo
+  // SỐ như `sortLedger` của Treasury: so theo chuỗi thì khoang 10 đứng trước khoang 2.
   const ledger = [...datumIn.ledger]
     .filter((l) => l.amount !== 0n)
     .sort((a, b) => {
-      const ka = `${a.bucket_id}|${a.policy}|${a.name}`;
-      const kb = `${b.bucket_id}|${b.policy}|${b.name}`;
+      if (a.bucket_id !== b.bucket_id) return a.bucket_id < b.bucket_id ? -1 : 1;
+      const ka = `${a.policy}|${a.name}`;
+      const kb = `${b.policy}|${b.name}`;
       return ka < kb ? -1 : ka > kb ? 1 : 0;
     });
   for (const l of ledger) {

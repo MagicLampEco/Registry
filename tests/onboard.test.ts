@@ -147,16 +147,19 @@ describe("onboardPlatform — 2 bước", () => {
   });
 
   it("datum để băm trùng datum kho gieo, kể cả khi sổ genesis chưa sắp và có dòng 0", () => {
+    // Khoang 2 và 10: sắp theo chuỗi ra [10, 2], kho từ chối. Phải sắp theo số.
     const args = {
       ...onboardArgs(cfg),
+      config: { ...cfg, buckets: [0n, 1n, 2n, 10n].map((id) => ({ id, label: `b${id}` })) },
       genesisLedger: [
+        { bucket_id: 10n, policy: "", name: "", amount: 7n },
         { bucket_id: 2n, policy: "", name: "", amount: 5n },
         { bucket_id: 1n, policy: "", name: "", amount: 0n },
         { bucket_id: 0n, policy: "", name: "", amount: 3n },
       ],
     };
     const toHash = custodyGenesisDatumFor(args);
-    expect(toHash.ledger.map((l) => l.bucket_id)).toEqual([0n, 2n]);
+    expect(toHash.ledger.map((l) => l.bucket_id)).toEqual([0n, 2n, 10n]);
     expect(onboardPlatform(args).seed.datum).toEqual(toHash);
   });
 
@@ -164,6 +167,13 @@ describe("onboardPlatform — 2 bước", () => {
     const acceptedAssets = [ADA, { policy: LAMP_POLICY.toUpperCase(), name: TLAMP_NAME.toUpperCase() }];
     const datum = custodyGenesisDatumFor({ ...onboardArgs(cfg), config: { ...cfg, acceptedAssets } });
     expect(datum.accepted_assets).toEqual([ADA, { policy: LAMP_POLICY, name: TLAMP_NAME }]);
+  });
+
+  it("datum để băm ghi instance_id bằng hex trần chữ thường, trùng hồ sơ", () => {
+    const config = { ...cfg, instanceId: `0x${cfg.instanceId.toUpperCase()}` };
+    const plan = onboardPlatform({ ...onboardArgs(cfg), config });
+    expect(plan.seed.datum.instance_id).toBe(cfg.instanceId.toLowerCase());
+    expect(plan.register.entry.instance_id).toBe(plan.seed.datum.instance_id);
   });
 
   it("lampNameFor: Mainnet một tên, hai testnet một tên, mạng lạ thì ném", () => {
@@ -222,6 +232,9 @@ describe("onboardPlatform — 2 bước", () => {
       `sổ genesis ghi vào khoang dành riêng ${bucket_id}`, /ONBOARD-LEDGER: .*dành riêng/,
       { genesisLedger: [{ bucket_id, policy: "", name: "", amount: 1n }] },
     ] as [string, RegExp, object]),
+    ["sổ genesis ghi vào khoang không khai", /ONBOARD-LEDGER: .*khoang 999 /, {
+      genesisLedger: [{ bucket_id: 999n, policy: "", name: "", amount: 1n }],
+    }],
     ["sổ genesis có ADA mà hồ sơ không kê ADA", /ONBOARD-LEDGER: .*không kê ADA/, {
       config: { ...cfg, acceptedAssets: [{ policy: LAMP_POLICY, name: TLAMP_NAME }] },
       genesisLedger: [{ bucket_id: 0n, policy: "", name: "", amount: 1n }],

@@ -141,7 +141,7 @@ rỗng, trùng id hoặc dùng khoang Treasury dành riêng thì ném `ONBOARD-B
 dưới policy khác `lampPolicy`, hoặc kê đúng policy mà sai tên, thì cũng ném `ONBOARD-LAMP`. Tên token LAMP khác
 nhau theo mạng, lấy bằng `lampNameFor(network)`. Token của bên khác trùng tên LAMP
 cũng bị chặn, có chủ ý. `acceptedAssets` rỗng ném `ONBOARD-ASSETS`; `genesisLedger` có dòng không phải ADA,
-dòng âm, hai dòng cùng khoang, dòng ở khoang Treasury dành riêng, hoặc có dòng ADA mà `acceptedAssets`
+dòng âm, hai dòng cùng khoang, dòng ở khoang Treasury dành riêng hoặc khoang không khai trong `buckets`, hoặc có dòng ADA mà `acceptedAssets`
 không kê ADA thì ném `ONBOARD-LEDGER`. Datum kho luôn có `epoch = 0`, không lấy `createdEpoch`:
 kho đếm cửa sổ từ gốc riêng của mạng, không từ mốc Unix. Hai con trỏ quản trị trùng nhau thì hàm
 ném `ONBOARD-POINTER` trước khi gọi `planSeed`. `config.registryAuthority` phải trùng

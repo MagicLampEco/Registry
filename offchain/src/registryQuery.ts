@@ -47,8 +47,8 @@ export interface QueryUtxo {
   /** script hash của payment credential địa chỉ UTxO (hex 28-byte). Tuỳ chọn — cấp để đối
    *  soát van #3 và để `verifyEntryAgainstCustody` so với entry.custody_hash. */
   scriptHash?: string;
-  /** phần STAKE của địa chỉ UTxO. `null`/`undefined` = địa chỉ enterprise (không phần stake);
-   *  chuỗi = có phần stake. Tuỳ chọn — cấp để đối soát van #4.
+  /** phần STAKE của địa chỉ UTxO. `null` = đã đo, địa chỉ enterprise (không phần stake); chuỗi
+   *  khác rỗng = có phần stake; `undefined` hoặc chuỗi rỗng = chưa đo. Cấp để đối soát van #4.
    *
    *  ⚠ `undefined` ở đây nghĩa là "bên gọi KHÔNG cấp", không phải "đã đo và không có". Van #4
    *  vì thế chỉ chạy khi bên gọi cấp `registryScriptHash`, và nó đọc `undefined` là chưa đo —
