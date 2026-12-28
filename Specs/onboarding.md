@@ -200,15 +200,18 @@ if (!route.ok) { /* KHÔNG route phí; route.reasons nêu van nào chặn */ }
 
 // Hồ sơ chỉ là bản sao: đọc cut_bps và accepted_assets thật từ datum kho.
 const cmp = compareEntryWithCustodyDatum(p.entry, custodyUtxo, custodyDatumFromCbor, {
+  lampPolicy,                          // policy LAMP của mạng, từ cấu hình; KHÔNG đọc từ hồ sơ hay kho
   lampAssetName: lampNameFor(network),
 });
-if (!cmp.ok) { /* lệch: dùng cmp.custody, báo platform cập nhật hồ sơ */ }
+if (!cmp.ok && !cmp.custody) { /* không tin được kho, hoặc chưa đo: KHÔNG route phí */ }
+else if (!cmp.ok) { /* hồ sơ lệch kho: dùng cmp.custody, báo platform cập nhật hồ sơ */ }
 ```
 
 `safeToRouteFees` gộp bốn van: đối soát kho (NFT authenticity `(seed_policy, instance_id)` đúng 1 ở
 `Script(custody_hash)`), trùng `platform_id`, ô nằm ngoài registry thật, ô ở biến thể địa chỉ có stake.
-`custodyDatumFromCbor` lấy từ Treasury SDK. Luôn truyền `lampAssetName`: hồ sơ hoặc kho có kê LAMP
-mà thiếu tên thì hàm báo "chưa đo được" và trả `ok: false`, vì datum kho chỉ giữ policy LAMP, không giữ tên token.
+`custodyDatumFromCbor` lấy từ Treasury SDK. Luôn truyền cả hai tham số cuối. Thiếu `lampPolicy`,
+hoặc kho khai `lamp_policy` khác, thì hàm trả `ok: false` và không trả `custody`. Thiếu `lampAssetName` thì hàm trả
+`ok: false` khi chỉ một bên kê LAMP, vì datum kho chỉ giữ policy LAMP, không giữ tên token.
 
 ---
 

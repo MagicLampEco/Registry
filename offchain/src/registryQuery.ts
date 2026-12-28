@@ -36,7 +36,7 @@ import type { PlatformEntry, PlatformStatus } from "./types.js";
 import type { AssetKey } from "./types.js";
 import type { CustodyDatum } from "./treasuryShapes.js";
 import { decodePlatformEntry } from "./registryDatum.js";
-import { shapeNonCustodial } from "./registrationBuilder.js";
+import { isScriptHash28, shapeNonCustodial } from "./registrationBuilder.js";
 
 /** Hình dạng UTxO tối thiểu (tập con của lucid UTxO) — đủ để quét thuần. */
 export interface QueryUtxo {
@@ -352,6 +352,11 @@ function assetLabel(a: AssetKey): string {
  * Chiều ngược lại không báo: kho luôn nhận LAMP qua `lamp_policy`, nên hồ sơ không kê LAMP thì hàm
  * im, dù kho có kê LAMP trong `accepted_assets` hay không (có kê thì cần `lampAssetName` để đo).
  *
+ * `lampPolicy` là policy LAMP của mạng, lấy từ cấu hình mạng chứ KHÔNG lấy từ hồ sơ hay datum kho: ai
+ * cũng gieo được kho khai `lamp_policy` của token giả, rồi kê đúng token đó trong hồ sơ. Thiếu, hoặc
+ * không phải 28 byte hex, thì báo "chưa đo". Cả hai ca, thiếu và lệch, đều không trả `custody`: giá trị của
+ * một kho chưa chắc nhận LAMP thật thì không để bên gọi dùng.
+ *
  * Hàm tin `custodyUtxo` do bên gọi đưa: ai cũng dựng được một kho mang NFT đúng tên, nên phải đọc
  * UTxO từ chuỗi và nối hồ sơ về đúng sổ (`safeToRouteFees`) trước khi dùng `custody`.
  *
@@ -361,7 +366,7 @@ export function compareEntryWithCustodyDatum(
   entry: PlatformEntry,
   custodyUtxo: QueryUtxo,
   decodeCustodyDatum: (cborHex: string) => ComparableCustodyDatum,
-  opts: { lampAssetName?: string } = {},
+  opts: { lampPolicy?: string; lampAssetName?: string } = {},
 ): CustodyComparison {
   const bind = verifyEntryAgainstCustody(entry, custodyUtxo);
   if (!bind.ok) return { ok: false, reasons: [`không phải kho của hồ sơ: ${bind.reason}`] };
@@ -400,12 +405,25 @@ export function compareEntryWithCustodyDatum(
   const listed = new Set(entry.accepted_assets.map(assetLabel));
   const accepted = new Set(custody.accepted_assets.map(assetLabel));
   const lampPolicy = normHex(custody.lamp_policy);
+  const networkLampPolicy = normHex(opts.lampPolicy ?? "");
+  if (!isScriptHash28(networkLampPolicy)) {
+    return {
+      ok: false,
+      reasons: ["lamp_policy: chưa cấp lampPolicy của mạng (28 byte hex), chưa đo được kho có nhận đúng LAMP không"],
+    };
+  }
+  if (lampPolicy !== networkLampPolicy) {
+    return {
+      ok: false,
+      reasons: [`lamp_policy: kho khai ${lampPolicy || "(rỗng)"}, LAMP của mạng là ${networkLampPolicy}`],
+    };
+  }
   // Tên rỗng là bên gọi chưa đọc được tên token, không phải token LAMP mang tên rỗng.
   const lampAssetName = normHex(opts.lampAssetName ?? "");
   for (const asset of entry.accepted_assets) {
     const label = assetLabel(asset);
     if (accepted.has(label)) continue;
-    if (normHex(asset.policy) === lampPolicy && lampPolicy !== "") {
+    if (normHex(asset.policy) === lampPolicy) {
       if (lampAssetName === "") {
         reasons.push(`${label}: cùng policy LAMP của kho nhưng chưa cấp lampAssetName, chưa đo được`);
         continue;
@@ -417,7 +435,7 @@ export function compareEntryWithCustodyDatum(
   for (const asset of custody.accepted_assets) {
     const label = assetLabel(asset);
     if (listed.has(label)) continue;
-    if (normHex(asset.policy) === lampPolicy && lampPolicy !== "") {
+    if (normHex(asset.policy) === lampPolicy) {
       if (lampAssetName === "") {
         reasons.push(`${label}: cùng policy LAMP của kho nhưng chưa cấp lampAssetName, chưa đo được`);
         continue;

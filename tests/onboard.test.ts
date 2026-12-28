@@ -171,6 +171,12 @@ describe("onboardPlatform — 2 bước", () => {
     expect(onboardPlatform(args).seed.datum).toEqual(toHash);
   });
 
+  it("dòng sổ trong datum chỉ có bốn trường, bỏ thuộc tính lạ của bên gọi", () => {
+    const line = { bucket_id: 0n, policy: "0x", name: "", amount: 3n, note: "x" };
+    expect(custodyGenesisDatumFor({ ...onboardArgs(cfg), genesisLedger: [line] }).ledger)
+      .toStrictEqual([{ bucket_id: 0n, policy: "", name: "", amount: 3n }]);
+  });
+
   it("datum để băm ghi tài sản bằng hex chữ thường", () => {
     const acceptedAssets = [ADA, { policy: LAMP_POLICY.toUpperCase(), name: TLAMP_NAME.toUpperCase() }];
     const datum = custodyGenesisDatumFor({ ...onboardArgs(cfg), config: { ...cfg, acceptedAssets } });

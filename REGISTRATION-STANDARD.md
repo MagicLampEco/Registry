@@ -1258,6 +1258,10 @@ một câu trả về hai kết quả ở hai tệp, mỗi tệp một số dòn
 Glint", ngừng nhận thay đổi từ 2026-09-09, bản cuối đọc bằng `git show 24d9fbb:Glint-Math.md`); bản
 sống là `VeDataIO/Glint/Spec/Glint-Math.md` v0.9.1 @ `Glint@90152e2`. Hai số dòng và hai số hiệu ở
 đoạn trên là **số đo ngày 2026-09-02**, giữ làm lịch sử.
+*Cập nhật 2026-12-28:* kho Glint đổi thư mục `Spec/` thành `Specs/` (VeDataIO/Glint#98, `39761ba`); tên tệp
+giữ nguyên. Trên `main` hôm nay tệp ở `VeDataIO/Glint/Specs/Glint-Math.md`. Đường `Spec/` trong mục này
+đi kèm commit trước lần đổi (`e18f971`, `90152e2`, `bbb7fb1`) nên giữ nguyên: ở các commit đó
+tệp đúng là nằm ở `Spec/`. Dòng `kyc-unlinkability` còn nguyên văn ở `Specs/Glint-Math.md` @ `Glint@ad31600`.
 
 🔴 **Bản phải trích là bản trong kho Glint**, không phải bản `VeDataIO/Specs/`. Kho Glint tự tuyên
 bố ở `VeDataIO/Glint/README.md` (đoạn bắt đầu *"Spec nằm **trong kho này**"*; đo 2026-09-02 ở

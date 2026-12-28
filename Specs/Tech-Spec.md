@@ -883,9 +883,10 @@ ES modules, Lucid Evolution (gương `Treasury/offchain`). Bốn nhóm hàm:
 - `getPlatform(platform_id)` / `findPlatform(platforms, id)` — đọc/tìm một entry (findPlatform trả cái
   ĐẦU — KHÔNG an toàn khi `duplicate` → kiểm `findDuplicatePlatformIds` trước).
 - Đối soát `(cut_bps, accepted_assets)` với custody datum của `instance_id`: gọi
-  `compareEntryWithCustodyDatum(entry, custodyUtxo, decodeCustodyDatum)`. Bộ giải mã tiêm từ Treasury SDK
+  `compareEntryWithCustodyDatum(entry, custodyUtxo, decodeCustodyDatum, { lampPolicy, lampAssetName })`. Bộ giải mã tiêm từ Treasury SDK
   (`custodyDatumFromCbor`). Hàm chạy `verifyEntryAgainstCustody` trước, rồi trả `{ ok, reasons, custody }`;
-  custody là chuẩn (PK7), lệch thì dùng `custody`. KHÔNG so `governance_ref`: hai
+  custody là chuẩn (PK7), lệch thì dùng `custody`. Kho khai `lamp_policy` khác LAMP của mạng, hoặc chưa cấp
+  `lampPolicy`, thì hàm không trả `custody`: không route phí tới kho đó. KHÔNG so `governance_ref`: hai
   trường trùng tên nhưng khác nghĩa (`CONTRACT.md` §2).
 
 `decodePlatformEntry` / `encodePlatformEntry` — schema `Data.Object`/`Data.Enum` **khớp ĐÚNG** Constr
