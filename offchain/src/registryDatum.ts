@@ -28,6 +28,7 @@ import type {
   AppSigner, AssetKey, PlatformEntry, PlatformStatus, RegistryRedeemer,
 } from "./types.js";
 import { SPEC_VERSION_V2 } from "./types.js";
+import { normHex } from "./encoding.js";
 // SPEC_VERSION_V2 phát ra từ ./types.js (một nguồn duy nhất) — không xuất lại ở đây để
 // tránh hai đường xuất cùng tên qua index.ts.
 
@@ -83,12 +84,6 @@ const STATUS_BY_INDEX: PlatformStatus[] = ["Active", "Paused", "Retired"];
 export const PLATFORM_ENTRY_FIELDS = 13;
 
 // ── helpers (duck-type Constr) ─────────────────────────────────────────────
-
-/** Bỏ tiền tố `0x` + hạ chữ thường (Plutus bytes là hex trần). */
-function normHex(hex: string): string {
-  const h = hex.startsWith("0x") ? hex.slice(2) : hex;
-  return h.toLowerCase();
-}
 
 function asConstr(d: Data, ctx: string): Constr<Data> {
   if (d instanceof Constr) return d;

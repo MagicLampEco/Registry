@@ -11,11 +11,7 @@
 
 import type { AssetKey } from "./types.js";
 import type { CollectItem, CollectTxParamsLike } from "./treasuryShapes.js";
-
-function normHex(hex: string): string {
-  const h = hex.startsWith("0x") ? hex.slice(2) : hex;
-  return h.toLowerCase();
-}
+import { normHex } from "./encoding.js";
 
 /**
  * Một sự kiện chịu phí phía platform (trung lập với lĩnh vực).

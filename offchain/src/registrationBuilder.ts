@@ -62,16 +62,12 @@ import {
 // AssetMap khai một nơi duy nhất ở ./treasuryShapes.ts (cùng hình dạng với AssetMap của
 // Treasury) — nhập lại ở đây, KHÔNG khai lần hai.
 import type { AssetMap } from "./treasuryShapes.js";
+import { normHex } from "./encoding.js";
 export type { AssetMap };
 // Nhập lại để bên gọi chỉ cần một đường nhập; khai gốc ở ./types.ts, KHÔNG khai lần hai.
 export type { RegistryScripts };
 
 const LOVELACE_KEY = "|";
-
-function normHex(hex: string): string {
-  const h = hex.startsWith("0x") ? hex.slice(2) : hex;
-  return h.toLowerCase();
-}
 
 /** Khoá AssetMap cho một token (policy|name). policy="" → khoá lovelace "|". */
 export function nftKey(policy: string, name: string): string {

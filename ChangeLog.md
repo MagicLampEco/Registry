@@ -13,13 +13,13 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
 
 ## 2026-12-28 — `compareEntryWithCustodyDatum` đối chiếu `lamp_policy` của kho với mạng
 
-- **Đổi gì.** Hàm nhận thêm `lampPolicy` (policy LAMP của mạng). Kho khai `lamp_policy` khác thì trả `ok: false`; không cấp hoặc cấp sai dạng cũng trả `ok: false` với lý do "chưa đo". Cả hai ca không trả `custody`. Datum kho do `custodyGenesisDatumFor` dựng chỉ chép bốn trường của dòng sổ, không mang theo thuộc tính lạ của bên gọi.
+- **Đổi gì.** Hàm nhận thêm `lampPolicy` (policy LAMP của mạng). Kho khai `lamp_policy` khác thì trả `ok: false`; không cấp hoặc cấp sai dạng cũng trả `ok: false` với lý do "chưa đo". Cả hai ca không trả `custody`. Datum kho do `custodyGenesisDatumFor` dựng chỉ chép bốn trường của dòng sổ, không mang theo thuộc tính lạ của bên gọi. Năm bản `normHex` trong SDK gom về một bản ở `encoding.ts`, nhận cả tiền tố `0X` hoa.
 - **Vì sao.** `lamp_policy` nằm trong datum do người gieo kho tự khai. Hồ sơ và kho cùng kê một token giả thì hai danh sách trùng khít và hàm trả `ok: true`.
 - **Cái gì gãy.** Lời gọi không truyền `lampPolicy` luôn nhận `ok: false`. Validator không đổi.
 
 ## 2026-12-28 — sổ tài nguyên ghi đơn vị "giao dịch neo riêng"; cập nhật số liệu VeData và đường tệp Glint
 
-- **Đổi gì.** `Specs/Resource-Dictionary.md` §5 thêm dòng *Giao dịch neo riêng*: neo tức thì vẫn khai mã 2 cho CID, phần phí giao dịch đo bằng đơn vị khác, chưa cấp số. Mục mã 11 và dòng *Tách `VERIFY_PROOF`* dùng số của VeData bản v0.6.0 (lệch khoảng 25 lần, trước ghi 53 lần) và dẫn theo số mục. `REGISTRATION-STANDARD.md` ghi đường mới `Specs/Glint-Math.md` của kho Glint.
+- **Đổi gì.** `Specs/Resource-Dictionary.md` §5 thêm dòng *Giao dịch neo riêng*: neo tức thì vẫn khai mã 2 cho CID, phần phí giao dịch đo bằng đơn vị khác, đếm giao dịch bất kể chở mấy CID, chưa cấp số. Mục mã 11 và dòng *Tách `VERIFY_PROOF`* dùng số của VeData bản v0.6.0 (lệch khoảng 25 lần, trước ghi 53 lần) và dẫn theo số mục. `REGISTRATION-STANDARD.md` ghi đường mới `Specs/Glint-Math.md` của kho Glint.
 - **Vì sao.** RD-1 cấm mã thứ hai đếm CID, RD-4 cấm gộp hai mức chi phí vào một số; tách theo giao dịch thì cả hai cùng giữ được. Số cũ của VeData đã được bên đó thay.
 - **Cái gì gãy.** Không gì. Không mã nào được cấp, đổi nghĩa hay rút.
 

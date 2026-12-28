@@ -35,6 +35,7 @@ import { Data } from "@lucid-evolution/lucid";
 import type { PlatformEntry, PlatformStatus } from "./types.js";
 import type { AssetKey } from "./types.js";
 import type { CustodyDatum } from "./treasuryShapes.js";
+import { normHex } from "./encoding.js";
 import { decodePlatformEntry } from "./registryDatum.js";
 import { isScriptHash28, shapeNonCustodial } from "./registrationBuilder.js";
 
@@ -81,10 +82,6 @@ export interface DiscoveredPlatform {
    *  `undefined` = CHƯA ĐO (bên gọi không cấp `stakeCredential`), KHÔNG phải "sạch". Đọc
    *  `!p.stakedVariant` thành "an toàn" là sai — phải kiểm `p.stakedVariant === false`. */
   stakedVariant?: boolean;
-}
-
-function normHex(hex: string): string {
-  return hex.toLowerCase().replace(/^0x/, "");
 }
 
 /** Số lượng của (policy, name) trong value UTxO. unit = policy‖name (hex). */
