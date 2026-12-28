@@ -12,11 +12,11 @@
 //     phải nằm gọn trong MỘT ô thời gian (5 ngày kể từ mốc Unix, KHÔNG phải epoch Cardano).
 //
 // Nguồn on-chain đối chiếu (đọc 2026-08-14, SAU bản vá U-GOV2/M-GOV2):
-//   onchain/lib/magiclamp/registry/platform.ak:139-249  shape_* / entry_well_formed / mutable_fields_valid
-//   onchain/lib/magiclamp/registry/util.ak:152, 161-202 ms_per_time_bucket / get_time_bucket_bounded
-//   onchain/validators/registry_beacon.ak:133, 183-197  R-GOVSELF / R-BIND chỉ áp hạng CÓ KHO
-//   onchain/validators/registry.ak:174, 218, 280, 306   S-GOVSELF / U-SHAPE / M-DEST / M-MUT
-//   onchain/validators/registry.ak:212, 314-315         U-GOVSELF-OUT / M-GOVSELF-OUT (nay NÉM)
+//   onchain/lib/magiclamp/registry/platform.ak ▸ shape_*, entry_well_formed, mutable_fields_valid
+//   onchain/lib/magiclamp/registry/util.ak ▸ ms_per_time_bucket, get_time_bucket_bounded
+//   onchain/validators/registry_beacon.ak ▸ R-GOVSELF, R-BIND (chỉ áp hạng CÓ KHO)
+//   onchain/validators/registry.ak ▸ S-GOVSELF, U-SHAPE, M-DEST, M-MUT
+//   onchain/validators/registry.ak ▸ U-GOVSELF-OUT, M-GOVSELF-OUT (nay NÉM)
 
 import { describe, it, expect } from "vitest";
 import {
@@ -67,7 +67,7 @@ const WINDOW_10 = { from: 10n, to: 10n };
 const entryVal = (platformIdHex: string) =>
   ({ [`${BEACON_POLICY}|${platformIdHex}`]: 1n, "|": 2_000_000n });
 
-/** R-GOVLIVE: mọi tx đăng ký hợp lệ phải làm cổng quản trị chạy thật (util.ak:204-216). */
+/** R-GOVLIVE: mọi tx đăng ký hợp lệ phải làm cổng quản trị chạy thật (util.ak ▸ governance_consented). */
 const GOV_PROOF = { spends: [{ scriptHash: GOV_REF }] };
 
 // ── Hồ sơ CÓ KHO (đối chứng) ───────────────────────────────────────────────
@@ -407,7 +407,7 @@ describe("LỆCH 2 · governance_ref != hash của chính registry (R-GOVSELF / 
   it("cập nhật ghi governance_ref = own_hash → UPD-GOVSELF-OUT (nay NÉM, không còn cảnh báo)", () => {
     // ⚠ CA NÀY ĐÃ LẬT. Bản trước off-chain chỉ CẢNH BÁO, với lý do "on-chain chưa chặn ca này
     // (S-GOVSELF chỉ soi entry_in)". Lời khai đó nay SAI: validator có U-GOVSELF-OUT
-    // (`expect entry_out.governance_ref != own_hash`, registry.ak:217). Trả plan kèm cảnh báo
+    // (`expect entry_out.governance_ref != own_hash`, registry.ak ▸ U-GOVSELF-OUT). Trả plan kèm cảnh báo
     // là trả một tx chắc chắn bị từ chối cho người gọi nào bỏ qua chuỗi cảnh báo.
     expect(() => upd(
       custodialEntry(), { governance_ref: REGISTRY_HASH }, { governanceConsent: true },
@@ -439,7 +439,7 @@ describe("LỆCH 3 · ô thời gian là ô 5 NGÀY kể từ mốc Unix, KHÔNG
   });
 
   it("mốc Shelley (epoch 208, 1596059091 s) rơi vào ô 3694 — không phải 208", () => {
-    // Con số này chép từ chú thích util.ak:129-132. Nó ở đây để ai đổi hằng số làm test đỏ.
+    // Con số này chép từ chú thích util.ak ▸ ms_per_time_bucket. Nó ở đây để ai đổi hằng số làm test đỏ.
     expect(timeBucketOf(1_596_059_091_000n)).toBe(3694n);
   });
 
@@ -540,9 +540,9 @@ describe("quét sổ · hồ sơ KHÔNG KHO nói đúng lý do, không giả v�
 //  · `accepted_assets.length <= 32` — quá trần thì MỌI đường cần đồng thuận chết (validator
 //    quản trị chạy cùng tx, chia chung 14M ExUnit), kể cả đường CỨU là rút ngắn chính nó.
 //
-// Nguồn on-chain: `platform.ak:188` (governance_ref_distinct) · `:90` (max_accepted_assets)
-//                 `:242-247` (mutable_fields_valid — đáy chung ba cửa)
-//                 `:209-213` (entry_well_formed GỌI mutable_fields_valid — dây nối cửa đúc)
+// Nguồn on-chain: `platform.ak` ▸ governance_ref_distinct · max_accepted_assets
+//                 mutable_fields_valid (đáy chung ba cửa)
+//                 entry_well_formed GỌI mutable_fields_valid (dây nối cửa đúc)
 describe("gương R-GOVDIST + R-CAP — hai ràng buộc on-chain vô điều kiện", () => {
   it("governance_ref == custody_hash bị chặn ở CẢ entryWellFormed lẫn mutableFieldsValid", () => {
     const bad: PlatformEntry = { ...custodialEntry(), governance_ref: CUSTODY_HASH };

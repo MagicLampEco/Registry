@@ -75,7 +75,7 @@ Tham khảo 2 ví dụ thật trong `examples/`: `phoenixkey.ts` (phí cố đ�
 `orilife.ts` (value-based theo loài/giá trị). **Đây là VÍ DỤ THAM CHIẾU — số liệu là minh hoạ.**
 
 Helper generic dùng chung lấy từ lõi framework: `offchain/src/encoding.ts`
-(`asciiToHex`, `padHash28`, `ADA`, `lampAsset`, `magicAsset`, `LOVELACE`, `NANOGIC`).
+(`asciiToHex`, `padHash28`, `ADA`, `lampAsset`, `lampNameFor`, `LOVELACE`, `NANOGIC`).
 
 ## (b) Viết PriceFn / collect-adapter
 
@@ -97,8 +97,12 @@ export type PriceFn = (event: FeeEvent) => PricedItem | null;
 
 Trước khi đăng ký, custody instance phải tồn tại trên chain. Treasury SDK lo bước này:
 
-1. `applyCustodySeed(compiledCode, genesisRef)` → custody_seed minting policy (apply UTxO genesis one-shot).
-2. `seedPolicyId(custodySeed)` → `seed_policy` (NFT authenticity policy id).
+1. `applyCustody(compiledCode, custodyScriptParams({...}))` → script `custody`. Tham số gồm UTxO genesis và
+   băm của datum genesis **đã che** `lamp_policy` và `stake` (`genesis_view` ở `custody_genesis.ak`
+   của Treasury; băm datum thô là giao dịch gieo bị từ chối), nên lấy datum bằng
+   `custodyGenesisDatumFor({ config, custodyPointerPolicy, lampPolicy, lampName })` **trước** bước này (có
+   `genesisLedger` thì truyền cùng; hàm trả sổ đã sắp và bỏ dòng 0, đúng bản lên chuỗi); `onboardPlatform` dùng đúng datum đó. Một script giữ cả vai mint lẫn spend.
+2. `seedPolicyId(custodyScript)` → `seed_policy`. Đây cũng chính là `custody_hash`.
 3. `planSeed(custodyDatum, seedPolicy, reservedMinAda)` → kiểm gương `seedDatumOk` + dựng custody value
    (mint đúng 1 NFT authenticity `(seed_policy, instance_id)`).
 4. `buildSeedTx(...)` → tx thật; submit bằng ví của bạn.
@@ -121,7 +125,9 @@ const plan = onboardPlatform({
   custodyHash,       // script hash custody.ak của bạn (đã apply)
   custodyPointerPolicy, // policy NFT con trỏ quản trị của KHO → CustodyDatum.governance_ref.
                      //   KHÁC config.governanceRef (script hash cổng đồng thuận → PlatformEntry)
-  seedPolicy,        // = seedPolicyId(custodySeed)  (mục c)
+  lampPolicy,        // policy LAMP của mạng → CustodyDatum.lamp_policy; bất biến sau khi seed
+  lampName,          // tên token LAMP của mạng, từ lampNameFor(network); hồ sơ kê tên khác thì bị chặn
+  seedPolicy,        // = seedPolicyId(custodyScript)  (mục c)
   createdEpoch,      // ô thời gian đăng ký — đọc cảnh báo tên trường ở `PlatformEntry` (platform.ak)
   timeBucketWindow,  // cửa sổ validity của tx đăng ký — R-EPOCH
   governanceProof,   // bằng chứng cổng quản trị của bạn chạy thật trong tx — R-GOVLIVE
@@ -129,8 +135,15 @@ const plan = onboardPlatform({
 });
 ```
 
-Năm tham số `scripts`, `timeBucketWindow`, `governanceProof`, `planSeed`, `custodyPointerPolicy` đều
-**bắt buộc**, vì ràng buộc on-chain tương ứng là vô điều kiện. Hai con trỏ quản trị trùng nhau thì hàm
+Bảy tham số `scripts`, `timeBucketWindow`, `governanceProof`, `planSeed`, `custodyPointerPolicy`,
+`lampPolicy`, `lampName` đều **bắt buộc**. `lampPolicy` không phải 28 byte hex thì hàm ném `ONBOARD-LAMP`; `config.buckets`
+rỗng, trùng id hoặc dùng khoang Treasury dành riêng thì ném `ONBOARD-BUCKETS`. `config.acceptedAssets` kê LAMP
+dưới policy khác `lampPolicy`, hoặc kê đúng policy mà sai tên, thì cũng ném `ONBOARD-LAMP`. Tên token LAMP khác
+nhau theo mạng, lấy bằng `lampNameFor(network)`. Token của bên khác trùng tên LAMP
+cũng bị chặn, có chủ ý. `acceptedAssets` rỗng, quá 16 tài sản, kê trùng hoặc sai dạng thì ném `ONBOARD-ASSETS`: hồ sơ chứa được 32 tài sản nhưng kho chỉ nhận 16 lúc gieo. `instanceId` không phải hex của 1 đến 32 byte ném `ONBOARD-INSTANCE`; `cutBps` ngoài 0 đến 10000 ném `ONBOARD-CUT`; `genesisLedger` có dòng không phải ADA,
+dòng âm, quá 20 dòng, hai dòng cùng khoang, dòng ở khoang Treasury dành riêng hoặc khoang không khai trong `buckets`, hoặc có dòng ADA mà `acceptedAssets`
+không kê ADA thì ném `ONBOARD-LEDGER`. Datum kho luôn có `epoch = 0`, không lấy `createdEpoch`:
+kho đếm cửa sổ từ gốc riêng của mạng, không từ mốc Unix. Hai con trỏ quản trị trùng nhau thì hàm
 ném `ONBOARD-POINTER` trước khi gọi `planSeed`. `config.registryAuthority` phải trùng
 `scripts.registryAuthority` — lệch thì hàm ném `ONBOARD-AUTH` **trước** khi gọi `planSeed`.
 
@@ -158,12 +171,13 @@ bắt buộc mang `valueIn`/`valueOut` (U-VALUE). `Retired` là trạng thái cu
 Khi app phát sinh sự kiện chịu phí, dịch sang CollectItem rồi build tx collect của Treasury:
 
 ```ts
-import { buildCollectFromEvents } from "@magiclamp/platform-kit";
+import { buildCollectFromEvents } from "./offchain/src/index.js";
 
 const result = await buildCollectFromEvents({
   events,        // FeeEvent[] của bạn
   priceFn,       // PriceFn (mục b)
-  ...txParams,   // tham số tx Treasury (custody UTxO, ví, ...) trừ items
+  buildCollectTx, // tiêm từ Treasury SDK
+  txParams,      // tham số tx Treasury (custody UTxO, ví, ...) trừ items
 });
 ```
 
@@ -175,20 +189,26 @@ Adapter gọi `priceFn` định giá → `CollectItem[]` → `buildCollectTx` c�
 Trước khi tin một entry để route phí, đối soát với custody UTxO THẬT — discover chỉ đọc datum, KHÔNG đủ tin:
 
 ```ts
+// Mỗi UTxO phải mang cả `scriptHash` lẫn `stakeCredential` (null = không có phần stake).
+// Thiếu một trong hai, hoặc thiếu `registryScriptHash`, thì van tương ứng CHƯA ĐO và hàm từ chối.
 const platforms = discoverPlatforms(utxos, beaconPolicy, { registryScriptHash });
 const p = findPlatform(platforms, asciiToHex("YourPlatform"));
+if (!p) throw new Error("không có trên sổ");
 
-// Bắt buộc kiểm trước khi route phí:
-const dups = findDuplicatePlatformIds(platforms);   // #2: authority lỗi → 2 entry trùng id
-if (dups.size > 0) { /* từ chối / xử lý */ }
-if (p?.foreignScript) { /* #3: beacon NFT nằm ngoài registry validator thật */ }
+const route = safeToRouteFees(p, custodyUtxo);
+if (!route.ok) { /* KHÔNG route phí; route.reasons nêu van nào chặn */ }
 
-const ok = verifyEntryAgainstCustody(p!.entry, custodyUtxo);  // #6: gương R-BIND hậu kỳ
-if (!ok.ok) { /* entry "nói dối" custody — KHÔNG route phí */ }
+// Hồ sơ chỉ là bản sao: đọc cut_bps và accepted_assets thật từ datum kho.
+const cmp = compareEntryWithCustodyDatum(p.entry, custodyUtxo, custodyDatumFromCbor, {
+  lampAssetName: lampNameFor(network),
+});
+if (!cmp.ok) { /* lệch: dùng cmp.custody, báo platform cập nhật hồ sơ */ }
 ```
 
-`verifyEntryAgainstCustody` kiểm: custody UTxO mang đúng 1 NFT authenticity `(seed_policy, instance_id)`
-VÀ payment credential (script hash) == `entry.custody_hash`. Chỉ route phí khi đã verify.
+`safeToRouteFees` gộp bốn van: đối soát kho (NFT authenticity `(seed_policy, instance_id)` đúng 1 ở
+`Script(custody_hash)`), trùng `platform_id`, ô nằm ngoài registry thật, ô ở biến thể địa chỉ có stake.
+`custodyDatumFromCbor` lấy từ Treasury SDK. Luôn truyền `lampAssetName`: hồ sơ hoặc kho có kê LAMP
+mà thiếu tên thì hàm báo "chưa đo được" và trả `ok: false`, vì datum kho chỉ giữ policy LAMP, không giữ tên token.
 
 ---
 
@@ -207,8 +227,8 @@ register entry (onboardPlatform/planRegister)      (d)  ← authority ký, R-BIN
 collect phí (buildCollectFromEvents)               (e)
         │
         ▼
-discover + verifyEntryAgainstCustody trước route   (f)
+discover + safeToRouteFees trước route             (f)
 ```
 
 Tài liệu liên quan: `offchain/src/types.ts` (schema), `examples/` (mẫu thật),
-`scripts/03_onboard_platform.ts` (deploy end-to-end), `CONTRACT.md` / `Tech-Spec.md` (đặc tả đầy đủ).
+`scripts/03_register_platform.ts` (deploy end-to-end), `CONTRACT.md` / `Tech-Spec.md` (đặc tả đầy đủ).

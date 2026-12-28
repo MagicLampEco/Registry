@@ -37,23 +37,29 @@ export const LOVELACE = 1_000_000n;
 export const NANOGIC = 1_000_000_000n;
 
 // ── Asset key chuẩn hệ sinh thái ─────────────────────────────────────────────
-// ADA = (policy "", name ""). LAMP/MAGIC policy THẬT điền sau khi phát hành.
+// ADA = (policy "", name ""). Policy LAMP lấy từ mạng đang dùng.
+// MAGIC là số trong datum két, không phải token, nên không có AssetKey và không vào accepted_assets.
 
 /** ADA (lovelace) — policy & name rỗng. */
 export const ADA: AssetKey = { policy: "", name: "" };
 
-/** Asset name LAMP/MAGIC (hex của ASCII). Policy điền lúc chạy. */
-export const LAMP_NAME = asciiToHex("LAMP");    // "4c414d50"
-export const MAGIC_NAME = asciiToHex("MAGIC");  // "4d41474943"
+/**
+ * Asset name LAMP: nhãn CIP-68 FT (333, `0014df10`) + ASCII, KHÁC nhau theo mạng. Chép từ
+ * `Genesis/offchain/src/constants.ts` ▸ `LAMP_NAME`, `TLAMP_NAME` @ MagicLampEco/LAMP 79e25135.
+ */
+export const LAMP_NAME = "0014df10" + asciiToHex("LAMP");     // Mainnet
+export const TLAMP_NAME = "0014df10" + asciiToHex("tLAMP");   // Preprod, Preview
 
-/** Dựng AssetKey LAMP từ policy thật. */
-export function lampAsset(policy: string): AssetKey {
-  return { policy: policy.toLowerCase(), name: LAMP_NAME };
+/** Asset name LAMP của mạng. Mạng lạ thì ném, không đoán. */
+export function lampNameFor(network: string): string {
+  if (network === "Mainnet") return LAMP_NAME;
+  if (network === "Preprod" || network === "Preview") return TLAMP_NAME;
+  throw new Error(`LAMP-NAME: mạng '${network}' không có tên token LAMP`);
 }
 
-/** Dựng AssetKey MAGIC từ policy thật. */
-export function magicAsset(policy: string): AssetKey {
-  return { policy: policy.toLowerCase(), name: MAGIC_NAME };
+/** Dựng AssetKey LAMP từ policy thật và tên theo mạng (`lampNameFor`). */
+export function lampAsset(policy: string, lampName: string): AssetKey {
+  return { policy: policy.toLowerCase(), name: normHex(lampName) };
 }
 
 /** Chuẩn hoá hex: bỏ tiền tố `0x`, hạ chữ thường (Plutus bytes là hex trần). */

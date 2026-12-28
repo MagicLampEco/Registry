@@ -11,6 +11,28 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
 
 ---
 
+## 2026-12-27 — SDK so hồ sơ với datum kho; datum kho đủ 11 trường; van chưa đo thì từ chối
+
+- **Đổi gì.**
+  - Thêm `compareEntryWithCustodyDatum`: so `cut_bps` và `accepted_assets` của hồ sơ với datum kho, sau khi `verifyEntryAgainstCustody` đạt. Bộ giải mã datum tiêm từ Treasury SDK.
+  - `onboardPlatform` dựng datum kho đủ 11 trường của Treasury (`MagicLampEco/LAMP@79e25135`). Thêm tham số bắt buộc `lampPolicy`, mã lỗi `ONBOARD-LAMP` và `ONBOARD-BUCKETS`. `ONBOARD-POINTER` chặn thêm con trỏ kho trùng `lampPolicy`.
+  - Datum kho do `onboardPlatform` dựng ghi `epoch = 0`, trước đây ghi `createdEpoch`. Thêm `custodyGenesisDatumFor` trả đúng datum đó để băm trước khi apply script kho.
+  - `ONBOARD-LAMP` chặn thêm hồ sơ kê LAMP dưới policy khác `lampPolicy`; `ONBOARD-BUCKETS` chặn hai khoang Treasury dành riêng.
+  - Tên token LAMP trong SDK và hồ sơ mẫu mang nhãn CIP-68 và theo mạng: `LAMP_NAME`, `TLAMP_NAME`, `lampNameFor`. Trước đây là chữ `LAMP` trần. `lampAsset` nhận thêm tên; ba hàm dựng hồ sơ mẫu và hai hàm giá mẫu nhận thêm `lampName` bắt buộc.
+  - Thêm mã lỗi `ONBOARD-ASSETS` (danh sách tài sản rỗng, quá 16, kê trùng hoặc sai dạng), `ONBOARD-INSTANCE` (`instanceId` không phải hex của 1 đến 32 byte), `ONBOARD-CUT` (`cutBps` ngoài 0 đến 10000) và `ONBOARD-LEDGER` (sổ genesis có token, dòng âm, quá 20 dòng, trùng khoang, dòng ở khoang Treasury dành riêng hoặc khoang không khai, hoặc dòng ADA khi hồ sơ không kê ADA).
+  - `onboardPlatform` và `custodyGenesisDatumFor` nhận thêm `lampName` bắt buộc; hồ sơ kê tên LAMP của mạng khác bị chặn. Sổ genesis trong datum để băm được sắp và bỏ dòng 0, trùng bản `planSeed` ghi lên chuỗi.
+  - Bỏ `magicAsset`, `MAGIC_NAME` và biến `MAGIC_POLICY_ID`: MAGIC là số trong datum két, không phải token, nên không hồ sơ nào nhận được nó. Hồ sơ mẫu PhoenixKey chỉ kê ADA và LAMP.
+  - `safeToRouteFees` trả `ok: false` khi van script lạ hoặc van biến thể stake chưa được đo. `stakeCredential` là chuỗi rỗng thì tính là chưa đo.
+  - Neo `tệp:dòng` nội bộ trong đặc tả và chú thích mã đổi sang tên hàm hoặc mã ràng buộc.
+- **Vì sao.** `planSeed` của Treasury ném `SEED-007` với datum thiếu `lamp_policy`, nên đường đăng ký kèm seed không dựng được kho. `safeToRouteFees` coi cờ vắng mặt là đã qua: bên gọi quên `registryScriptHash` vẫn nhận `ok: true` với ô ở script lạ. Kho đòi cửa sổ hiện tại không nhỏ hơn `datum.epoch`, đếm từ gốc riêng của mạng; `createdEpoch` đếm từ mốc Unix nên lớn hơn hàng nghìn, và kho gieo với giá trị đó không chi được trong hàng chục năm.
+- **Cái gì gãy.**
+  - Hồ sơ kê LAMP bằng tên trần `4c414d50` trỏ tới token không tồn tại; `onboardPlatform` ném `ONBOARD-LAMP`.
+  - Lời gọi `onboardPlatform` không có `lampPolicy` hoặc `lampName` không qua được typecheck và ném `ONBOARD-LAMP`.
+  - Mã gọi `magicAsset`, `MAGIC_NAME`, hoặc truyền `magicPolicy` cho hồ sơ mẫu PhoenixKey không qua được typecheck.
+  - Kiểu `CustodyDatum` có thêm bốn trường, `consumed_proposals` đổi kiểu phần tử; `PlanSeedFn` nhận `CustodyGenesisDatum`.
+  - Bên gọi `safeToRouteFees` phải quét bằng `discoverPlatforms` có `registryScriptHash`, với UTxO mang đủ `scriptHash` và `stakeCredential`.
+  - Validator không đổi hành vi, chỉ đổi chú thích.
+
 ## 2026-12-26 — `ONBOARD-POINTER` chặn con trỏ kho trùng `app_signer` dạng Script
 
 - **Đổi gì.** `onboardPlatform` ném `ONBOARD-POINTER` khi `custodyPointerPolicy` bằng hash của `config.appSigner` dạng `Script`. Dạng `VerificationKey` trùng byte thì không ném. Thêm `FireTry.md`: hướng dẫn dựng bản thử trên Preprod cho người ngoài.

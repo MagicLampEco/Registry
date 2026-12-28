@@ -7,7 +7,7 @@
 // Ví dụ: PhoenixKey (DID sinh trắc PhoenixKeyDID).
 //
 // PhoenixKey thu phí cho các thao tác DID: tạo DID, xoay khoá, khôi phục. Treasury custody
-// instance của PhoenixKey nhận phí (ADA + MAGIC), chia về 3 bucket: ops / community / emergency.
+// instance của PhoenixKey nhận phí (ADA, LAMP), chia về 3 bucket: ops / community / emergency.
 //
 // RANH GIỚI (quan trọng):
 //   - Backend Java PhoenixKeyDID KHÔNG đụng (Claude không sửa PhoenixKey backend — CLAUDE.md).
@@ -18,7 +18,7 @@
 
 import type { PlatformConfig } from "../offchain/src/types.js";
 import type { FeeEvent, PriceFn, PricedItem } from "../offchain/src/collectAdapter.js";
-import { ADA, asciiToHex, magicAsset, padHash28, LOVELACE, NANOGIC } from "../offchain/src/encoding.js";
+import { ADA, asciiToHex, lampAsset, padHash28, LOVELACE } from "../offchain/src/encoding.js";
 
 // ── Bucket map (id ổn định — khớp CustodyDatum.ledger.category) ──────────────
 export const PHOENIXKEY_BUCKETS = {
@@ -28,28 +28,27 @@ export const PHOENIXKEY_BUCKETS = {
 } as const;
 
 // ── Tham số định giá STUB (WIRE FEE THẬT sau) ────────────────────────────────
-// Đơn vị: lovelace (ADA × 10^6) cho phần ADA; nanogic (MAGIC × 10^9) cho phần MAGIC.
+// Đơn vị: lovelace (ADA × 10^6).
 // Số dưới đây là MẪU minh hoạ — production đọc từ PhoenixKey fee schedule + oracle tỉ giá.
 
 /** Bảng phí STUB theo thao tác DID. WIRE FEE THẬT: thay bằng schedule governance thật. */
 export const PHOENIXKEY_FEES_STUB = {
   // createDID: thu ADA (phí neo CIP-68) — 1.5 ADA mẫu, cut về OPS.
   createDID:  { asset: ADA, amount: 1_500_000n, bucket: PHOENIXKEY_BUCKETS.OPS },
-  // rotateKey: thu MAGIC (tiêu MAGIC = governance C1) — 0.5 MAGIC mẫu, cut về COMMUNITY.
-  rotateKey:  { asset: "MAGIC" as const, amount: 500_000_000n, bucket: PHOENIXKEY_BUCKETS.COMMUNITY },
+  // rotateKey: thu ADA — 0.5 ADA mẫu, cut về COMMUNITY.
+  rotateKey:  { asset: ADA, amount: 500_000n, bucket: PHOENIXKEY_BUCKETS.COMMUNITY },
   // recovery: thu ADA cao hơn (chống lạm dụng khôi phục) — 3 ADA mẫu, cut về EMERGENCY.
   recovery:   { asset: ADA, amount: 3_000_000n, bucket: PHOENIXKEY_BUCKETS.EMERGENCY },
 } as const;
 
 /**
- * Tạo PriceFn PhoenixKey (cần MAGIC policy thật runtime để dựng asset MAGIC).
+ * Tạo PriceFn PhoenixKey.
  * STUB pricing — chỉ minh hoạ cấu trúc. WIRE FEE THẬT: bơm fee schedule + tỉ giá oracle.
  *
- * Sự kiện hỗ trợ: "createDID" (ADA), "rotateKey" (MAGIC), "recovery" (ADA).
+ * Sự kiện hỗ trợ: "createDID" (ADA), "rotateKey" (ADA), "recovery" (ADA).
  * Event ngoài danh sách → null (không thu phí ở adapter này).
  */
-export function makePhoenixKeyPriceFn(magicPolicy: string): PriceFn {
-  const magic = magicAsset(magicPolicy);
+export function makePhoenixKeyPriceFn(): PriceFn {
   return (event: FeeEvent): PricedItem | null => {
     switch (event.eventType) {
       case "createDID":
@@ -60,7 +59,7 @@ export function makePhoenixKeyPriceFn(magicPolicy: string): PriceFn {
         };
       case "rotateKey":
         return {
-          asset: magic,                                   // MAGIC policy thật runtime.
+          asset: { ...PHOENIXKEY_FEES_STUB.rotateKey.asset },
           amount: PHOENIXKEY_FEES_STUB.rotateKey.amount,
           bucketCategory: PHOENIXKEY_FEES_STUB.rotateKey.bucket,
         };
@@ -78,14 +77,15 @@ export function makePhoenixKeyPriceFn(magicPolicy: string): PriceFn {
 
 /**
  * PlatformConfig PhoenixKey.
- * accepted = [ADA, LAMP, MAGIC]. cutBps 500 (5%) — mẫu. governanceRef = committee bootstrap
+ * accepted = [ADA, LAMP]. cutBps 500 (5%) — mẫu. governanceRef = committee bootstrap
  * placeholder (WIRE: thay bằng script hash DAO/committee thật sau).
  *
  * @param opts params runtime (policy thật + authority + genesisRef + epoch param).
  */
 export function phoenixKeyConfig(opts: {
   lampPolicy: string;
-  magicPolicy: string;
+  /** Asset name LAMP của mạng (`lampNameFor`): testnet và Mainnet khác nhau. */
+  lampName: string;
   registryAuthority: string;     // key-hash committee→DAO (ký RegisterPlatform/UpdateEntry).
   msPerEpoch: bigint;
   reservedMinAda: bigint;
@@ -103,8 +103,7 @@ export function phoenixKeyConfig(opts: {
     instanceId: asciiToHex("phoenixkey-custody-v1"),
     acceptedAssets: [
       { ...ADA },
-      { policy: opts.lampPolicy.toLowerCase(), name: asciiToHex("LAMP") },
-      { policy: opts.magicPolicy.toLowerCase(), name: asciiToHex("MAGIC") },
+      lampAsset(opts.lampPolicy, opts.lampName),
     ],
     buckets: [
       { id: PHOENIXKEY_BUCKETS.OPS,       label: "ops" },
@@ -129,5 +128,5 @@ export function phoenixKeyConfig(opts: {
   };
 }
 
-// (tránh unused warning cho LOVELACE/NANOGIC — phơi làm hằng tiện ích.)
-export const PHOENIXKEY_UNITS = { LOVELACE, NANOGIC } as const;
+// (tránh unused warning cho LOVELACE — phơi làm hằng tiện ích.)
+export const PHOENIXKEY_UNITS = { LOVELACE } as const;

@@ -19,7 +19,7 @@
 
 import type { PlatformConfig } from "../offchain/src/types.js";
 import type { FeeEvent, PriceFn, PricedItem } from "../offchain/src/collectAdapter.js";
-import { ADA, asciiToHex, padHash28 } from "../offchain/src/encoding.js";
+import { ADA, asciiToHex, lampAsset, padHash28 } from "../offchain/src/encoding.js";
 
 // ── Bucket map (mirror hệ 3-bucket OriLife) ──────────────────────────────────
 export const ORILIFE_BUCKETS = {
@@ -125,11 +125,12 @@ const FLAT_FEE_USD: Record<string, number> = {
  */
 export function makeOriLifePriceFn(opts: {
   lampPolicy: string;
+  /** Asset name LAMP của mạng (`lampNameFor`): testnet và Mainnet khác nhau. */
+  lampName: string;
   lampUsd?: number;
 }): PriceFn {
   const lampUsd = opts.lampUsd ?? LAMP_USD_DEFAULT;
-  const lampName = asciiToHex("LAMP");
-  const lamp = { policy: opts.lampPolicy.toLowerCase(), name: lampName };
+  const lamp = lampAsset(opts.lampPolicy, opts.lampName);
 
   return (event: FeeEvent): PricedItem | null => {
     const ex = event.extra ?? {};
@@ -181,6 +182,8 @@ export function makeOriLifePriceFn(opts: {
  */
 export function oriLifeConfig(opts: {
   lampPolicy: string;
+  /** Asset name LAMP của mạng (`lampNameFor`): testnet và Mainnet khác nhau. */
+  lampName: string;
   registryAuthority: string;
   msPerEpoch: bigint;
   reservedMinAda: bigint;
@@ -195,7 +198,7 @@ export function oriLifeConfig(opts: {
     platformId: asciiToHex("OriLife"),
     instanceId: asciiToHex("orilife-custody-v1"),
     acceptedAssets: [
-      { policy: opts.lampPolicy.toLowerCase(), name: asciiToHex("LAMP") },
+      lampAsset(opts.lampPolicy, opts.lampName),
       { ...ADA },
     ],
     buckets: [

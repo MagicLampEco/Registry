@@ -12,19 +12,11 @@ const blocked = (p: ReturnType<typeof policyLiveParams>) =>
   p.filter((x) => x.placeholder).map((x) => x.name);
 
 describe("policy của accepted_assets đi qua van chế độ THẬT", () => {
-  it("phoenixkey thiếu policy: chặn cả LAMP lẫn MAGIC", () => {
-    expect(blocked(policyLiveParams("phoenixkey", sample("11"), sample("22"))))
-      .toEqual(["lamp_policy", "magic_policy"]);
+  it("thiếu LAMP: chặn", () => {
+    expect(blocked(policyLiveParams(sample("11")))).toEqual(["lamp_policy"]);
   });
-  it("phoenixkey có LAMP, thiếu MAGIC: vẫn chặn", () => {
-    expect(blocked(policyLiveParams("phoenixkey", real("aa"), sample("22")))).toEqual(["magic_policy"]);
-  });
-  it("phoenixkey đủ hai policy: không chặn", () => {
-    expect(blocked(policyLiveParams("phoenixkey", real("aa"), real("bb")))).toEqual([]);
-  });
-  it.each(["orilife", "aladinwork"])("%s: đòi LAMP, không đòi MAGIC", (name) => {
-    expect(blocked(policyLiveParams(name, sample("11"), sample("22")))).toEqual(["lamp_policy"]);
-    expect(blocked(policyLiveParams(name, real("aa"), sample("22")))).toEqual([]);
+  it("đủ LAMP: không chặn", () => {
+    expect(blocked(policyLiveParams(real("aa")))).toEqual([]);
   });
 });
 
@@ -44,7 +36,7 @@ describe("bước 3 gọi hai chốt đầu vào", () => {
   it("policy của accepted_assets nằm TRONG danh sách đưa cho evaluateLiveGuards", () => {
     const guards = code.match(/evaluateLiveGuards\(\[([\s\S]*?)\n  \]\)/);
     expect(guards, "không tìm thấy lời gọi evaluateLiveGuards([...])").not.toBeNull();
-    expect(guards![1]).toMatch(/\.\.\.policyLiveParams\(name, lamp, magic\)/);
+    expect(guards![1]).toMatch(/\.\.\.policyLiveParams\(lamp\)/);
   });
 
   it("REG-AUTH-SNAPSHOT so biến môi trường với registry.json, TRƯỚC van chế độ THẬT", () => {

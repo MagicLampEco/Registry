@@ -23,11 +23,18 @@
 //      nên nó là chỗ DUY NHẤT trong SDK phát hiện được sự bất đồng giữa hai đường đọc.
 //      Gương của R-ADDR/U-ADDR/M-ADDR on-chain (Math-Spec §8 T16).
 //      ⚠ `undefined` = CHƯA ĐO, không phải "sạch". Kiểm bằng `=== false`, đừng dùng `!`.
+//      `safeToRouteFees` từ chối khi van #3 hoặc #4 chưa đo.
+//
+// Bốn van trả lời "kho này có đúng là kho hồ sơ trỏ tới không". Chúng KHÔNG so nội dung: `cut_bps`
+// và `accepted_assets` trong hồ sơ là bản sao niêm yết, kho mới là chuẩn (PK7). Cần con số thật thì
+// gọi `compareEntryWithCustodyDatum`.
 //
 // ⛔ Đây là VAN SDK. SDK KHÔNG ép được — người tích hợp PHẢI tự gọi trước khi route phí.
 
 import { Data } from "@lucid-evolution/lucid";
 import type { PlatformEntry, PlatformStatus } from "./types.js";
+import type { AssetKey } from "./types.js";
+import type { CustodyDatum } from "./treasuryShapes.js";
 import { decodePlatformEntry } from "./registryDatum.js";
 import { shapeNonCustodial } from "./registrationBuilder.js";
 
@@ -40,8 +47,8 @@ export interface QueryUtxo {
   /** script hash của payment credential địa chỉ UTxO (hex 28-byte). Tuỳ chọn — cấp để đối
    *  soát van #3 và để `verifyEntryAgainstCustody` so với entry.custody_hash. */
   scriptHash?: string;
-  /** phần STAKE của địa chỉ UTxO. `null`/`undefined` = địa chỉ enterprise (không phần stake);
-   *  chuỗi = có phần stake. Tuỳ chọn — cấp để đối soát van #4.
+  /** phần STAKE của địa chỉ UTxO. `null` = đã đo, địa chỉ enterprise (không phần stake); chuỗi
+   *  khác rỗng = có phần stake; `undefined` hoặc chuỗi rỗng = chưa đo. Cấp để đối soát van #4.
    *
    *  ⚠ `undefined` ở đây nghĩa là "bên gọi KHÔNG cấp", không phải "đã đo và không có". Van #4
    *  vì thế chỉ chạy khi bên gọi cấp `registryScriptHash`, và nó đọc `undefined` là chưa đo —
@@ -219,10 +226,11 @@ export function scanRegistry(
       //
       // `exactOptionalPropertyTypes` bật ⇒ "chưa đo" phải là KHÔNG CÓ KHOÁ, không phải khoá
       // mang `undefined`. Hợp với ngữ nghĩa: cờ vắng mặt = van này chưa chạy.
-      if (foreignScript || u.stakeCredential === undefined) {
+      // Chuỗi rỗng cũng là chưa đo: enterprise phải ghi rõ `null`, còn "" thường là giải mã hỏng.
+      if (foreignScript || u.stakeCredential === undefined || u.stakeCredential === "") {
         out.push({ ...base, foreignScript });
       } else {
-        const stakedVariant = u.stakeCredential !== null && u.stakeCredential !== "";
+        const stakedVariant = u.stakeCredential !== null;
         out.push({ ...base, foreignScript, stakedVariant });
       }
     } else {
@@ -308,9 +316,124 @@ export function verifyEntryAgainstCustody(
   return { ok: true };
 }
 
+/** Phần datum kho mà phép so đọc. Bộ giải mã trả thừa trường thì không sao. */
+export type ComparableCustodyDatum =
+  Pick<CustodyDatum, "lamp_policy" | "instance_id" | "accepted_assets" | "cut_bps">;
+
+export interface CustodyComparison {
+  /** TRUE = kho đúng là kho của hồ sơ VÀ hồ sơ khớp kho ở `cut_bps`, `accepted_assets`. */
+  ok: boolean;
+  /** Mọi chỗ lệch hoặc không đo được, không dừng ở chỗ đầu. */
+  reasons: string[];
+  /** Giá trị ràng buộc, đọc từ kho (PK7). Vắng mặt khi chưa đọc được datum của đúng kho. */
+  custody?: ComparableCustodyDatum;
+}
+
+function assetLabel(a: AssetKey): string {
+  const policy = normHex(a.policy);
+  const name = normHex(a.name);
+  // Policy rỗng mà tên khác rỗng không phải ADA: giữ nguyên cặp để nó lộ ra là lệch.
+  return policy === "" && name === "" ? "ADA" : `${policy}.${name}`;
+}
+
+/**
+ * So `(cut_bps, accepted_assets)` niêm yết trong hồ sơ với datum của kho THẬT (PK7). Kho là chuẩn:
+ * lệch thì dùng giá trị ở `custody`, và platform nên cập nhật hồ sơ.
+ *
+ * `decodeCustodyDatum` do bên gọi TIÊM (SDK Treasury có `custodyDatumFromCbor`): Registry không
+ * nhập SDK Treasury. Hàm tự lấy datum từ chính `custodyUtxo` đã qua `verifyEntryAgainstCustody`,
+ * thay vì nhận datum đã giải mã, để datum không thể là của một UTxO khác.
+ *
+ * `accepted_assets` so theo TẬP: kho chỉ nối đuôi nên thứ tự được phép khác. Kho nhận LAMP qua
+ * `lamp_policy` dù không kê, nên hồ sơ kê LAMP còn kho không kê thì KHÔNG lệch; muốn nhận ra đúng
+ * token đó phải cấp `lampAssetName` (từ `lampNameFor(network)`, KHÔNG lấy từ chính hồ sơ), thiếu hoặc
+ * rỗng thì báo "chưa đo được" chứ không đoán.
+ *
+ * Chiều ngược lại không báo: kho luôn nhận LAMP qua `lamp_policy`, nên hồ sơ không kê LAMP thì hàm
+ * im, dù kho có kê LAMP trong `accepted_assets` hay không (có kê thì cần `lampAssetName` để đo).
+ *
+ * Hàm tin `custodyUtxo` do bên gọi đưa: ai cũng dựng được một kho mang NFT đúng tên, nên phải đọc
+ * UTxO từ chuỗi và nối hồ sơ về đúng sổ (`safeToRouteFees`) trước khi dùng `custody`.
+ *
+ * KHÔNG so `governance_ref`: hai trường trùng tên nhưng khác nghĩa (CONTRACT §2).
+ */
+export function compareEntryWithCustodyDatum(
+  entry: PlatformEntry,
+  custodyUtxo: QueryUtxo,
+  decodeCustodyDatum: (cborHex: string) => ComparableCustodyDatum,
+  opts: { lampAssetName?: string } = {},
+): CustodyComparison {
+  const bind = verifyEntryAgainstCustody(entry, custodyUtxo);
+  if (!bind.ok) return { ok: false, reasons: [`không phải kho của hồ sơ: ${bind.reason}`] };
+  if (!custodyUtxo.datum) {
+    return { ok: false, reasons: ["custodyUtxo.datum trống — không có gì để so"] };
+  }
+
+  let custody: ComparableCustodyDatum;
+  try {
+    custody = decodeCustodyDatum(custodyUtxo.datum);
+    if (typeof custody?.lamp_policy !== "string" || typeof custody.instance_id !== "string"
+      || typeof custody.cut_bps !== "bigint" || !Array.isArray(custody.accepted_assets)
+      || custody.accepted_assets.some((a) => typeof a?.policy !== "string" || typeof a.name !== "string")) {
+      throw new Error("bộ giải mã trả datum thiếu trường hoặc sai kiểu");
+    }
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    return { ok: false, reasons: [`không giải mã được datum kho: ${msg}`] };
+  }
+
+  const reasons: string[] = [];
+  if (normHex(custody.instance_id) !== normHex(entry.instance_id)) {
+    // Kho thật ép instance_id == tên NFT, nên lệch ở đây nghĩa là datum không đáng tin.
+    return {
+      ok: false,
+      reasons: [
+        `datum kho khai instance_id ${normHex(custody.instance_id)}, hồ sơ trỏ `
+        + `${normHex(entry.instance_id)}`,
+      ],
+    };
+  }
+  if (custody.cut_bps !== entry.cut_bps) {
+    reasons.push(`cut_bps: hồ sơ ${entry.cut_bps}, kho ${custody.cut_bps} (kho là chuẩn)`);
+  }
+
+  const listed = new Set(entry.accepted_assets.map(assetLabel));
+  const accepted = new Set(custody.accepted_assets.map(assetLabel));
+  const lampPolicy = normHex(custody.lamp_policy);
+  // Tên rỗng là bên gọi chưa đọc được tên token, không phải token LAMP mang tên rỗng.
+  const lampAssetName = normHex(opts.lampAssetName ?? "");
+  for (const asset of entry.accepted_assets) {
+    const label = assetLabel(asset);
+    if (accepted.has(label)) continue;
+    if (normHex(asset.policy) === lampPolicy && lampPolicy !== "") {
+      if (lampAssetName === "") {
+        reasons.push(`${label}: cùng policy LAMP của kho nhưng chưa cấp lampAssetName, chưa đo được`);
+        continue;
+      }
+      if (normHex(asset.name) === lampAssetName) continue;
+    }
+    reasons.push(`${label}: hồ sơ kê, kho KHÔNG nhận`);
+  }
+  for (const asset of custody.accepted_assets) {
+    const label = assetLabel(asset);
+    if (listed.has(label)) continue;
+    if (normHex(asset.policy) === lampPolicy && lampPolicy !== "") {
+      if (lampAssetName === "") {
+        reasons.push(`${label}: cùng policy LAMP của kho nhưng chưa cấp lampAssetName, chưa đo được`);
+        continue;
+      }
+      if (normHex(asset.name) === lampAssetName) continue;
+    }
+    reasons.push(`${label}: kho nhận, hồ sơ không kê`);
+  }
+  return { ok: reasons.length === 0, reasons, custody };
+}
+
 /**
  * Gộp bốn van thành một lượt kiểm cho MỘT platform trước khi route phí.
- * Trả {ok:false, reasons:[...]} nếu bất kỳ van nào chưa qua. Đây là tiện ích — nó KHÔNG thay
+ * Trả {ok:false, reasons:[...]} nếu bất kỳ van nào chưa qua, KỂ CẢ van chưa đo: quét mà không cấp
+ * `registryScriptHash` thì van #3 và #4 chưa chạy, không cấp `stakeCredential` (địa chỉ enterprise
+ * phải ghi rõ `null`) thì van #4 chưa chạy. Đây là tiện ích — nó KHÔNG thay
  * bên tích hợp quyết định; nó chỉ khiến việc bỏ qua van thành cố ý chứ không phải vì quên.
  */
 export function safeToRouteFees(
@@ -320,6 +443,14 @@ export function safeToRouteFees(
   const reasons: string[] = [];
   if (p.duplicate) reasons.push("platform_id TRÙNG trong lô quét (van #2) — phải chọn bằng đối soát kho hoặc từ chối");
   if (p.foreignScript === true) reasons.push("beacon NFT nằm ngoài registry validator thật (van #3)");
+  if (p.foreignScript === undefined) {
+    reasons.push("CHƯA ĐO van #3 và #4 — quét lại với `registryScriptHash`");
+  }
+  if (p.foreignScript === false && p.stakedVariant === undefined) {
+    reasons.push(
+      "CHƯA ĐO van #4 — cấp `stakeCredential` cho mỗi UTxO (địa chỉ enterprise thì ghi `null`)",
+    );
+  }
   if (p.stakedVariant === true) {
     reasons.push(
       "hồ sơ ở BIẾN THỂ STAKE của registry (van #4) — đúng payment credential, khác địa chỉ; " +

@@ -131,7 +131,7 @@ export function verifyCustodyBinding(
 }
 
 // ── HÌNH DẠNG LÀ HẠNG (gương shape_custodial / shape_non_custodial) ────────
-// Nguồn: onchain/lib/magiclamp/registry/platform.ak:141-157 (đọc 2026-08-14).
+// Nguồn: onchain/lib/magiclamp/registry/platform.ak ▸ shape_custodial, shape_non_custodial (đọc 2026-08-14).
 //
 // Có ĐÚNG HAI hình dạng hợp lệ, và "hình dạng chính là hạng":
 //   CÓ KHO   — dịch vụ thu tiền qua một Treasury custody instance.
@@ -172,7 +172,7 @@ export function entryShapeValid(e: PlatformEntry): boolean {
 }
 
 // ── entry_well_formed (gương R-WF + R-VER + beacon_policy) ─────────────────
-// Gương `platform.entry_well_formed` (platform.ak:209-213).
+// Gương `platform.entry_well_formed` (platform.ak ▸ entry_well_formed).
 
 export function entryWellFormed(e: PlatformEntry): boolean {
   return e.spec_version === SPEC_VERSION_V2
@@ -181,7 +181,7 @@ export function entryWellFormed(e: PlatformEntry): boolean {
     && e.created_epoch >= 0n
     && e.status === "Active"
     // Gọi `mutableFieldsValid` thay vì chép lại — giữ ĐÚNG quan hệ bao hàm mà on-chain vừa
-    // dựng (`platform.ak:209-213`). Hai hàm gác cùng một datum ở hai thời điểm; ràng thành
+    // dựng (`platform.ak ▸ entry_well_formed`). Hai hàm gác cùng một datum ở hai thời điểm; ràng thành
     // bao hàm thì "vá nửa đường" không biểu diễn được: mọi điều kiện thêm vào hàm kia tự
     // áp cho cửa đăng ký. Giá phải trả, giống hệt bên on-chain: NỚI hàm kia là nới luôn
     // cửa này — chủ ý, vì nới một cửa mà quên cửa còn lại tệ hơn.
@@ -199,7 +199,7 @@ export function governanceRefNotSelf(e: PlatformEntry, registryHash: string): bo
 }
 
 // ── ĐỒNG THUẬN QUẢN TRỊ — gương `util.governance_consented` ─────────────────
-// Nguồn: onchain/lib/magiclamp/registry/util.ak:204-216 (đọc 2026-08-14).
+// Nguồn: onchain/lib/magiclamp/registry/util.ak ▸ governance_consented (đọc 2026-08-14).
 //
 // On-chain "cổng quản trị đã đồng thuận" có ĐÚNG HAI nghĩa, không có nghĩa thứ ba: trong
 // CHÍNH tx đó,
@@ -279,14 +279,14 @@ export function identityPreserved(a: PlatformEntry, b: PlatformEntry): boolean {
 }
 
 // ── mutable_fields_valid (gương U-MUT / M-MUT) ─────────────────────────────
-// Gương `platform.mutable_fields_valid` (platform.ak:242-249).
+// Gương `platform.mutable_fields_valid` (platform.ak ▸ mutable_fields_valid).
 //
 // Ép ĐÚNG 28 byte cho `governance_ref` (không chỉ "khác rỗng"): giá trị rác trỏ tới một
 // script KHÔNG TỒN TẠI làm `governance_consented` thành hằng False vĩnh viễn ⇒ hồ sơ không
 // Retire được, không di trú tiếp được, không đổi được năm trường quản trị.
 // Và dùng lại `shape_*` để hồ sơ sau cập nhật vẫn thuộc đúng MỘT hạng — cấm nửa vời.
 
-/** R-CAP: trần số phần tử `accepted_assets` — gương `platform.max_accepted_assets` (`platform.ak:90`). */
+/** R-CAP: trần số phần tử `accepted_assets` — gương `platform.max_accepted_assets` (`platform.ak ▸ max_accepted_assets`). */
 export const MAX_ACCEPTED_ASSETS = 32;
 
 /**
@@ -300,7 +300,7 @@ export const MAX_ACCEPTED_ASSETS = 32;
 export const SUBSTRATE_FLAGS_MAX = 65535n;
 
 /**
- * R-GOVDIST: gương `platform.governance_ref_distinct` (`platform.ak:188`).
+ * R-GOVDIST: gương `platform.governance_ref_distinct` (`platform.ak ▸ governance_ref_distinct`).
  *
  * `governance_ref` trùng `custody_hash` là GIẢ MẠO ĐỒNG THUẬN: `custody.ak` nhánh `Collect`
  * là permissionless (đo: `grep -c "extra_signatories" custody.ak` → 0), nên ai cũng dựng
@@ -417,7 +417,7 @@ export interface TimeBucketWindow {
  * đăng ký phải nằm GỌN trong MỘT ô — cả hai cận hữu hạn và cùng ô — rồi `created_epoch` phải
  * bằng đúng ô đó. Cửa sổ trải qua biên ô bị TỪ CHỐI: đặt cận dưới ở ô cũ rồi submit muộn là
  * cách "đóng băng" mốc, mà trường này bất biến nên sai một lần là sai mãi.
- * Nguồn: onchain/lib/magiclamp/registry/util.ak:161-202 (đọc 2026-08-14).
+ * Nguồn: onchain/lib/magiclamp/registry/util.ak ▸ get_time_bucket_bounded (đọc 2026-08-14).
  */
 export function timeBucketInWindow(bucket: bigint, w: TimeBucketWindow): boolean {
   return w.from === w.to && bucket === w.from;
@@ -445,7 +445,7 @@ export interface TxValidityWindow {
 /**
  * Dựng `validFrom`/`validTo` cho một tx phải thoả R-EPOCH.
  *
- * HỢP ĐỒNG VỚI ON-CHAIN (util.ak:166-169): ledger mã hoá `invalid_before` là biên dưới BAO
+ * HỢP ĐỒNG VỚI ON-CHAIN (util.ak ▸ get_time_bucket_bounded): ledger mã hoá `invalid_before` là biên dưới BAO
  * GỒM và `invalid_hereafter` là biên trên LOẠI TRỪ, nên validator đọc `hi_ms = validTo - 1`.
  * Điều kiện "gọn trong ô b" vì thế là:
  *     b * 432_000_000  ≤  validFrom      và      validTo  ≤  (b + 1) * 432_000_000
@@ -951,7 +951,7 @@ export function planUpdateEntry(
   // ⚠ Thiếu phép so này thì hàm KHÔNG hỏng — nó PHÁT BIỂU SAI, và đó là kiểu tệ hơn: `nftUnit`
   // cùng `entryValue` được dựng từ `scripts.beaconPolicy`, nên truyền nhầm policy là `summary`
   // in ra một unit token KHÔNG TỒN TẠI, còn `entryValue` mô tả một ô hồ sơ không ai tiêu nổi.
-  // Bên lắp giao dịch đọc đúng thứ đó rồi dựng tx theo. Tiền lệ cách viết: onboard.ts:104
+  // Bên lắp giao dịch đọc đúng thứ đó rồi dựng tx theo. Tiền lệ cách viết: `onboardPlatform`
   // canh hàm `planSeed` được tiêm trả đúng `seedPolicy` đã yêu cầu.
   if (normHex(scripts.beaconPolicy) !== normHex(entryIn.beacon_policy)) {
     throw new Error(

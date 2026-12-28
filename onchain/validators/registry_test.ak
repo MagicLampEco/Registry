@@ -1269,7 +1269,7 @@ test migrate_half_shape_clear_assets() fail {
 
 // 23f'. Hồ sơ VÀO nửa vời được "chữa" thành CÓ KHO qua đường DI TRÚ (fail) — canh ĐÚNG
 //       M-SHAPE. Đối xứng bắt buộc với 23d': Migrate ghi được đúng những trường Update ghi
-//       được, nên hở một cửa là hở cả hai (bài học M-GOV2, registry.ak:124).
+//       được, nên hở một cửa là hở cả hai (bài học M-GOV2).
 //       23e chết ở M-ID, 23f chết ở M-MUT ⇒ gỡ M-SHAPE đi cả hai vẫn xanh.
 test migrate_shape_repair_from_half_shape_rejected() fail {
   let e_out = PlatformEntry { ..entry_in(), spec_version: 3 }
@@ -1823,7 +1823,7 @@ test migrate_substrate_flags_change_ok() {
 //
 //      Lai lịch, giữ vì nó dạy chỗ phải quét chứ không chỉ dạy luật: bài này SINH RA
 //      dưới dạng bài chứng minh một lỗ ĐANG MỞ, và nó XANH — `pure_revive`
-//      (`registry.ak:231`) liệt kê từng trường khả biến phải y hệt, nhưng liệt kê bằng
+//      (`registry.ak ▸ U-REVIVE`) liệt kê từng trường khả biến phải y hệt, nhưng liệt kê bằng
 //      TAY: spec_version · governance_ref · accepted_assets · cut_bps. `substrate_flags`
 //      là trường thứ 12, nằm ngoài danh sách ⇒ một tx `Paused → Active` vẫn được tính là
 //      "hồi sinh thuần tuý" dù lời khai nền đã đổi, và ngoại lệ U-SIG khi đó nhận

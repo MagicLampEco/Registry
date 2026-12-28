@@ -21,7 +21,7 @@
 import {
   NETWORK, MS_PER_TIME_BUCKET, txValidityForTimeBucket, validityFitsOneBucket,
   makeLucidOrNull, walletPkh,
-  resolveCustodyHash, resolveSeedPolicy, resolveLampPolicy, resolveMagicPolicy,
+  resolveCustodyHash, resolveSeedPolicy, resolveLampPolicy,
   resolveRegistryAuthority,
   loadRegistry, saveRegistered, explorerTx, applyRegistry,
   evaluateLiveGuards, warnLiveBlocked,
@@ -35,6 +35,7 @@ import {
   type CustodyRef, type TimeBucketWindow, type GovernanceProof,
 } from "../offchain/src/registrationBuilder.js";
 import { onboardPlatform } from "../offchain/src/onboard.js";
+import { lampNameFor } from "../offchain/src/encoding.js";
 import type { PlanSeedFn } from "../offchain/src/treasuryShapes.js";
 import type { PlatformConfig, RegistryScripts } from "../offchain/src/types.js";
 // Hồ sơ mẫu nằm ở examples/ — mỗi đội tự viết hồ sơ của mình theo khung _template.ts.
@@ -62,11 +63,12 @@ function buildConfig(
     genesisRef: { transaction_id: string; output_index: bigint };
     seedPolicy: string;
     lampPolicy: string;
-    magicPolicy: string;
+    lampName: string;
   },
 ): PlatformConfig {
   const common = {
     lampPolicy:        opts.lampPolicy,
+    lampName:          opts.lampName,
     registryAuthority: opts.registryAuthority,
     // examples/ còn khai theo tên cũ `msPerEpoch` (thư mục đó ngoài phạm vi sửa đợt này).
     // GIÁ TRỊ thì đã đúng: hằng ô thời gian của on-chain, không còn lấy theo mạng.
@@ -76,7 +78,7 @@ function buildConfig(
     seedPolicy:        opts.seedPolicy,
     ...(GOVERNANCE_REF_ENV ? { governanceRef: GOVERNANCE_REF_ENV } : {}),
   };
-  if (name === "phoenixkey") return phoenixKeyConfig({ ...common, magicPolicy: opts.magicPolicy });
+  if (name === "phoenixkey") return phoenixKeyConfig(common);
   if (name === "orilife")    return oriLifeConfig(common);
   return aladinWorkConfig(common);
 }
@@ -140,7 +142,6 @@ async function main(): Promise<void> {
   const custody  = resolveCustodyHash();
   const seed     = resolveSeedPolicy();
   const lamp     = resolveLampPolicy();
-  const magic    = resolveMagicPolicy();
   const custodyOutRef = parseOutRef(process.env.CUSTODY_UTXO ?? "");
 
   // R-EPOCH: validity_range của tx đăng ký phải nằm GỌN trong MỘT Ô THỜI GIAN, và
@@ -171,7 +172,7 @@ async function main(): Promise<void> {
     { name: "registry_authority", value: registry.registryAuthority, placeholder: registry.authoritySource !== "env" },
     { name: "custody_hash",       value: custody.value, placeholder: custody.source !== "env" },
     { name: "seed_policy",        value: seed.value,    placeholder: seed.source !== "env" },
-    ...policyLiveParams(name, lamp, magic),
+    ...policyLiveParams(lamp),
     { name: "custody_utxo",       value: process.env.CUSTODY_UTXO ?? "", placeholder: custodyOutRef === null },
     // R-GOVLIVE: không có cách nối cổng quản trị vào tx thì tx đăng ký chắc chắn bị từ chối.
     // Van này chặn ngay, thay vì để dựng ra một tx chết.
@@ -202,7 +203,7 @@ async function main(): Promise<void> {
     genesisRef: { transaction_id: "00".repeat(32), output_index: 0n },
     seedPolicy: seed.value,
     lampPolicy: lamp.value,
-    magicPolicy: magic.value,
+    lampName: lampNameFor(NETWORK),
   });
 
   // Mỗi hồ sơ nên có cổng quản trị riêng — cảnh báo sớm nếu trùng.
@@ -286,6 +287,9 @@ async function main(): Promise<void> {
         scripts,
         // Bắt buộc ở đường này; thiếu hoặc trùng governance_ref thì hàm ném ONBOARD-POINTER.
         custodyPointerPolicy: CUSTODY_POINTER_POLICY_ENV,
+        // Trường 0 của datum kho. Giá trị mẫu chỉ tới được đây ở chế độ KHÔ (xem policyLiveParams).
+        lampPolicy: lamp.value,
+        lampName: lampNameFor(NETWORK),
         custodyHash: custody.value,
         seedPolicy: seed.value,
         createdEpoch, timeBucketWindow,

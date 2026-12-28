@@ -24,7 +24,7 @@
 
 import type { PlatformConfig } from "../offchain/src/types.js";
 import type { FeeEvent, PriceFn, PricedItem } from "../offchain/src/collectAdapter.js";
-import { ADA, asciiToHex, padHash28 } from "../offchain/src/encoding.js";
+import { ADA, asciiToHex, lampAsset, padHash28 } from "../offchain/src/encoding.js";
 import { usdToOildrop, LAMP_USD_DEFAULT } from "./orilife.js";
 
 // ── Bucket map marketplace (kế toán custody) ─────────────────────────────────
@@ -133,10 +133,12 @@ export function estimateTaskFeeUsd(args: {
  */
 export function makeAladinWorkPriceFn(opts: {
   lampPolicy: string;
+  /** Asset name LAMP của mạng (`lampNameFor`): testnet và Mainnet khác nhau. */
+  lampName: string;
   lampUsd?: number;
 }): PriceFn {
   const lampUsd = opts.lampUsd ?? LAMP_USD_DEFAULT;
-  const lamp = { policy: opts.lampPolicy.toLowerCase(), name: asciiToHex("LAMP") };
+  const lamp = lampAsset(opts.lampPolicy, opts.lampName);
 
   return (event: FeeEvent): PricedItem | null => {
     if (!(event.eventType in TASK_BASE_FEE_USD)) return null;   // event không thu qua adapter này.
@@ -169,6 +171,8 @@ export function makeAladinWorkPriceFn(opts: {
  */
 export function aladinWorkConfig(opts: {
   lampPolicy: string;
+  /** Asset name LAMP của mạng (`lampNameFor`): testnet và Mainnet khác nhau. */
+  lampName: string;
   registryAuthority: string;
   msPerEpoch: bigint;
   reservedMinAda: bigint;
@@ -184,7 +188,7 @@ export function aladinWorkConfig(opts: {
     platformId: asciiToHex("AladinWork"),
     instanceId: asciiToHex("aladinwork-custody-v1"),
     acceptedAssets: [
-      { policy: opts.lampPolicy.toLowerCase(), name: asciiToHex("LAMP") },
+      lampAsset(opts.lampPolicy, opts.lampName),
       { ...ADA },
     ],
     buckets: [

@@ -22,7 +22,7 @@
 //     hiện ra khi quét sổ theo policy.
 //     ⛔ ĐÍNH CHÍNH 2026-08-15 — bản trước của khối này còn viết thêm "muốn chi tiêu nó
 //     vẫn phải có chữ ký authority (U-SIG/M-SIG)". Câu đó SAI, và audit đối kháng
-//     (lĩnh vực cardano) đã dựng PoC PASS. Đường đi: `validators/registry.ak:237-243`
+//     (lĩnh vực cardano) đã dựng PoC PASS. Đường đi: `validators/registry.ak ▸ U-SIG`
 //     cho U-SIG một NGOẠI LỆ — `pure_revive && governance_consented(entry_in.
 //     governance_ref)`. Trong ô TỰ DỰNG thì kẻ dựng khai CẢ BA lời: `beacon_policy`
 //     (qua U-NFT bằng policy hắn tự đúc), `governance_ref` (trỏ script hắn kiểm soát),
@@ -155,8 +155,8 @@ pub type PlatformEntry {
   // (`validators/arity_poc_test.ak` đo: soft-cast của Aiken kiểm KHỚP ĐÚNG ARITY).
   //
   // VÌ SAO MỘT `Int` CHỨ KHÔNG BỐN `Bool`. Bốn `Bool` tiêu bốn ô arity và hết đường mở
-  // rộng VĨNH VIỄN sau deploy — nền thứ năm sẽ không có chỗ đặt, vì `MigrateEntry` (đường
-  // nâng lược đồ duy nhất) không đưa được hồ sơ sang lược đồ khác số trường. Một `Int`
+  // rộng tại chỗ sau deploy — nền thứ năm cần một trường mới, tức một registry validator mới
+  // và một lượt `MigrateEntry` cho MỌI hồ sơ (M-FORWARD nhận trường nối đuôi). Một `Int`
   // tiêu MỘT ô arity, và thêm nền sau này chỉ tốn một bit: không đụng arity, không đổi
   // script hash, không phải di trú hồ sơ nào. Người sau sẽ hỏi — câu trả lời nằm ở đây.
   //
@@ -233,28 +233,28 @@ pub fn shape_non_custodial(e: PlatformEntry) -> Bool {
 ///  · `== custody_hash` — CỬA GIẢ MẠO ĐỒNG THUẬN, đã dựng lại bằng thực thi. Kho Treasury
 ///    của platform (`LAMP/Treasury/onchain/validators/custody.ak`) có nhánh `Collect`
 ///    PERMISSIONLESS — đo 2026-09-01: `command grep -c "extra_signatories" custody.ak` →
-///    **0**, tức không nhánh nào của kho đòi chữ ký. `governance_consented` (util.ak:230)
+///    **0**, tức không nhánh nào của kho đòi chữ ký. `util.governance_consented`
 ///    chỉ hỏi "có input nào ở `Script(governance_ref)` bị chi tiêu không", nên ai cũng
 ///    ghép được một input kho vào tx. Hệ quả: `registry_authority` MỘT MÌNH dựng được tx
 ///    {ô hồ sơ + một input kho redeemer `Collect`} và đặt `status = Retired` — U-GOV qua,
-///    U-TERMINAL (`registry.ak:202`) khoá luôn ⇒ gỡ niêm yết VĨNH VIỄN bằng một chữ ký.
+///    U-TERMINAL (`registry.ak`) khoá luôn ⇒ gỡ niêm yết VĨNH VIỄN bằng một chữ ký.
 ///    Cùng đường đó đổi được `cut_bps`, `accepted_assets`, hoặc di trú hồ sơ đi. Mà khai
 ///    `governance_ref = custody_hash` là nhầm lẫn RẤT tự nhiên ("kho của tôi gác luật của
 ///    tôi"), không cần ác ý ai cũng khai được.
 ///  · `== seed_policy` / `== beacon_policy` — CỬA TỰ KHOÁ. Hai giá trị đó là minting
-///    policy: `registry_beacon` có `else(_) { fail }` (registry_beacon.ak:202) nên MỌI
+///    policy: `registry_beacon` có `else(_) { fail }` nên MỌI
 ///    input đặt ở `Script(beacon_policy)` làm hỏng tx, và `custody_seed` cùng hình dạng.
 ///    Không input nào ở đó chi tiêu được ⇒ `governance_consented` là hằng False vĩnh viễn
-///    ⇒ hồ sơ không Retire, không di trú, không đổi ba trường quản trị được nữa. Cùng họ
-///    với PoC `newF` (di trú tới một script chỉ có `mint`, ghi ở registry.ak:93-104).
+///    ⇒ hồ sơ không Retire, không di trú, không đổi trường nào trong `governed_fields_changed` được nữa. Cùng họ
+///    với PoC `newF` (di trú tới một script chỉ có `mint`, ghi ở registry.ak ▸ M-DEST).
 ///
-/// ⚠ ĐỪNG NHẦM VỚI CHỐT Ở `util.ak:215-221` ("KHÔNG vá bằng mã ở v2"). Chốt ấy nói về ca
+/// ⚠ ĐỪNG NHẦM VỚI CHỐT Ở `util.ak ▸ governance_consented` ("KHÔNG vá bằng mã ở v2"). Chốt ấy nói về ca
 /// TỔNG QUÁT — "cổng quản trị của platform có một nhánh permissionless" — thứ validator
 /// KHÔNG kiểm được on-chain (nó không đọc được mã của script lạ) và đã chuyển sang chuẩn
 /// đăng ký. Đây là ca RIÊNG và KIỂM ĐƯỢC: `governance_ref` trùng ĐÚNG MỘT giá trị khác
 /// nằm trong CHÍNH datum này — so hai trường với nhau, không cần biết gì về script bên
-/// ngoài. Cùng họ với `R-GOVSELF` (registry_beacon.ak:133) và `entry_out.governance_ref
-/// != own_hash` (registry.ak:217), hai cổng đã có sẵn. Ai định xoá dòng này: đọc lại đoạn
+/// ngoài. Cùng họ với `R-GOVSELF` (registry_beacon.ak) và `entry_out.governance_ref
+/// != own_hash` (registry.ak ▸ U-GOVSELF-OUT), hai cổng đã có sẵn. Ai định xoá dòng này: đọc lại đoạn
 /// trên, đó là ca có PoC.
 pub fn governance_ref_distinct(e: PlatformEntry) -> Bool {
   e.governance_ref != e.custody_hash && e.governance_ref != e.seed_policy && e.governance_ref != e.beacon_policy
@@ -264,7 +264,7 @@ pub fn governance_ref_distinct(e: PlatformEntry) -> Bool {
 /// Active, CỘNG toàn bộ điều kiện của `mutable_fields_valid`.
 ///
 /// ⚠ VÌ SAO GỌI `mutable_fields_valid` THAY VÌ CHÉP LẠI ĐIỀU KIỆN. Registry đã ăn đúng
-/// lỗi này một lần (M-GOV2, xem registry.ak:124-132): một ràng buộc dựng ở cửa này, cửa
+/// lỗi này một lần (M-GOV2, xem đầu tệp registry.ak): một ràng buộc dựng ở cửa này, cửa
 /// anh em ghi được cùng trường mà không mang cùng ràng buộc ⇒ mới vá nửa lỗ. Hai hàm này
 /// gác CÙNG một datum ở hai thời điểm — đăng ký (cửa đúc) và sau cập nhật/di trú (hai cửa
 /// spend). Ràng thành quan hệ BAO HÀM thì "vá nửa đường" không biểu diễn được nữa: mọi
@@ -294,7 +294,8 @@ pub fn identity_preserved(a: PlatformEntry, b: PlatformEntry) -> Bool {
 ///
 /// Ép ĐÚNG 28 byte cho `governance_ref` (không chỉ "khác rỗng"): một giá trị rác trỏ tới
 /// script không tồn tại làm `governance_consented` thành hằng False vĩnh viễn ⇒ hồ sơ
-/// không Retire được, không di trú tiếp được, không đổi được ba trường quản trị. Nhánh
+/// không Retire được, không di trú tiếp được, không đổi được trường nào trong
+/// `governed_fields_changed`. Nhánh
 /// cứu (MigrateEntry) mà thiếu ràng buộc này thì TỰ TẠO LẠI đúng cái kẹt nó sinh ra để cứu.
 ///
 /// ⚠ HÀM NÀY KHÔNG ĐỦ ĐỂ CHẶN HỒ SƠ TỰ KHOÁ. `own_hash` / `new_registry_hash` dài ĐÚNG
@@ -307,7 +308,7 @@ pub fn identity_preserved(a: PlatformEntry, b: PlatformEntry) -> Bool {
 /// shape_custodial(out)`), vì hai hàm này chỉ nói về một entry đơn lẻ.
 ///
 /// ⚠ HÀM NÀY LÀ ĐÁY CHUNG CỦA CẢ BA CỬA. `entry_well_formed` gọi nó ⇒ cửa đúc
-/// (registry_beacon.ak:131, R-WF) áp; `registry.ak:211` (U-MUT) và `:308` (M-MUT) gọi
+/// (registry_beacon.ak ▸ R-WF) áp; `registry.ak` ở U-MUT và M-MUT gọi
 /// thẳng ⇒ hai cửa spend áp. Thêm điều kiện ở đây là thêm cho cả ba; đừng thêm ở một chỗ
 /// khác rồi tưởng đã đủ.
 ///
@@ -315,7 +316,7 @@ pub fn identity_preserved(a: PlatformEntry, b: PlatformEntry) -> Bool {
 /// `entry_well_formed`: hàm kia GỌI hàm này ở dòng cuối, còn hai nhánh spend gọi THẲNG
 /// hàm này ⇒ một dòng phủ cả ba cửa (R-WF, U-MUT, M-MUT). Đặt ở `entry_well_formed` chỉ
 /// phủ cửa đúc, và KHÔNG có lỗi biên dịch nào báo cho biết hai cửa spend đang hở — đúng
-/// lớp lỗi "vá nửa đường" mà M-GOV2 đã ăn một lần (registry.ak:124).
+/// lớp lỗi "vá nửa đường" mà M-GOV2 đã ăn một lần (registry.ak ▸ M-GOV2).
 /// Vế `>= 0` KHÔNG thừa: `Int` của Aiken là số nguyên có dấu, nên `-1` (mọi bit bật trong
 /// biểu diễn hai-bù) qua được vế trên nếu chỉ chặn một chiều — và một lời khai âm không
 /// có nghĩa nào trong hệ cờ bit.
@@ -377,10 +378,10 @@ pub fn app_signer_not_script(e: PlatformEntry, h: ByteArray) -> Bool {
 /// ⚠ ĐỌC KÈM GIẢ ĐỊNH TRIỂN KHAI — mấy dòng trên tuyên "authority ký VÀ đồng thuận quản
 /// trị của chính platform", và câu đó mô tả CƠ CHẾ, không mô tả mức bảo vệ đang có. Trong
 /// cấu hình v1, `registry_authority` và `governance_ref` là CÙNG một committee bootstrap
-/// (`util.ak:226-229`, dẫn `Specs/CONTRACT.md:129-131, 284-286`) ⇒ "hai bên" ở đó THỰC
+/// (`util.ak ▸ governance_consented`, dẫn `Specs/CONTRACT.md` ▸ "committee bootstrap") ⇒ "hai bên" ở đó THỰC
 /// CHẤT LÀ MỘT BÊN, và nhóm trường này được bảo vệ ở đúng mức một chữ ký. Rào hai bên chỉ
 /// có nghĩa thật khi platform vận hành `governance_ref` riêng — điều mà chuẩn đăng ký đòi
-/// khai chứ mã không ép được. Không vá bằng mã ở v2 (chốt ở `util.ak:215`); vá ở đây bằng
+/// khai chứ mã không ép được. Không vá bằng mã ở v2 (chốt ở `util.ak ▸ governance_consented`); vá ở đây bằng
 /// cách nói ra, để không ai đọc khối lý lẽ trên rồi tin nhóm này đang được gác bởi hai bên
 /// độc lập.
 pub fn governed_fields_changed(a: PlatformEntry, b: PlatformEntry) -> Bool {

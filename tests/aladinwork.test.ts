@@ -6,7 +6,7 @@ import {
 } from "../examples/aladinwork.js";
 import { usdToOildrop } from "../examples/orilife.js";
 import { eventToCollectItem } from "../offchain/src/collectAdapter.js";
-import { asciiToHex } from "../offchain/src/encoding.js";
+import { TLAMP_NAME } from "../offchain/src/encoding.js";
 import { MS_PER_TIME_BUCKET } from "../offchain/src/types.js";
 
 // Ca tham chiếu (demand=1.0, anchorTier=batch_daily → tier_mult=1.0):
@@ -50,7 +50,7 @@ describe("estimateTaskFeeUsd (§7B công thức 2 tầng)", () => {
 
 describe("AladinWork PriceFn adapter (tầng ① — LAMP cut Treasury)", () => {
   const lampPolicy = "ab".repeat(28);
-  const priceFn = makeAladinWorkPriceFn({ lampPolicy, lampUsd: 0.01 });
+  const priceFn = makeAladinWorkPriceFn({ lampPolicy, lampName: TLAMP_NAME, lampUsd: 0.01 });
 
   it("task.complete → CollectItem LAMP, amount = oildrop(3.02), bucket PROTOCOL", () => {
     const item = eventToCollectItem(
@@ -59,7 +59,7 @@ describe("AladinWork PriceFn adapter (tầng ① — LAMP cut Treasury)", () => 
     );
     expect(item).not.toBeNull();
     expect(item!.policy).toBe(lampPolicy);
-    expect(item!.name).toBe(asciiToHex("LAMP"));
+    expect(item!.name).toBe(TLAMP_NAME);
     expect(item!.amount).toBe(usdToOildrop(3.02, 0.01));
     expect(item!.amount).toBe(302_000_000n);
     expect(item!.category).toBe(ALADINWORK_BUCKETS.PROTOCOL);
@@ -85,7 +85,7 @@ describe("AladinWork PriceFn adapter (tầng ① — LAMP cut Treasury)", () => 
 describe("aladinWorkConfig", () => {
   it("accepted = [LAMP, ADA], cutBps 1000 (đề xuất), 3 bucket protocol/dispute/anchor", () => {
     const cfg = aladinWorkConfig({
-      lampPolicy: "ab".repeat(28),
+      lampPolicy: "ab".repeat(28), lampName: TLAMP_NAME,
       registryAuthority: "cd".repeat(28),
       msPerEpoch: MS_PER_TIME_BUCKET,
       reservedMinAda: 2_000_000n,
@@ -98,7 +98,7 @@ describe("aladinWorkConfig", () => {
   });
   it("cutBps override được (Aladin/DAO chốt)", () => {
     const cfg = aladinWorkConfig({
-      lampPolicy: "ab".repeat(28), registryAuthority: "cd".repeat(28),
+      lampPolicy: "ab".repeat(28), lampName: TLAMP_NAME, registryAuthority: "cd".repeat(28),
       msPerEpoch: MS_PER_TIME_BUCKET, reservedMinAda: 2_000_000n,
       genesisRef: { transaction_id: "ff".repeat(32), output_index: 0n },
       cutBps: 800n,
