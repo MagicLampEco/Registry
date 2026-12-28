@@ -62,8 +62,7 @@ export function lampAsset(policy: string, lampName: string): AssetKey {
   return { policy: policy.toLowerCase(), name: normHex(lampName) };
 }
 
-/** Chuẩn hoá hex: bỏ tiền tố `0x`, hạ chữ thường (Plutus bytes là hex trần). */
+/** Chuẩn hoá hex: bỏ tiền tố `0x`/`0X`, hạ chữ thường (Plutus bytes là hex trần). */
 export function normHex(hex: string): string {
-  const h = hex.startsWith("0x") ? hex.slice(2) : hex;
-  return h.toLowerCase();
+  return hex.toLowerCase().replace(/^0x/, "");
 }

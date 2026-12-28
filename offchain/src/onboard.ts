@@ -228,7 +228,7 @@ export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGen
   // Chỉ có dòng ADA nên khoá sắp còn lại là khoang.
   const ledger = rawLedger
     .filter((l) => l.amount !== 0n)
-    .map((l) => ({ ...l, policy: "", name: "" }))
+    .map((l) => ({ bucket_id: l.bucket_id, policy: "", name: "", amount: l.amount }))
     .sort((a, b) => (a.bucket_id < b.bucket_id ? -1 : a.bucket_id > b.bucket_id ? 1 : 0));
   if (ledger.some((l, i) => i > 0 && l.bucket_id === ledger[i - 1]!.bucket_id)) {
     throw new Error("ONBOARD-LEDGER: genesisLedger có hai dòng cùng khoang");

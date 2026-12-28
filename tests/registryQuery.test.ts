@@ -372,8 +372,11 @@ describe("compareEntryWithCustodyDatum — hồ sơ là bản sao, kho là chu�
     lamp_policy: LAMP, instance_id: entry.instance_id, accepted_assets: [ADA, MAGIC], cut_bps: 300n,
   };
   const compare = (
-    e: Partial<PlatformEntry>, d: Partial<ComparableCustodyDatum>, opts?: { lampAssetName?: string },
-  ) => compareEntryWithCustodyDatum({ ...entry, ...e }, utxo, () => ({ ...datum, ...d }), opts);
+    e: Partial<PlatformEntry>, d: Partial<ComparableCustodyDatum>,
+    opts?: { lampPolicy?: string; lampAssetName?: string },
+  ) => compareEntryWithCustodyDatum(
+    { ...entry, ...e }, utxo, () => ({ ...datum, ...d }), { lampPolicy: LAMP, ...opts },
+  );
 
   it("khớp, kể cả khi khác thứ tự và khác hoa thường → ok, trả giá trị của kho", () => {
     const accepted = [{ policy: MAGIC.policy.toUpperCase(), name: MAGIC.name.toUpperCase() }, ADA];
@@ -436,6 +439,47 @@ describe("compareEntryWithCustodyDatum — hồ sơ là bản sao, kho là chu�
     expect(compare({}, withLamp, { lampAssetName: LAMP_NAME }).ok).toBe(true);
     expect(compare({}, withLamp).reasons[0]).toMatch(/chưa đo được/);
     expect(compare({}, withLamp, { lampAssetName: asciiToHex("OTHER") }).reasons[0]).toMatch(/hồ sơ không kê/);
+  });
+
+  it("kho và hồ sơ cùng kê LAMP giả → lệch, dù hai danh sách trùng khít", () => {
+    const FAKE = "4d".repeat(28);
+    const both = { accepted_assets: [ADA, { policy: FAKE, name: LAMP_NAME }] };
+    const r = compare(both, { ...both, lamp_policy: FAKE }, { lampAssetName: LAMP_NAME });
+    expect(r.ok).toBe(false);
+    expect(r.reasons).toHaveLength(1);
+    expect(r.reasons[0]).toMatch(/kho khai 4d4d.*LAMP của mạng là 1a1a/);
+    expect(r.custody).toBeUndefined();
+  });
+
+  it("thiếu lampPolicy của mạng, hoặc sai dạng → chưa đo, không cho qua", () => {
+    const results = [
+      compareEntryWithCustodyDatum(entry, utxo, () => datum),
+      ...["", "1a", "zz".repeat(28)].map((lampPolicy) => compare({}, {}, { lampPolicy })),
+    ];
+    for (const r of results) {
+      expect(r.ok).toBe(false);
+      expect(r.reasons).toHaveLength(1);
+      expect(r.reasons[0]).toMatch(/chưa cấp lampPolicy/);
+      expect(r.custody).toBeUndefined();
+    }
+  });
+
+  it("lampPolicy viết hoa, có 0x hoặc 0X vẫn khớp", () => {
+    for (const prefix of ["", "0x", "0X"]) {
+      expect(compare({}, {}, { lampPolicy: prefix + LAMP.toUpperCase() }).ok).toBe(true);
+    }
+  });
+
+  it("dừng ở lamp_policy vẫn báo cả cut_bps lệch", () => {
+    for (const r of [
+      compare({}, { cut_bps: 500n }, { lampPolicy: "" }),
+      compare({}, { cut_bps: 500n, lamp_policy: "4d".repeat(28) }),
+    ]) {
+      expect(r.custody).toBeUndefined();
+      expect(r.reasons).toHaveLength(2);
+      expect(r.reasons[0]).toMatch(/^cut_bps/);
+      expect(r.reasons[1]).toMatch(/^lamp_policy/);
+    }
   });
 
   it("policy rỗng mà tên khác rỗng không được coi là ADA", () => {
