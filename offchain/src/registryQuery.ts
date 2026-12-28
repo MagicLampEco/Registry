@@ -350,8 +350,9 @@ function assetLabel(a: AssetKey): string {
  *
  * `lampPolicy` là policy LAMP của mạng, lấy từ cấu hình mạng chứ KHÔNG lấy từ hồ sơ hay datum kho: ai
  * cũng gieo được kho khai `lamp_policy` của token giả, rồi kê đúng token đó trong hồ sơ. Thiếu, hoặc
- * không phải 28 byte hex, thì báo "chưa đo". Cả hai ca, thiếu và lệch, đều không trả `custody`: giá trị của
- * một kho chưa chắc nhận LAMP thật thì không để bên gọi dùng.
+ * không phải 28 byte hex, thì báo "chưa đo". Cả hai ca, thiếu và lệch, đều không trả `custody`.
+ * Phép so này đọc lời khai trong datum: nó lọc kho khai sai `lamp_policy`, KHÔNG chứng minh script ở
+ * `custody_hash` là script kho chuẩn của Treasury.
  *
  * Hàm tin `custodyUtxo` do bên gọi đưa: ai cũng dựng được một kho mang NFT đúng tên, nên phải đọc
  * UTxO từ chuỗi và nối hồ sơ về đúng sổ (`safeToRouteFees`) trước khi dùng `custody`.
@@ -455,6 +456,9 @@ export function compareEntryWithCustodyDatum(
  * `registryScriptHash` thì van #3 và #4 chưa chạy, không cấp `stakeCredential` (địa chỉ enterprise
  * phải ghi rõ `null`) thì van #4 chưa chạy. Đây là tiện ích — nó KHÔNG thay
  * bên tích hợp quyết định; nó chỉ khiến việc bỏ qua van thành cố ý chứ không phải vì quên.
+ *
+ * Hàm không đọc datum kho nên không xét `lamp_policy`, `cut_bps`, `accepted_assets`; gọi thêm
+ * `compareEntryWithCustodyDatum` cho phần đó.
  */
 export function safeToRouteFees(
   p: DiscoveredPlatform, custodyUtxo: QueryUtxo,

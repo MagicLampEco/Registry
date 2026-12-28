@@ -886,7 +886,8 @@ ES modules, Lucid Evolution (gương `Treasury/offchain`). Bốn nhóm hàm:
   `compareEntryWithCustodyDatum(entry, custodyUtxo, decodeCustodyDatum, { lampPolicy, lampAssetName })`. Bộ giải mã tiêm từ Treasury SDK
   (`custodyDatumFromCbor`). Hàm chạy `verifyEntryAgainstCustody` trước, rồi trả `{ ok, reasons, custody }`;
   custody là chuẩn (PK7), lệch thì dùng `custody`. Kho khai `lamp_policy` khác LAMP của mạng, hoặc chưa cấp
-  `lampPolicy`, thì hàm không trả `custody`: không route phí tới kho đó. KHÔNG so `governance_ref`: hai
+  `lampPolicy`, thì hàm không trả `custody`: không route phí tới kho đó. Phép so đọc lời khai trong datum, không
+  chứng minh script ở `custody_hash` là script kho chuẩn của Treasury. KHÔNG so `governance_ref`: hai
   trường trùng tên nhưng khác nghĩa (`CONTRACT.md` §2).
 
 `decodePlatformEntry` / `encodePlatformEntry` — schema `Data.Object`/`Data.Enum` **khớp ĐÚNG** Constr

@@ -200,11 +200,12 @@ if (!route.ok) { /* KHÔNG route phí; route.reasons nêu van nào chặn */ }
 
 // Hồ sơ chỉ là bản sao: đọc cut_bps và accepted_assets thật từ datum kho.
 const cmp = compareEntryWithCustodyDatum(p.entry, custodyUtxo, custodyDatumFromCbor, {
-  lampPolicy,                          // policy LAMP của mạng, từ cấu hình của bạn (script kho này: LAMP_POLICY_ID); KHÔNG đọc từ hồ sơ hay kho
+  lampPolicy,                          // policy LAMP của mạng, từ cấu hình của bạn; KHÔNG đọc từ hồ sơ hay datum kho
   lampAssetName: lampNameFor(network),
 });
 if (!cmp.ok && !cmp.custody) { /* không tin được kho, hoặc chưa đo: KHÔNG route phí */ }
-else if (!cmp.ok) { /* hồ sơ lệch kho: dùng cmp.custody, báo platform cập nhật hồ sơ */ }
+else if (!cmp.ok) { /* đọc cmp.reasons. "chưa đo được": bạn chưa cấp lampAssetName, hồ sơ chưa chắc sai.
+                       Còn lại là hồ sơ lệch kho: dùng cmp.custody, báo platform cập nhật hồ sơ */ }
 ```
 
 `safeToRouteFees` gộp bốn van: đối soát kho (NFT authenticity `(seed_policy, instance_id)` đúng 1 ở

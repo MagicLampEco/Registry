@@ -15,7 +15,7 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
 
 - **Đổi gì.** Hàm nhận thêm `lampPolicy` (policy LAMP của mạng). Kho khai `lamp_policy` khác thì trả `ok: false`; không cấp hoặc cấp sai dạng cũng trả `ok: false` với lý do "chưa đo". Cả hai ca không trả `custody`. Datum kho do `custodyGenesisDatumFor` dựng chỉ chép bốn trường của dòng sổ, không mang theo thuộc tính lạ của bên gọi. Năm bản `normHex` trong SDK gom về một bản ở `encoding.ts`, nhận cả tiền tố `0X` hoa.
 - **Vì sao.** `lamp_policy` nằm trong datum do người gieo kho tự khai. Hồ sơ và kho cùng kê một token giả thì hai danh sách trùng khít và hàm trả `ok: true`.
-- **Cái gì gãy.** Lời gọi không truyền `lampPolicy` luôn nhận `ok: false`. Validator không đổi.
+- **Cái gì gãy.** Lời gọi không truyền `lampPolicy` luôn nhận `ok: false`. Hex có tiền tố `0X` hoa được hiểu như `0x` ở mọi hàm SDK dùng `normHex`: `onboardPlatform` với `instanceId` là `0Xab` trước đây ném `ONBOARD-INSTANCE`, từ bản này dựng kho với `ab`. Validator không đổi.
 
 ## 2026-12-28 — sổ tài nguyên ghi đơn vị "giao dịch neo riêng"; cập nhật số liệu VeData và đường tệp Glint
 

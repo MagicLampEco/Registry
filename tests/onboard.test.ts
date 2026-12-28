@@ -184,10 +184,12 @@ describe("onboardPlatform — 2 bước", () => {
   });
 
   it("datum để băm ghi instance_id bằng hex trần chữ thường, trùng hồ sơ", () => {
-    const config = { ...cfg, instanceId: `0x${cfg.instanceId.toUpperCase()}` };
-    const plan = onboardPlatform({ ...onboardArgs(cfg), config });
-    expect(plan.seed.datum.instance_id).toBe(cfg.instanceId.toLowerCase());
-    expect(plan.register.entry.instance_id).toBe(plan.seed.datum.instance_id);
+    for (const prefix of ["0x", "0X"]) {
+      const config = { ...cfg, instanceId: `${prefix}${cfg.instanceId.toUpperCase()}` };
+      const plan = onboardPlatform({ ...onboardArgs(cfg), config });
+      expect(plan.seed.datum.instance_id).toBe(cfg.instanceId.toLowerCase());
+      expect(plan.register.entry.instance_id).toBe(plan.seed.datum.instance_id);
+    }
   });
 
   it("dòng sổ ghi ADA bằng 0x vẫn ra datum mang policy và tên rỗng", () => {
@@ -256,7 +258,7 @@ describe("onboardPlatform — 2 bước", () => {
       `tài sản sai dạng ${a.policy.length}|${a.name.length}`, /ONBOARD-ASSETS: .*sai dạng/,
       { config: { ...cfg, acceptedAssets: [a] } },
     ] as [string, RegExp, object]),
-    ...["", "0x", "abc", "zz", "0Xab", "ab".repeat(33)].map((instanceId) => [
+    ...["", "0x", "0X", "abc", "zz", "ab".repeat(33)].map((instanceId) => [
       `instance_id "${instanceId.slice(0, 6)}" dài ${instanceId.length}`, /ONBOARD-INSTANCE/, { config: { ...cfg, instanceId } },
     ] as [string, RegExp, object]),
     ...[-1n, 10_001n].map((cutBps) => [

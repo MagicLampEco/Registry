@@ -305,9 +305,9 @@ Mọi phép kiểm — từ một chữ ký Merkle tới một chứng minh zero
 dòng giá. Đó chính xác là điều mã 11 sẽ chép lại nếu giữ nguyên "1 chứng minh đã kiểm".
 
 Điều làm ca này **chắc chắn** chứ không phải suy đoán: **chính VeData đã vá đúng lớp lỗi này một
-lần rồi.** Bảng dịch vụ của họ tách `mosaic_anchor_cid` (neo theo lô, 27.398 nanogic) khỏi
-`immediate_anchor_cid` (neo tức thì, 684.950 nanogic). Lý do ghi ở khối `[I1]` (§3.2) và §3.3a: neo tức
-thì tốn 195.313 lovelace mỗi CID, lô đầy 69 bản ghi tốn 7.602. Lệch **khoảng 25 lần** thì họ tách; cùng
+lần rồi.** Bảng dịch vụ của họ tách `mosaic_anchor_cid` (neo theo lô, 27_398 nanogic) khỏi
+`immediate_anchor_cid` (neo tức thì, 684_950 nanogic). Lý do ghi ở khối `[I1]` (§3.2) và §3.3a: neo tức
+thì tốn 195_313 lovelace mỗi CID, lô đầy 69 bản ghi tốn 7_602. Lệch **khoảng 25 lần** thì họ tách; cùng
 đội, cùng bảng, phép verify vẫn còn gộp. (Tách thành hai **dịch vụ** không có nghĩa là hai mã CID: phần
 chênh đo bằng đơn vị nào thì xem dòng *Giao dịch neo riêng* ở §5.)
 
