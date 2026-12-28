@@ -464,8 +464,22 @@ describe("compareEntryWithCustodyDatum — hồ sơ là bản sao, kho là chu�
     }
   });
 
-  it("lampPolicy viết hoa hoặc có 0x vẫn khớp", () => {
-    expect(compare({}, {}, { lampPolicy: "0x" + LAMP.toUpperCase() }).ok).toBe(true);
+  it("lampPolicy viết hoa, có 0x hoặc 0X vẫn khớp", () => {
+    for (const prefix of ["", "0x", "0X"]) {
+      expect(compare({}, {}, { lampPolicy: prefix + LAMP.toUpperCase() }).ok).toBe(true);
+    }
+  });
+
+  it("dừng ở lamp_policy vẫn báo cả cut_bps lệch", () => {
+    for (const r of [
+      compare({}, { cut_bps: 500n }, { lampPolicy: "" }),
+      compare({}, { cut_bps: 500n, lamp_policy: "4d".repeat(28) }),
+    ]) {
+      expect(r.custody).toBeUndefined();
+      expect(r.reasons).toHaveLength(2);
+      expect(r.reasons[0]).toMatch(/^cut_bps/);
+      expect(r.reasons[1]).toMatch(/^lamp_policy/);
+    }
   });
 
   it("policy rỗng mà tên khác rỗng không được coi là ADA", () => {

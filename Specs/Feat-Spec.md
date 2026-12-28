@@ -191,7 +191,7 @@ một UTxO mới mang beacon → quét lần sau là thấy, không phải cập
 Entry niêm yết `(cut_bps, accepted_assets)` là **bản sao đọc nhanh**. Khi cần con số
 **ràng buộc** (vd verify cut thực một platform đang dùng), SDK đọc lại **custody datum** (nguồn chân lý
 — CONTRACT §2 ghi chú, PK7). Nếu lệch (DAO đổi custody nhưng chưa cập nhật entry), custody thắng; SDK
-nên gợi ý update entry cho khớp. Hàm: `compareEntryWithCustodyDatum`. `governance_ref` không nằm trong phép
+nên gợi ý update entry cho khớp. Hàm: `compareEntryWithCustodyDatum`, cần `lampPolicy` của mạng. `governance_ref` không nằm trong phép
 so: trường cùng tên ở kho giữ policy NFT con trỏ, nghĩa khác.
 
 ### 3.4 Tin discover TỚI ĐÂU — bắt buộc đối soát custody trước khi route phí (audit)

@@ -84,8 +84,7 @@ export interface DiscoveredPlatform {
 }
 
 function normHex(hex: string): string {
-  const h = hex.startsWith("0x") ? hex.slice(2) : hex;
-  return h.toLowerCase();
+  return hex.toLowerCase().replace(/^0x/, "");
 }
 
 /** Số lượng của (policy, name) trong value UTxO. unit = policy‖name (hex). */
@@ -409,13 +408,19 @@ export function compareEntryWithCustodyDatum(
   if (!isScriptHash28(networkLampPolicy)) {
     return {
       ok: false,
-      reasons: ["lamp_policy: chưa cấp lampPolicy của mạng (28 byte hex), chưa đo được kho có nhận đúng LAMP không"],
+      reasons: [
+        ...reasons,
+        "lamp_policy: chưa cấp lampPolicy của mạng (28 byte hex), chưa đo được kho có nhận đúng LAMP không",
+      ],
     };
   }
   if (lampPolicy !== networkLampPolicy) {
     return {
       ok: false,
-      reasons: [`lamp_policy: kho khai ${lampPolicy || "(rỗng)"}, LAMP của mạng là ${networkLampPolicy}`],
+      reasons: [
+        ...reasons,
+        `lamp_policy: kho khai ${lampPolicy || "(rỗng)"}, LAMP của mạng là ${networkLampPolicy}`,
+      ],
     };
   }
   // Tên rỗng là bên gọi chưa đọc được tên token, không phải token LAMP mang tên rỗng.
