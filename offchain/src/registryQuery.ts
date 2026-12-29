@@ -582,6 +582,8 @@ export function compareEntryWithCustodyDatum(
         }
         if (name === lampAssetName) continue;
       }
+      // Tài sản có thể nằm ở shard chưa đọc được: lý do về shard ở trên đã nói đủ. ADA luôn ở két gốc.
+      if (assets === listed && label !== "ADA" && shardReasons.length > 0) continue;
       reasons.push(`${label}: ${mismatch}`);
     }
   };

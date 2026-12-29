@@ -224,6 +224,7 @@ const cmp = compareEntryWithCustodyDatum(p.entry, custodyUtxo, decode, {
 });
 if (!cmp.ok && !cmp.custody) { /* không tin được kho, hoặc chưa đo: KHÔNG route phí */ }
 else if (!cmp.ok) { /* đọc cmp.reasons. "chưa đo được": thiếu lampAssetName hoặc shards, hồ sơ chưa chắc sai.
+                       Lý do nêu "shard": đọc lại UTxO kho và shard rồi so lại, đừng bảo platform sửa hồ sơ.
                        Còn lại là hồ sơ lệch kho: dùng cmp.custody, báo platform cập nhật hồ sơ */ }
 ```
 
@@ -237,7 +238,8 @@ Kho đời `asset-shards`: `cmp.custody.accepted_assets` chỉ có ADA, tài s�
 Một UTxO là shard của kho này khi nó mang đúng một NFT có policy `custody_shard` và tên 32 byte gồm
 `seed_policy` (28 byte đầu) nối index (4 byte cuối). Địa chỉ và datum không phải bằng chứng: ai cũng gửi được
 UTxO tới đó, nên ô thiếu NFT ấy bị bỏ qua. Kho đã mở shard mà bạn chưa cấp `shards`, hoặc còn index chưa thấy, thì hàm
-trả `ok: false` với lý do chưa đo.
+trả `ok: false` với lý do chưa đo, và không kết luận kho từ chối tài sản nào ngoài ADA: tài sản đó có thể nằm ở shard
+bạn chưa đọc.
 
 Shard nằm ở địa chỉ của kho với payment credential thay bằng `custody_shard`, phần stake giữ nguyên. Kho có stake thì
 shard ở địa chỉ base mang stake đó: quét theo payment credential, hoặc lấy địa chỉ từ `shardAddress` của Treasury SDK. Chỉ

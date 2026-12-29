@@ -657,6 +657,18 @@ describe("compareEntryWithCustodyDatum — kho đời asset-shards", () => {
     expect(r.shards![0]!.asset).toEqual(token);
   });
 
+  it("đọc sót shard → chỉ báo chưa đủ shard, không báo kho từ chối tài sản có thể nằm ở đó", () => {
+    const missing = [expect.stringMatching(/thiếu 1 shard \(index 0\)/)];
+    expect(compare(opened(1n), []).reasons).toEqual(missing);
+    expect(compare(opened(1n), undefined).reasons).toEqual([expect.stringMatching(/chưa cấp shards/)]);
+    // Đủ shard thì lại kết luận được.
+    expect(compare(opened(1n), [], { closedIndexes: [0n] }).reasons)
+      .toEqual([expect.stringMatching(/kho KHÔNG nhận/)]);
+    // Chiều ngược không phụ thuộc shard chưa đọc: tài sản đã thấy ở kho mà hồ sơ không kê vẫn là lệch.
+    expect(compare(opened(2n), [shard(0n)], {}, { accepted_assets: [ADA] }).reasons)
+      .toEqual([expect.stringMatching(/thiếu 1 shard \(index 1\)/), expect.stringMatching(/kho nhận, hồ sơ không kê/)]);
+  });
+
   it("shard giữ tài sản mà hồ sơ không kê → lệch", () => {
     const r = compare(opened(1n), [shard(0n)], {}, { accepted_assets: [ADA] });
     expect(r.reasons).toEqual([expect.stringMatching(/kho nhận, hồ sơ không kê/)]);
