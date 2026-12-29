@@ -75,6 +75,8 @@ param-validator = bất biến đời instance; datum = DAO chỉnh):
 > (nguồn chân lý cho on-chain enforcement). Entry Registry giữ **bản sao niêm yết** để discover/đọc
 > nhanh KHÔNG cần spend custody. Nếu hai nơi lệch, **custody là chuẩn**; off-chain coi entry là chỉ-mục,
 > verify lại bằng custody khi cần con số ràng buộc. (Xem `Tech-Spec.md` invariant đối soát.)
+> Kho đời `asset-shards` chỉ kê ADA trong datum két gốc; tài sản khác nằm ở các UTxO shard, nhận ra bằng NFT
+> có tên bắt đầu bằng `seed_policy`. Bản đầy đủ của `accepted_assets` khi đó là két gốc cộng mọi shard.
 >
 > ⚠ **`governance_ref` có mặt ở cả hai nơi nhưng KHÔNG cùng nghĩa — đừng điền một giá trị cho cả hai:**
 >
@@ -130,7 +132,7 @@ hai trong `platform.ak`.
 
 - **Mỗi platform = một beacon NFT** (name = `platform_id`) dưới **một policy chung** `registry_beacon`.
 - **"Tất cả platform" = tập UTxO mang token của `registry_beacon` policy** — query policy id ra toàn bộ
-  sổ đăng ký. Discoverable bằng một lần quét policy (Blockfrost/Kupo `assets/{policy}`).
+  sổ đăng ký. Discoverable bằng một lần quét policy (cổng khuôn Blockfrost: `assets/policy/{policy}`; Koios: `policy_asset_list`).
 - **Mỗi entry độc lập một UTxO** → register/update platform A KHÔNG đụng UTxO platform B. **No central
   contention.**
 

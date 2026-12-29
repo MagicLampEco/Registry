@@ -36,7 +36,7 @@ import {
 } from "../offchain/src/registrationBuilder.js";
 import { onboardPlatform } from "../offchain/src/onboard.js";
 import { lampNameFor } from "../offchain/src/encoding.js";
-import type { PlanSeedFn } from "../offchain/src/treasuryShapes.js";
+import type { CustodyGeneration, PlanSeedFn } from "../offchain/src/treasuryShapes.js";
 import type { PlatformConfig, RegistryScripts } from "../offchain/src/types.js";
 // Hồ sơ mẫu nằm ở examples/ — mỗi đội tự viết hồ sơ của mình theo khung _template.ts.
 import { phoenixKeyConfig } from "../examples/phoenixkey.js";
@@ -290,6 +290,7 @@ async function main(): Promise<void> {
         // Trường 0 của datum kho. Giá trị mẫu chỉ tới được đây ở chế độ KHÔ (xem policyLiveParams).
         lampPolicy: lamp.value,
         lampName: lampNameFor(NETWORK),
+        custodyGeneration: (process.env.CUSTODY_GENERATION ?? "").trim() as CustodyGeneration,
         custodyHash: custody.value,
         seedPolicy: seed.value,
         createdEpoch, timeBucketWindow,

@@ -41,7 +41,8 @@ const onboardArgs = (config: typeof cfg) => ({
   config,
   planSeed: fakePlanSeed,
   scripts: scriptsFor(config),
-  custodyHash:  "34".repeat(28),
+  custodyHash:  seedPolicy,   // script kho vừa giữ kho vừa đúc NFT của kho
+  custodyGeneration: "single-utxo" as const,
   custodyPointerPolicy: "9a".repeat(28),
   lampPolicy: LAMP_POLICY,
   lampName: TLAMP_NAME,
@@ -86,8 +87,7 @@ describe("onboardPlatform — 2 bước", () => {
     ["27 byte", "9a".repeat(27)],
     ["trùng cổng đồng thuận của hồ sơ", cfg.governanceRef],
     ["trùng cổng đồng thuận, viết hoa", cfg.governanceRef.toUpperCase()],
-    ["trùng custodyHash", "34".repeat(28)],
-    ["trùng seedPolicy", seedPolicy],
+    ["trùng custodyHash và seedPolicy", seedPolicy],
     ["trùng registryHash", scriptsFor(cfg).registryHash],
     ["trùng beaconPolicy", scriptsFor(cfg).beaconPolicy],
     ["trùng lampPolicy", LAMP_POLICY],
@@ -127,7 +127,7 @@ describe("onboardPlatform — 2 bước", () => {
     });
     expect(Object.keys(received!).sort()).toEqual([
       "accepted_assets", "buckets", "consumed_proposals", "cut_bps", "epoch", "governance_ref",
-      "instance_id", "lamp_policy", "ledger", "spend_policy", "stake",
+      "instance_id", "lamp_policy", "ledger", "next_shard_index", "spend_policy", "stake",
     ]);
     expect(received!.lamp_policy).toBe(LAMP_POLICY);
     const ids = cfg.buckets.map((b) => b.id).sort((a, b) => Number(a - b));
@@ -199,18 +199,56 @@ describe("onboardPlatform — 2 bước", () => {
     expect(ledger).toEqual([{ bucket_id: 0n, policy: "", name: "", amount: 1n }]);
   });
 
-  it("đúng trần của kho thì qua: 16 tài sản, 20 dòng sổ, cut_bps 0 và 10000, instance_id 32 byte", () => {
-    const base = onboardArgs(cfg);
+  // Trần dòng sổ gộp cả khoang lẫn tài sản: khoang × (tài sản khác LAMP + 1) + 2 <= 20.
+  it.each([
+    ["16 tài sản, 1 khoang (19 dòng)", 16, 1],
+    ["2 tài sản, 6 khoang (20 dòng)", 2, 6],
+    ["chỉ ADA, 9 khoang (20 dòng)", 1, 9],
+  ])("đúng trần của kho thì qua: %s, cut_bps 0 và 10000, instance_id 32 byte", (_label, assets, buckets) => {
     for (const cutBps of [0n, 10_000n]) {
       const { datum } = onboardPlatform({
-        ...base,
-        config: {
-          ...cfg, cutBps, instanceId: "ab".repeat(32), acceptedAssets: manyAssets(16), buckets: manyBuckets(20),
-        },
-        genesisLedger: manyLines(20),
+        ...onboardArgs({
+          ...cfg, cutBps, instanceId: "ab".repeat(32), acceptedAssets: manyAssets(assets), buckets: manyBuckets(buckets),
+        }),
+        genesisLedger: manyLines(buckets),
       }).seed;
-      expect([datum.accepted_assets.length, datum.ledger.length, datum.cut_bps]).toEqual([16, 20, cutBps]);
+      expect([datum.accepted_assets.length, datum.ledger.length, datum.cut_bps]).toEqual([assets, buckets, cutBps]);
+      expect(datum.next_shard_index).toBeNull();
     }
+  });
+
+  describe("kho đời asset-shards", () => {
+    const token = { policy: "cd".repeat(28), name: "10" };
+    const lamp = { policy: LAMP_POLICY, name: TLAMP_NAME };
+    const sharded = (acceptedAssets: typeof cfg.acceptedAssets, buckets = 3) => ({
+      ...onboardArgs({ ...cfg, acceptedAssets, buckets: manyBuckets(buckets) }),
+      custodyGeneration: "asset-shards" as const,
+    });
+
+    it("két gốc chỉ kê ADA, hồ sơ giữ đủ; tài sản khác ADA và LAMP vào shardsToOpen", () => {
+      const plan = onboardPlatform(sharded([ADA, lamp, token]));
+      expect(plan.seed.datum.accepted_assets).toEqual([ADA]);
+      expect(plan.seed.datum.next_shard_index).toBe(0n);
+      expect(plan.register.entry.accepted_assets).toEqual([ADA, lamp, token]);
+      expect(plan.shardsToOpen).toEqual([token]);
+      expect(plan.summary).toMatch(/mở shard cho 1 tài sản/);
+    });
+
+    it("chỉ ADA và LAMP: không phải mở shard; đời single-utxo không bao giờ phải mở", () => {
+      const plan = onboardPlatform(sharded([ADA, lamp]));
+      expect(plan.shardsToOpen).toEqual([]);
+      expect(plan.summary).not.toMatch(/mở shard/);
+      expect(onboardPlatform({ ...sharded([ADA, token]), custodyGeneration: "single-utxo" }).shardsToOpen).toEqual([]);
+    });
+
+    it("số tài sản không ăn vào trần của két gốc; 9 khoang qua, 10 khoang ném", () => {
+      expect(onboardPlatform(sharded(manyAssets(17), 9)).shardsToOpen).toHaveLength(16);
+      expect(() => onboardPlatform(sharded(manyAssets(17), 10))).toThrow(/ONBOARD-LINES: 10 khoang × 2 .* = 22 /);
+    });
+
+    it("hồ sơ không kê ADA → ném, vì két gốc luôn nhận ADA", () => {
+      expect(() => onboardPlatform(sharded([token]))).toThrow(/ONBOARD-ASSETS: két gốc/);
+    });
   });
 
   it("lampNameFor: Mainnet một tên, hai testnet một tên, mạng lạ thì ném", () => {
@@ -220,8 +258,8 @@ describe("onboardPlatform — 2 bước", () => {
     expect(() => lampNameFor("Custom")).toThrow(/LAMP-NAME/);
   });
 
-  it("custodyHash trùng seedPolicy, như kho Treasury thật, vẫn dựng được cả hai bước", () => {
-    const { entry } = onboardPlatform({ ...onboardArgs(cfg), custodyHash: seedPolicy }).register;
+  it("custodyHash trùng seedPolicy, như kho Treasury thật, dựng được cả hai bước, kể cả lệch hoa thường", () => {
+    const { entry } = onboardPlatform({ ...onboardArgs(cfg), custodyHash: seedPolicy.toUpperCase() }).register;
     expect(entry.custody_hash).toBe(seedPolicy);
     expect(entry.seed_policy).toBe(seedPolicy);
   });
@@ -296,6 +334,13 @@ describe("onboardPlatform — 2 bước", () => {
       config: { ...cfg, acceptedAssets: [{ policy: LAMP_POLICY, name: TLAMP_NAME }] },
       genesisLedger: [{ bucket_id: 0n, policy: "", name: "", amount: 1n }],
     }],
+    ["custodyHash khác seedPolicy", /ONBOARD-SEED: .*!= custodyHash/, { custodyHash: "34".repeat(28) }],
+    ...["", undefined, "sharded"].map((custodyGeneration) => [
+      `đời kho ${JSON.stringify(custodyGeneration)}`, /ONBOARD-GENERATION/, { custodyGeneration },
+    ] as [string, RegExp, object]),
+    ["2 tài sản × 7 khoang, 23 dòng", /ONBOARD-LINES: 7 khoang × 3 .* = 23 /, {
+      config: { ...cfg, acceptedAssets: manyAssets(2), buckets: manyBuckets(7) },
+    }],
     ["không khoang nào", /ONBOARD-BUCKETS/, { config: { ...cfg, buckets: [] } }],
     ["hai khoang cùng id", /ONBOARD-BUCKETS/, {
       config: { ...cfg, buckets: [{ id: 1n, label: "a" }, { id: 0n, label: "b" }, { id: 1n, label: "c" }] },
@@ -322,7 +367,7 @@ describe("onboardPlatform — 2 bước", () => {
     });
     const ref = plan.register.custodyRef!;
     expect(ref.value[`${seedPolicy}|${cfg.instanceId.toLowerCase()}`]).toBe(1n);
-    expect(ref.scriptHash).toBe("34".repeat(28));
+    expect(ref.scriptHash).toBe(seedPolicy);
     expect(ref.txHash).toBe("ab".repeat(32));
     expect(ref.outputIndex).toBe(2);
   });
@@ -404,7 +449,7 @@ describe("onboardPlatform — 2 bước", () => {
     const plan = onboardPlatform({
       config: ori, planSeed: fakePlanSeed, scripts: scriptsFor(ori),
       custodyPointerPolicy: "9a".repeat(28), lampPolicy: LAMP_POLICY, lampName: TLAMP_NAME,
-      custodyHash: "34".repeat(28), seedPolicy, createdEpoch: 3n,
+      custodyHash: seedPolicy, custodyGeneration: "single-utxo", seedPolicy, createdEpoch: 3n,
       timeBucketWindow: { from: 3n, to: 3n },
       governanceProof: { spends: [{ scriptHash: ori.governanceRef }] },
     });
@@ -425,7 +470,7 @@ describe("onboardPlatform — 2 bước", () => {
     const plan = onboardPlatform({
       config: tpl, planSeed: fakePlanSeed, scripts: scriptsFor(tpl),
       custodyPointerPolicy: "9a".repeat(28), lampPolicy: LAMP_POLICY, lampName: TLAMP_NAME,
-      custodyHash: "34".repeat(28), seedPolicy, createdEpoch: 1n,
+      custodyHash: seedPolicy, custodyGeneration: "single-utxo", seedPolicy, createdEpoch: 1n,
       timeBucketWindow: { from: 1n, to: 1n },
       governanceProof: { spends: [{ scriptHash: tpl.governanceRef }] },
     });

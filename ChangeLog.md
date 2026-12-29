@@ -11,6 +11,17 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
 
 ---
 
+## 2026-12-29 — SDK đọc và gieo được kho Treasury cả hai đời: `single-utxo` và `asset-shards`
+
+- **Đổi gì.**
+  - `compareEntryWithCustodyDatum` nhận thêm `shards`. Kho đời `asset-shards` thì tập tài sản là của két gốc cộng tài sản từng shard. Shard được nhận theo NFT (policy `custody_shard`, 28 byte đầu tên bằng `seed_policy`), không theo địa chỉ hay datum. Kết quả có thêm `shards`.
+  - `onboardPlatform` và `custodyGenesisDatumFor` nhận thêm `custodyGeneration` bắt buộc. `OnboardPlan` có thêm `shardsToOpen`. Mã lỗi mới: `ONBOARD-GENERATION`, `ONBOARD-LINES`. `ONBOARD-SEED` chặn thêm `seedPolicy` khác `custodyHash`; `ONBOARD-ASSETS` chặn thêm danh sách không kê ADA ở đời `asset-shards`.
+  - `planRegister` và `planUpdateEntry` chặn hồ sơ kê trùng tài sản (`REG-ASSETS`, `UPD-ASSETS`).
+  - `scripts/03_register_platform.ts` đọc thêm biến `CUSTODY_GENERATION`.
+  - E2E Preprod thêm A-M18 (đích di trú là script đang làm `app_signer`) và S13 đến S15 (trùng tên ở hai đời registry).
+- **Vì sao.** Treasury tách tài sản ngoài ADA và LAMP ra UTxO shard, datum két gốc chỉ còn kê ADA. Phép so cũ đọc một kho như vậy sẽ báo mọi hồ sơ nhiều tài sản là lệch, và datum gieo theo khuôn cũ bị `planSeed` mới từ chối. Kho đời cũ vẫn chạy nên phải đọc được cả hai.
+- **Cái gì gãy.** Lời gọi `onboardPlatform` hoặc `custodyGenesisDatumFor` không truyền `custodyGeneration` thì ném `ONBOARD-GENERATION`. Chạy `03` với `TREASURY_SDK` mà không đặt `CUSTODY_GENERATION` thì dừng. Số khoang nhân số tài sản vượt trần dòng sổ thì ném `ONBOARD-LINES`, trước đây gieo được. Hồ sơ kê trùng tài sản trước đây dựng được, từ bản này bị chặn ở SDK; validator không đổi.
+
 ## 2026-12-28 — `compareEntryWithCustodyDatum` đối chiếu `lamp_policy` của kho với mạng
 
 - **Đổi gì.** Hàm nhận thêm `lampPolicy` (policy LAMP của mạng). Kho khai `lamp_policy` khác thì trả `ok: false`; không cấp hoặc cấp sai dạng cũng trả `ok: false` với lý do "chưa đo". Cả hai ca không trả `custody`. Datum kho do `custodyGenesisDatumFor` dựng chỉ chép bốn trường của dòng sổ, không mang theo thuộc tính lạ của bên gọi. Năm bản `normHex` trong SDK gom về một bản ở `encoding.ts`, nhận cả tiền tố `0X` hoa.

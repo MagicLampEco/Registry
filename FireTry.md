@@ -23,7 +23,7 @@ Trên **Preprod**, ở bản sao của riêng bạn. Validator nhận người g
 ra một sổ có hash riêng, cùng mã với mọi bản khác. Dữ liệu trong đó là giả: kho và cổng quản trị là
 native script suy từ ví thử.
 
-Cần `aiken` v1.1.21, Node 24, một ví Preprod có tADA (một lượt `--submit` gửi 13 giao dịch), và một
+Cần `aiken` v1.1.21, Node 24, một ví Preprod có tADA (một lượt `--submit` gửi 16 giao dịch), và một
 cổng API chuỗi (Koios hoặc cổng khuôn Blockfrost). Chép `scripts/.env.example` thành `.env` ở gốc kho, điền `NETWORK=Preprod`,
 ba biến `CHAIN_API_*` và `WALLET_SEED`. Chỉ dùng ví thử.
 

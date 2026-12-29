@@ -631,6 +631,11 @@ export function planRegister(params: RegisterParams): RegisterPlan {
     app_signer: normAppSigner(config.appSigner),
   };
 
+  // Chuỗi KHÔNG chặn điều này; SDK chặt hơn vì dòng trùng chỉ tốn byte và làm bên đọc đếm sai.
+  const repeated = repeatedAsset(entry.accepted_assets);
+  if (repeated !== undefined) {
+    throw new Error(`REG-ASSETS: config.acceptedAssets kê trùng tài sản ${repeated}`);
+  }
   // R-NAME: entry.platform_id == NFT name.
   if (entry.platform_id !== nftName) {
     throw new Error(`REG-NAME: entry.platform_id (${entry.platform_id}) != NFT name (${nftName})`);
@@ -977,6 +982,12 @@ export function planUpdateEntry(
       "UPD-TERMINAL: entryIn.status == Retired — Retired là trạng thái CUỐI ở nhánh UpdateEntry, "
       + "không cập nhật/hồi sinh (di trú vẫn được: planMigrateEntry; đóng và lấy lại ADA: planCloseEntry)",
     );
+  }
+
+  // Chỉ chặn danh sách MỚI: hồ sơ cũ đã lỡ kê trùng vẫn phải cập nhật được trường khác.
+  const repeated = repeatedAsset((changes.accepted_assets ?? []).map(normAssetKey));
+  if (repeated !== undefined) {
+    throw new Error(`UPD-ASSETS: changes.accepted_assets kê trùng tài sản ${repeated}`);
   }
 
   const entryOut: PlatformEntry = {
@@ -1531,6 +1542,12 @@ export function planCloseEntry(params: CloseParams): ClosePlan {
     governanceRef,
     summary,
   };
+}
+
+/** Tài sản đầu tiên bị kê hai lần (dạng `policy|name`), `undefined` nếu không có. Đầu vào đã chuẩn hoá. */
+export function repeatedAsset(assets: AssetKey[]): string | undefined {
+  const keys = assets.map((a) => `${a.policy}|${a.name}`);
+  return keys.find((k, i) => keys.indexOf(k) !== i);
 }
 
 /** Chuẩn hoá AssetKey về hex trần (khớp encode datum). */

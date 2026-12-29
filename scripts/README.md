@@ -37,7 +37,9 @@ Hồ sơ còn cần policy của token ghi vào `accepted_assets`. Thiếu biế
 
 Muốn chạy cả hai bước trong một lượt thì trỏ `TREASURY_SDK` tới thư mục `offchain/src` của
 Treasury; script nạp `planSeed` lúc chạy và **tiêm** vào `onboardPlatform`. Không đặt biến đó
-thì không ai hỏng — đó là điểm của việc đảo chiều phụ thuộc.
+thì không ai hỏng — đó là điểm của việc đảo chiều phụ thuộc. Đặt rồi thì phải khai thêm
+`CUSTODY_GENERATION` = `single-utxo` hoặc `asset-shards`, đúng đời của script kho; thiếu thì script dừng
+với `ONBOARD-GENERATION`. Hai đời khác nhau thế nào: `Specs/onboarding.md` mục (c).
 
 ## Chạy
 
@@ -75,7 +77,7 @@ Không có URL mặc định. Đặt đủ ba biến, hoặc để trống cả 
 
 | Biến | Nghĩa |
 |---|---|
-| `CHAIN_API_KIND` | `koios` hoặc `blockfrost`. Khuôn `blockfrost` dùng cho mọi cổng cùng khuôn (gồm cổng nội bộ Cnode) |
+| `CHAIN_API_KIND` | `koios` hoặc `blockfrost`. `blockfrost` là tên khuôn giao thức, dùng cho mọi cổng cùng khuôn như Cnode, VeData. Đừng trỏ tới dịch vụ Blockfrost: Preprod đóng 2026-12-30, Mainnet đóng 2027-01-31 |
 | `CHAIN_API_BASE_URL` | URL gốc, bắt buộc `https://` |
 | `CHAIN_API_NETWORK` | mạng cổng phục vụ: `preview` · `preprod` · `mainnet`. Lệch với `NETWORK` thì script DỪNG (`CHAIN-API-MISMATCH`) |
 | `CHAIN_API_KEY` | bắt buộc với `blockfrost`, tuỳ chọn với `koios` |
@@ -120,8 +122,8 @@ minh tx bị từ chối, KHÔNG chứng minh chốt khai còn sống — ghim c
 - **Bước "gap"** là việc sổ quyết định ghi validator cố ý không chặn (trùng `platform_id` khi
   authority ký, CONTRACT §3.2; hai hồ sơ khai chung một kho; di trú tới một script lạ). Di trú tới
   `beacon_policy`, `custody_hash`, `seed_policy`, `governance_ref` hoặc `app_signer` dạng `Script` của chính
-  hồ sơ thì bị chặn (A-M4…A-M6, A-M17). Nhánh `app_signer` chưa có bước E2E: nó do bài aiken
-  `migrate_dest_old_app_signer_script_rejected` và bài vitest `M-DEST` ở `tests/registryMigrate.test.ts` canh. `app_signer` trỏ script nội bộ
+  hồ sơ thì bị chặn (A-M4…A-M6, A-M17, A-M18). A-M18 cần hồ sơ mang `app_signer` dạng `Script`, nên S2 đổi
+  trường đó sang một script; đối chứng cùng khuôn, khác hash là G3. `app_signer` trỏ script nội bộ
   từng là gap (#48), nay bị chặn (#50) và là bước tấn công.
   Kỳ vọng hiện tại là được nhận; bị từ chối thì ghi `GAP-CLOSED` để cập nhật sổ.
 - **Kho và cổng quản trị là native script giả**, suy từ `WALLET_SEED` (account 0 = authority)
@@ -140,5 +142,9 @@ minh tx bị từ chối, KHÔNG chứng minh chốt khai còn sống — ghim c
   thiếu 1 lovelace, rút beacon thay vì đốt, để lại ô ở registry, mint kèm, đóng hai hồ sơ một lần, đốt bằng
   redeemer đăng ký, đúc qua nhánh đốt. C3 (chỉ khi `--submit`) đọc lại chuỗi: registry mới không còn hồ sơ
   nào, hai cổng giữ đủ ADA. G5 ghi lại giới hạn đã biết: authority đúc lại được tên đã đóng.
+- **Trùng tên ở hai đời registry** (S13…S15): sau khi hồ sơ đầu đã sang registry mới, authority đúc lại đúng tên đó
+  ở registry cũ. Chuỗi nhận, vì tính duy nhất dựa vào kỷ luật ký. C4 đòi hai điều: quét riêng từng registry
+  không thấy trùng, quét gộp hai địa chỉ thì cả hai ô mang cờ `duplicate`. Bên đọc sổ trong lúc hai đời chạy song song
+  vì vậy phải quét gộp. S14, S15 đóng ô đúc lại; C5 đòi hồ sơ cùng tên ở registry mới còn nguyên. C4, C5 chỉ chạy khi `--submit`.
 - **Ô còn khoá sau E2E**: chỉ ô hồ sơ giả của S10, vì beacon tự đúc không qua được chốt nào của registry.
   Ô kho giả và ô quản trị thu hồi được.

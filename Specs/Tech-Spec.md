@@ -304,7 +304,7 @@ R-ADDR    ô hồ sơ ra ở địa chỉ ENTERPRISE của registry (v2.1):
             đó là "đường mà `scripts/02_*`/`03_*` thật sự dùng". SAI:
               command grep -rn "utxosAt(" offchain/src scripts/*.ts tests/  → 3 dòng, CẢ BA là chú thích
               command grep -rn "utxosByOutRef" scripts/*.ts                → chỉ ở 03_register_platform.ts
-            Kho này KHÔNG có call site `utxosAt` nào; `scripts/config.ts:126` chỉ DỰNG địa chỉ, không ĐỌC
+            Kho này KHÔNG có call site `utxosAt` nào; `scriptAddress` @ `scripts/config.ts` chỉ DỰNG địa chỉ, không ĐỌC
             theo nó. Bên hưởng lợi thật của R-ADDR là bên tích hợp NGOÀI kho (SDK riêng, dịch vụ định
             tuyến phí, bảng theo dõi). Phân biệt quan trọng vì cái giá — bỏ quyền uỷ thác của mọi ô, ép
             đích di trú phải enterprise — là thật và vĩnh viễn: trả nó cho một bên hưởng lợi ngoài kho là
@@ -887,7 +887,11 @@ ES modules, Lucid Evolution (gương `Treasury/offchain`). Bốn nhóm hàm:
   (`custodyDatumFromCbor`). Hàm chạy `verifyEntryAgainstCustody` trước, rồi trả `{ ok, reasons, custody }`;
   custody là chuẩn (PK7), lệch thì dùng `custody`. Kho khai `lamp_policy` khác LAMP của mạng, hoặc chưa cấp
   `lampPolicy`, thì hàm không trả `custody`: không route phí tới kho đó. Phép so đọc lời khai trong datum, không
-  chứng minh script ở `custody_hash` là script kho chuẩn của Treasury. KHÔNG so `governance_ref`: hai
+  chứng minh script ở `custody_hash` là script kho chuẩn của Treasury.
+  Kho đời `asset-shards` (`next_shard_index` khác `null`): tập tài sản là của két gốc cộng tài sản từng shard, đọc từ
+  `opts.shards` (`ShardSource` @ `offchain/src/registryQuery.ts`). Shard được nhận theo NFT: policy bằng hash
+  `custody_shard`, tên 32 byte có 28 byte đầu bằng `seed_policy` của hồ sơ, số lượng 1; datum phải khai đúng kho và
+  đúng index đó. UTxO không mang NFT ấy bị bỏ qua. Index khuyết mà không khai ở `closedIndexes` thì báo chưa đo. KHÔNG so `governance_ref`: hai
   trường trùng tên nhưng khác nghĩa (`CONTRACT.md` §2).
 
 `decodePlatformEntry` / `encodePlatformEntry` — schema `Data.Object`/`Data.Enum` **khớp ĐÚNG** Constr
@@ -1008,7 +1012,7 @@ có `BurnBeacon = Constr(1, [])`.
 | `registry` (chi tiêu) | U-SIG/M-SIG | U-ID/M-ID + U-VALUE/M-VALUE | chữ ký trên chuỗi | — | U-SINGLE chặn gộp nhiều hồ sơ một tx | U-GOV/M-GOV chặn một bên tự quyết việc không đảo ngược |
 | SDK off-chain | — | **chuỗi cung ứng npm** — xem 9.3 | — | biến môi trường chứa khoá | — | bên tích hợp bỏ qua van ⇒ tự hại |
 | Người vận hành `A` | phishing / kỹ nghệ xã hội | — | — | rò khoá | — | **khoá đơn = leo quyền toàn phần** |
-| Đường chỉ mục (Blockfrost/Kupo) | nhà cung cấp trả dữ liệu sai | dữ liệu chỉ mục cũ | — | lộ mẫu truy vấn | nhà cung cấp chết ⇒ không quét được sổ | — |
+| Đường chỉ mục (Koios hoặc cổng khuôn Blockfrost) | nhà cung cấp trả dữ liệu sai | dữ liệu chỉ mục cũ | — | lộ mẫu truy vấn | nhà cung cấp chết ⇒ không quét được sổ | — |
 
 ### 9.3 Bề mặt tấn công
 

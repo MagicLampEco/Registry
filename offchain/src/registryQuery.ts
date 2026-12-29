@@ -34,7 +34,7 @@
 import { Data } from "@lucid-evolution/lucid";
 import type { PlatformEntry, PlatformStatus } from "./types.js";
 import type { AssetKey } from "./types.js";
-import type { CustodyDatum } from "./treasuryShapes.js";
+import type { CustodyDatum, ShardDatum } from "./treasuryShapes.js";
 import { normHex } from "./encoding.js";
 import { decodePlatformEntry } from "./registryDatum.js";
 import { isScriptHash28, shapeNonCustodial } from "./registrationBuilder.js";
@@ -312,17 +312,47 @@ export function verifyEntryAgainstCustody(
   return { ok: true };
 }
 
-/** Phần datum kho mà phép so đọc. Bộ giải mã trả thừa trường thì không sao. */
+/**
+ * Phần datum kho mà phép so đọc. Bộ giải mã trả thừa trường thì không sao. `next_shard_index` vắng
+ * hoặc `null` = kho đời `single-utxo`; bộ giải mã đọc được đời `asset-shards` phải trả số.
+ */
 export type ComparableCustodyDatum =
-  Pick<CustodyDatum, "lamp_policy" | "instance_id" | "accepted_assets" | "cut_bps">;
+  Pick<CustodyDatum, "lamp_policy" | "instance_id" | "accepted_assets" | "cut_bps">
+  & Partial<Pick<CustodyDatum, "next_shard_index">>;
+
+/** Các UTxO shard bên gọi đọc được, để phép so biết kho đời `asset-shards` nhận tài sản nào. */
+export interface ShardSource {
+  /** Script hash của `custody_shard`, cũng là policy của NFT shard. Lấy từ bản triển khai của
+   *  Treasury, KHÔNG lấy từ hồ sơ hay datum. */
+  scriptHash: string;
+  /** MỌI UTxO ở địa chỉ `custody_shard`. Kho nào cũng dùng chung địa chỉ này và ai cũng gửi được
+   *  UTxO tới đó, nên cứ đưa nguyên lô; hàm tự lọc theo NFT. */
+  utxos: QueryUtxo[];
+  /** Bộ giải mã datum shard, TIÊM từ SDK Treasury (`shardDatumFromCbor`). */
+  decodeShardDatum: (cborHex: string) => ShardDatum;
+  /** Index của các shard đã đóng (NFT đã đốt, tra từ lịch sử chuỗi). Không khai thì index khuyết
+   *  báo là chưa đo, vì hàm không phân biệt được "đã đóng" với "bên gọi đọc sót". */
+  closedIndexes?: bigint[];
+}
+
+/** Một shard đã qua phép kiểm NFT và datum: nơi nạp `asset` vào kho này. */
+export interface CustodyShard {
+  index: bigint;
+  asset: AssetKey;
+  utxo: QueryUtxo;
+}
 
 export interface CustodyComparison {
   /** TRUE = kho đúng là kho của hồ sơ VÀ hồ sơ khớp kho ở `cut_bps`, `accepted_assets`. */
   ok: boolean;
   /** Mọi chỗ lệch hoặc không đo được, không dừng ở chỗ đầu. */
   reasons: string[];
-  /** Giá trị ràng buộc, đọc từ kho (PK7). Vắng mặt khi chưa đọc được datum của đúng kho. */
+  /** Giá trị ràng buộc, đọc từ UTxO kho (PK7). Vắng mặt khi chưa đọc được datum của đúng kho, hoặc
+   *  `lamp_policy` chưa đo được hay sai. Kho đời `asset-shards`: `accepted_assets` ở đây chỉ có ADA,
+   *  tài sản khác đọc ở `shards`. */
   custody?: ComparableCustodyDatum;
+  /** Các shard của kho, sắp theo index. Có mặt cùng `custody` và chỉ ở đời `asset-shards`. */
+  shards?: CustodyShard[];
 }
 
 function assetLabel(a: AssetKey): string {
@@ -332,15 +362,120 @@ function assetLabel(a: AssetKey): string {
   return policy === "" && name === "" ? "ADA" : `${policy}.${name}`;
 }
 
+/** Tên NFT shard = `seed_policy` (28 byte) ‖ index (4 byte, big-endian). */
+const SHARD_NAME_HEX_LENGTH = 64;
+/** Số index khuyết in ra trong một lý do; phần còn lại chỉ đếm. */
+const MISSING_SHARDS_SHOWN = 5;
+
+/**
+ * Lọc shard của đúng kho này trong lô UTxO, kèm mọi chỗ không khớp.
+ *
+ * Bằng chứng là NFT, không phải địa chỉ hay datum: `custody_shard` chỉ đúc tên mang `seed_policy` của
+ * một kho trong giao dịch tiêu chính kho đó, còn UTxO và datum ở địa chỉ shard thì ai cũng gửi được.
+ * UTxO không mang NFT tiền tố `seed_policy` này là shard của kho khác hoặc rác: bỏ qua, không báo
+ * lỗi, nếu không ai cũng làm hỏng được phép so của mọi kho bằng một UTxO rác.
+ */
+function shardsOfVault(
+  entry: PlatformEntry, nextIndex: bigint, source: ShardSource | undefined,
+): { shards: CustodyShard[]; reasons: string[] } {
+  if (nextIndex < 0n) return { shards: [], reasons: [`next_shard_index của kho âm (${nextIndex})`] };
+  if (nextIndex === 0n) return { shards: [], reasons: [] };
+  const shardHash = normHex(source?.scriptHash ?? "");
+  if (source === undefined || !isScriptHash28(shardHash)) {
+    return {
+      shards: [],
+      reasons: [
+        `kho đã mở ${nextIndex} shard nhưng ${source === undefined ? "chưa cấp shards" : "shards.scriptHash không phải 28 byte hex"}`
+        + ", chưa đo được kho nhận tài sản nào ngoài ADA và LAMP",
+      ],
+    };
+  }
+
+  const reasons: string[] = [];
+  const found = new Map<bigint, CustodyShard>();
+  const seedPolicy = normHex(entry.seed_policy);
+  for (const utxo of source.utxos) {
+    const names = [...tokensOfPolicy(utxo.assets, shardHash)].filter(([name]) => name.startsWith(seedPolicy));
+    if (names.length === 0) continue;
+    const at = utxo.txHash === undefined ? names[0]![0] : `${utxo.txHash}#${utxo.outputIndex ?? "?"}`;
+    const reject = (why: string): void => { reasons.push(`shard ${at}: ${why}`); };
+    const [name, quantity] = names[0]!;
+    if (names.length !== 1 || quantity !== 1n || name.length !== SHARD_NAME_HEX_LENGTH) {
+      reject("NFT shard của kho phải đúng một, số lượng 1, tên 32 byte");
+      continue;
+    }
+    if (utxo.scriptHash === undefined || normHex(utxo.scriptHash) !== shardHash) {
+      reject(`mang NFT shard nhưng nằm ở script ${utxo.scriptHash ?? "(chưa cấp scriptHash)"}`);
+      continue;
+    }
+    if (!utxo.datum) { reject("datum trống"); continue; }
+    let datum: ShardDatum;
+    try {
+      datum = source.decodeShardDatum(utxo.datum);
+      if (typeof datum?.seed_policy !== "string" || typeof datum.instance_id !== "string"
+        || typeof datum.shard_index !== "bigint"
+        || typeof datum.asset?.policy !== "string" || typeof datum.asset.name !== "string") {
+        throw new Error("bộ giải mã trả datum thiếu trường hoặc sai kiểu");
+      }
+    } catch (e) {
+      reject(`không giải mã được datum: ${e instanceof Error ? e.message : String(e)}`);
+      continue;
+    }
+    const index = BigInt(`0x${name.slice(seedPolicy.length)}`);
+    if (normHex(datum.seed_policy) !== seedPolicy || normHex(datum.instance_id) !== normHex(entry.instance_id)
+      || datum.shard_index !== index) {
+      reject(
+        `datum khai (${normHex(datum.seed_policy)}, ${normHex(datum.instance_id)}, ${datum.shard_index}), `
+        + `NFT là shard ${index} của kho này`,
+      );
+      continue;
+    }
+    if (index >= nextIndex) {
+      reject(`index ${index} chưa được kho mở (next_shard_index = ${nextIndex}); đọc lại UTxO kho và shard cùng lúc`);
+      continue;
+    }
+    if (found.has(index)) { reject(`trùng index ${index}`); continue; }
+    found.set(index, { index, asset: datum.asset, utxo });
+  }
+
+  const closed = new Set(source.closedIndexes ?? []);
+  for (const index of closed) {
+    if (found.has(index)) reasons.push(`shard ${index}: khai đã đóng nhưng NFT vẫn còn trong lô`);
+    else if (index < 0n || index >= nextIndex) reasons.push(`shard ${index}: khai đã đóng nhưng kho chưa mở`);
+  }
+  const accountedFor = (index: bigint): boolean => found.has(index) || closed.has(index);
+  const accountedCount = [...new Set([...found.keys(), ...closed])].filter((i) => i >= 0n && i < nextIndex).length;
+  const missingCount = nextIndex - BigInt(accountedCount);
+  if (missingCount > 0n) {
+    // Dừng ở số in ra: `next_shard_index` là số bên ngoài khai, không lặp hết theo nó.
+    const shown: bigint[] = [];
+    for (let i = 0n; i < nextIndex && shown.length < MISSING_SHARDS_SHOWN; i++) {
+      if (!accountedFor(i)) shown.push(i);
+    }
+    reasons.push(
+      `thiếu ${missingCount} shard (index ${shown.join(", ")}${missingCount > BigInt(shown.length) ? ", …" : ""}): `
+      + "chưa đọc được hoặc đã đóng, chưa đo được; shard đã đóng thì khai ở closedIndexes",
+    );
+  }
+  return { shards: [...found.values()].sort((a, b) => (a.index < b.index ? -1 : 1)), reasons };
+}
+
 /**
  * So `(cut_bps, accepted_assets)` niêm yết trong hồ sơ với datum của kho THẬT (PK7). Kho là chuẩn:
  * lệch thì dùng giá trị ở `custody`, và platform nên cập nhật hồ sơ.
  *
- * `decodeCustodyDatum` do bên gọi TIÊM (SDK Treasury có `custodyDatumFromCbor`): Registry không
- * nhập SDK Treasury. Hàm tự lấy datum từ chính `custodyUtxo` đã qua `verifyEntryAgainstCustody`,
- * thay vì nhận datum đã giải mã, để datum không thể là của một UTxO khác.
+ * `decodeCustodyDatum` do bên gọi TIÊM (SDK Treasury có `custodyDatumFromCbor(cbor, generation)`;
+ * tham số đời phải khớp script của kho, sai đời thì nó ném): Registry không nhập SDK Treasury. Hàm tự
+ * lấy datum từ chính `custodyUtxo` đã qua `verifyEntryAgainstCustody`, thay vì nhận datum đã giải mã,
+ * để datum không thể là của một UTxO khác.
  *
- * `accepted_assets` so theo TẬP: kho chỉ nối đuôi nên thứ tự được phép khác. Kho nhận LAMP qua
+ * Hai đời kho. `single-utxo`: tập tài sản là `accepted_assets` của kho. `asset-shards`
+ * (`next_shard_index` khác `null`): tập tài sản là của két gốc CỘNG tài sản của từng shard. Kho đã mở
+ * shard mà thiếu `opts.shards`, hoặc còn index chưa thấy, thì báo "chưa đo", không cho qua. Tài sản
+ * của UTxO không mang NFT shard của kho này không được tính, dù datum của nó tự khai đúng kho.
+ *
+ * `accepted_assets` so theo TẬP: kho chỉ nối đuôi nên thứ tự được phép khác. Hồ sơ kê trùng một tài
+ * sản thì báo; kho nhận trùng (hai shard cùng tài sản) thì không, kho được phép. Kho nhận LAMP qua
  * `lamp_policy` dù không kê, nên hồ sơ kê LAMP còn kho không kê thì KHÔNG lệch; muốn nhận ra đúng
  * token đó phải cấp `lampAssetName` (từ `lampNameFor(network)`, KHÔNG lấy từ chính hồ sơ), thiếu hoặc
  * rỗng thì báo "chưa đo được" chứ không đoán.
@@ -349,13 +484,14 @@ function assetLabel(a: AssetKey): string {
  * im, dù kho có kê LAMP trong `accepted_assets` hay không (có kê thì cần `lampAssetName` để đo).
  *
  * `lampPolicy` là policy LAMP của mạng, lấy từ cấu hình mạng chứ KHÔNG lấy từ hồ sơ hay datum kho: ai
- * cũng gieo được kho khai `lamp_policy` của token giả, rồi kê đúng token đó trong hồ sơ. Thiếu, hoặc
- * không phải 28 byte hex, thì báo "chưa đo". Cả hai ca, thiếu và lệch, đều không trả `custody`.
+ * cũng gieo được kho khai `lamp_policy` của token giả, rồi kê đúng token đó trong hồ sơ. Thiếu, sai
+ * dạng, hoặc lệch thì báo và không trả `custody`; các tài sản khác vẫn được so, riêng dòng LAMP thì
+ * không, vì chưa biết token nào là LAMP.
  * Phép so này đọc lời khai trong datum: nó lọc kho khai sai `lamp_policy`, KHÔNG chứng minh script ở
  * `custody_hash` là script kho chuẩn của Treasury.
  *
- * Hàm tin `custodyUtxo` do bên gọi đưa: ai cũng dựng được một kho mang NFT đúng tên, nên phải đọc
- * UTxO từ chuỗi và nối hồ sơ về đúng sổ (`safeToRouteFees`) trước khi dùng `custody`.
+ * Hàm tin `custodyUtxo` và `shards.utxos` do bên gọi đưa: ai cũng dựng được một kho mang NFT đúng tên,
+ * nên phải đọc UTxO từ chuỗi và nối hồ sơ về đúng sổ (`safeToRouteFees`) trước khi dùng `custody`.
  *
  * KHÔNG so `governance_ref`: hai trường trùng tên nhưng khác nghĩa (CONTRACT §2).
  */
@@ -363,7 +499,7 @@ export function compareEntryWithCustodyDatum(
   entry: PlatformEntry,
   custodyUtxo: QueryUtxo,
   decodeCustodyDatum: (cborHex: string) => ComparableCustodyDatum,
-  opts: { lampPolicy?: string; lampAssetName?: string } = {},
+  opts: { lampPolicy?: string; lampAssetName?: string; shards?: ShardSource } = {},
 ): CustodyComparison {
   const bind = verifyEntryAgainstCustody(entry, custodyUtxo);
   if (!bind.ok) return { ok: false, reasons: [`không phải kho của hồ sơ: ${bind.reason}`] };
@@ -376,7 +512,8 @@ export function compareEntryWithCustodyDatum(
     custody = decodeCustodyDatum(custodyUtxo.datum);
     if (typeof custody?.lamp_policy !== "string" || typeof custody.instance_id !== "string"
       || typeof custody.cut_bps !== "bigint" || !Array.isArray(custody.accepted_assets)
-      || custody.accepted_assets.some((a) => typeof a?.policy !== "string" || typeof a.name !== "string")) {
+      || custody.accepted_assets.some((a) => typeof a?.policy !== "string" || typeof a.name !== "string")
+      || (custody.next_shard_index != null && typeof custody.next_shard_index !== "bigint")) {
       throw new Error("bộ giải mã trả datum thiếu trường hoặc sai kiểu");
     }
   } catch (e) {
@@ -399,55 +536,58 @@ export function compareEntryWithCustodyDatum(
     reasons.push(`cut_bps: hồ sơ ${entry.cut_bps}, kho ${custody.cut_bps} (kho là chuẩn)`);
   }
 
-  const listed = new Set(entry.accepted_assets.map(assetLabel));
-  const accepted = new Set(custody.accepted_assets.map(assetLabel));
   const lampPolicy = normHex(custody.lamp_policy);
   const networkLampPolicy = normHex(opts.lampPolicy ?? "");
-  if (!isScriptHash28(networkLampPolicy)) {
-    return {
-      ok: false,
-      reasons: [
-        ...reasons,
-        "lamp_policy: chưa cấp lampPolicy của mạng (28 byte hex), chưa đo được kho có nhận đúng LAMP không",
-      ],
-    };
+  let lampTrusted = false;
+  if (networkLampPolicy === "") {
+    reasons.push("lamp_policy: chưa cấp lampPolicy của mạng, chưa đo được kho có nhận đúng LAMP không");
+  } else if (!isScriptHash28(networkLampPolicy)) {
+    reasons.push(
+      `lamp_policy: lampPolicy cấp vào (${networkLampPolicy}) không phải 28 byte hex, chưa đo được kho có `
+      + "nhận đúng LAMP không",
+    );
+  } else if (lampPolicy !== networkLampPolicy) {
+    reasons.push(`lamp_policy: kho khai ${lampPolicy || "(rỗng)"}, LAMP của mạng là ${networkLampPolicy}`);
+  } else {
+    lampTrusted = true;
   }
-  if (lampPolicy !== networkLampPolicy) {
-    return {
-      ok: false,
-      reasons: [
-        ...reasons,
-        `lamp_policy: kho khai ${lampPolicy || "(rỗng)"}, LAMP của mạng là ${networkLampPolicy}`,
-      ],
-    };
+
+  const sharded = custody.next_shard_index != null;
+  const { shards, reasons: shardReasons } = shardsOfVault(entry, custody.next_shard_index ?? 0n, opts.shards);
+  reasons.push(...shardReasons);
+  const vaultAssets = [...custody.accepted_assets, ...shards.map((s) => s.asset)];
+
+  const listed = new Set(entry.accepted_assets.map(assetLabel));
+  const accepted = new Set(vaultAssets.map(assetLabel));
+  if (listed.size !== entry.accepted_assets.length) {
+    const labels = entry.accepted_assets.map(assetLabel);
+    const repeated = new Set(labels.filter((l, i) => labels.indexOf(l) !== i));
+    for (const label of repeated) reasons.push(`${label}: hồ sơ kê trùng`);
   }
   // Tên rỗng là bên gọi chưa đọc được tên token, không phải token LAMP mang tên rỗng.
   const lampAssetName = normHex(opts.lampAssetName ?? "");
-  for (const asset of entry.accepted_assets) {
-    const label = assetLabel(asset);
-    if (accepted.has(label)) continue;
-    if (normHex(asset.policy) === lampPolicy) {
-      if (lampAssetName === "") {
-        reasons.push(`${label}: cùng policy LAMP của kho nhưng chưa cấp lampAssetName, chưa đo được`);
-        continue;
+  const compareSide = (assets: Set<string>, other: Set<string>, mismatch: string): void => {
+    for (const label of assets) {
+      if (other.has(label)) continue;
+      const [policy, name] = label === "ADA" ? ["", ""] : label.split(".") as [string, string];
+      if (policy !== "" && (policy === lampPolicy || policy === networkLampPolicy)) {
+        // Chưa biết token nào là LAMP thì lý do lamp_policy ở trên đã nói đủ.
+        if (!lampTrusted) continue;
+        if (lampAssetName === "") {
+          reasons.push(`${label}: cùng policy LAMP của kho nhưng chưa cấp lampAssetName, chưa đo được`);
+          continue;
+        }
+        if (name === lampAssetName) continue;
       }
-      if (normHex(asset.name) === lampAssetName) continue;
+      reasons.push(`${label}: ${mismatch}`);
     }
-    reasons.push(`${label}: hồ sơ kê, kho KHÔNG nhận`);
-  }
-  for (const asset of custody.accepted_assets) {
-    const label = assetLabel(asset);
-    if (listed.has(label)) continue;
-    if (normHex(asset.policy) === lampPolicy) {
-      if (lampAssetName === "") {
-        reasons.push(`${label}: cùng policy LAMP của kho nhưng chưa cấp lampAssetName, chưa đo được`);
-        continue;
-      }
-      if (normHex(asset.name) === lampAssetName) continue;
-    }
-    reasons.push(`${label}: kho nhận, hồ sơ không kê`);
-  }
-  return { ok: reasons.length === 0, reasons, custody };
+  };
+  compareSide(listed, accepted, "hồ sơ kê, kho KHÔNG nhận");
+  compareSide(accepted, listed, "kho nhận, hồ sơ không kê");
+  return {
+    ok: reasons.length === 0, reasons,
+    ...(lampTrusted ? { custody, ...(sharded ? { shards } : {}) } : {}),
+  };
 }
 
 /**

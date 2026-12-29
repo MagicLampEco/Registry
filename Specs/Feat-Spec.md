@@ -173,7 +173,7 @@ Discover = **quét beacon policy**, không cần danh bạ trung tâm.
 
 ### 3.1 Cách discover
 
-- Quét tập UTxO mang token của `registry_beacon` policy (Blockfrost/Kupo `assets/{policy}` rồi đọc
+- Quét tập UTxO mang token của `registry_beacon` policy (cổng khuôn Blockfrost: `assets/policy/{policy}`; Koios: `policy_asset_list`; rồi đọc
   UTxO mang mỗi token). Mỗi UTxO = một entry; asset name = `platform_id`; datum = `PlatformEntry`.
 - **Lọc theo status:** discover mặc định trả platform `status == Active`; có thể lấy cả `Paused`/`Retired`
   cho audit/lịch sử.
@@ -191,7 +191,9 @@ một UTxO mới mang beacon → quét lần sau là thấy, không phải cập
 Entry niêm yết `(cut_bps, accepted_assets)` là **bản sao đọc nhanh**. Khi cần con số
 **ràng buộc** (vd verify cut thực một platform đang dùng), SDK đọc lại **custody datum** (nguồn chân lý
 — CONTRACT §2 ghi chú, PK7). Nếu lệch (DAO đổi custody nhưng chưa cập nhật entry), custody thắng; SDK
-nên gợi ý update entry cho khớp. Hàm: `compareEntryWithCustodyDatum`, cần `lampPolicy` của mạng. `governance_ref` không nằm trong phép
+nên gợi ý update entry cho khớp. Hàm: `compareEntryWithCustodyDatum`, cần `lampPolicy` của mạng. Kho đời
+`asset-shards` chỉ kê ADA trong datum, tài sản khác nằm ở các UTxO shard, nên bên gọi cấp thêm `shards` và hàm gộp lại
+trước khi so. `governance_ref` không nằm trong phép
 so: trường cùng tên ở kho giữ policy NFT con trỏ, nghĩa khác.
 
 ### 3.4 Tin discover TỚI ĐÂU — bắt buộc đối soát custody trước khi route phí (audit)

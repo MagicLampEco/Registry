@@ -160,7 +160,7 @@ Trạng thái mốc dùng bộ đóng của chuẩn: `not_started` / `blocked-by
   trạng thái (tạm dừng / mở lại / ngừng hẳn).
 - **Acceptance:** quét policy trả về **đúng hai** platform `Active`, và mỗi tx tra được trên explorer.
 - **Evidence:** tx hash + đường dẫn explorer cho từng bước.
-- **Tech:** TypeScript + mạng Preview. **Libs:** `lucid`, nhà cung cấp chỉ mục (Blockfrost hoặc Kupo).
+- **Tech:** TypeScript + mạng Preview. **Libs:** `lucid`, cổng API chuỗi (Koios hoặc cổng khuôn Blockfrost).
 - **Docs:** §3 và §4 của tài liệu này. **Skill:** người vận hành có khoá Preview.
 - **Provides:** bằng chứng cho M6 và cho quyết định lên mainnet.
 
@@ -324,7 +324,7 @@ quyền release** (blast-radius nhỏ) — dùng chung KHÔNG còn rủi ro an t
 - [ ] **Cửa 3 integrate:** collect nối ở **lớp touchable** (Frontend/SDK/mobile), KHÔNG backend; sự kiện
       → CollectItem → settlement tx → custody tăng + receipt.
 - [ ] **Đối soát:** entry `(cut_bps/accepted)` khớp custody (custody là chuẩn — PK7), gọi
-      `compareEntryWithCustodyDatum`, cấp kèm `lampPolicy` của mạng (thiếu thì hàm từ chối). `governance_ref` của kho là policy NFT con trỏ, không so với entry.
+      `compareEntryWithCustodyDatum`, cấp kèm `lampPolicy` của mạng (thiếu thì hàm từ chối), và `shards` khi kho đời `asset-shards` đã mở shard. `governance_ref` của kho là policy NFT con trỏ, không so với entry.
 
 ---
 

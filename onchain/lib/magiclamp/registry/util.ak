@@ -53,7 +53,7 @@ pub fn is_at_script(addr: Address, script_hash: ByteArray) -> Bool {
 /// đây trông như đang trả cho một bên hưởng lợi trong kho.
 ///   command grep -rn "utxosAt("     offchain/src scripts/*.ts tests/  → 3 dòng, CẢ BA là chú thích
 ///   command grep -rn "utxosByOutRef" scripts/*.ts                     → chỉ ở 03_register_platform.ts
-/// Kho này KHÔNG có call site `utxosAt` nào. `scripts/config.ts:126` chỉ DỰNG địa chỉ,
+/// Kho này KHÔNG có call site `utxosAt` nào. `scriptAddress` @ `scripts/config.ts` chỉ DỰNG địa chỉ,
 /// không ĐỌC theo nó. Bên hưởng lợi thật là bên tích hợp NGOÀI kho — SDK riêng, dịch vụ
 /// định tuyến phí, bảng theo dõi. Vẫn đáng đóng, nhưng phải biết đang trả cho ai.
 ///

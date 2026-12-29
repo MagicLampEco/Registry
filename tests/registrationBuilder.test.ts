@@ -126,6 +126,14 @@ describe("planRegister — R-WF từ chối", () => {
   it("accepted_assets rỗng → REG-WF", () => {
     expect(() => planRegister(regParams(baseConfig({ acceptedAssets: [] })))).toThrow(/REG-WF/);
   });
+  // Chuỗi không cấm kê trùng; builder chặt hơn, vì dòng trùng chỉ làm phí byte và gây hiểu nhầm.
+  it("accepted_assets kê trùng, lệch hoa thường → REG-ASSETS; cùng policy khác tên thì qua", () => {
+    const token = { policy: "ab".repeat(28), name: "10" };
+    const other = { ...token, name: "11" };
+    const twice = [token, { policy: token.policy.toUpperCase(), name: "0x10" }];
+    expect(() => planRegister(regParams(baseConfig({ acceptedAssets: twice })))).toThrow(/REG-ASSETS/);
+    expect(() => planRegister(regParams(baseConfig({ acceptedAssets: [token, other] })))).not.toThrow();
+  });
   it("governance_ref rỗng → REG-WF", () => {
     expect(() => planRegister(regParams(baseConfig({ governanceRef: "" })))).toThrow(/REG-WF/);
   });
@@ -282,6 +290,14 @@ describe("planUpdateEntry — TÁCH QUYỀN: việc không đảo ngược đư�
     expect(() => upd(
       entryIn(), { accepted_assets: [{ policy: "ee".repeat(28), name: asciiToHex("LAMP") }] },
     )).toThrow(/UPD-GOV/);
+  });
+
+  it("danh sách mới kê trùng → UPD-ASSETS; hồ sơ cũ lỡ kê trùng vẫn đổi được trường khác", () => {
+    const token = { policy: "ee".repeat(28), name: asciiToHex("LAMP") };
+    const twice = [token, { ...token, policy: token.policy.toUpperCase() }];
+    expect(() => upd(entryIn(), { accepted_assets: twice }, { governanceConsent: true })).toThrow(/UPD-ASSETS/);
+    const plan = upd({ ...entryIn(), accepted_assets: [token, token] }, { status: "Paused" });
+    expect(plan.entryOut.accepted_assets).toEqual([token, token]);
   });
 
   it("changesRequireGovernance: Paused không cần, Retired/cut/gov/assets thì cần", () => {
