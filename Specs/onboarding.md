@@ -217,7 +217,7 @@ const cmp = compareEntryWithCustodyDatum(p.entry, custodyUtxo, decode, {
   lampAssetName: lampNameFor(network),
   shards: {                            // chỉ cần khi kho đời asset-shards đã mở shard
     scriptHash: custodyShardHash,      // hash script `custody_shard`, từ bản triển khai của Treasury
-    utxos: shardUtxos,                 // mọi UTxO ở địa chỉ đó; hàm tự lọc theo NFT
+    utxos: shardUtxos,                 // mọi UTxO có payment credential là script đó; hàm tự lọc theo NFT
     decodeShardDatum: shardDatumFromCbor,
     closedIndexes,                     // index đã đóng, tra từ lịch sử chuỗi
   },
@@ -238,6 +238,10 @@ Một UTxO là shard của kho này khi nó mang đúng một NFT có policy `cu
 `seed_policy` (28 byte đầu) nối index (4 byte cuối). Địa chỉ và datum không phải bằng chứng: ai cũng gửi được
 UTxO tới đó, nên ô thiếu NFT ấy bị bỏ qua. Kho đã mở shard mà bạn chưa cấp `shards`, hoặc còn index chưa thấy, thì hàm
 trả `ok: false` với lý do chưa đo.
+
+Shard nằm ở địa chỉ của kho với payment credential thay bằng `custody_shard`, phần stake giữ nguyên. Kho có stake thì
+shard ở địa chỉ base mang stake đó: quét theo payment credential, hoặc lấy địa chỉ từ `shardAddress` của Treasury SDK. Chỉ
+quét địa chỉ không stake thì sót shard và hàm báo thiếu.
 
 ---
 

@@ -325,8 +325,9 @@ export interface ShardSource {
   /** Script hash của `custody_shard`, cũng là policy của NFT shard. Lấy từ bản triển khai của
    *  Treasury, KHÔNG lấy từ hồ sơ hay datum. */
   scriptHash: string;
-  /** MỌI UTxO ở địa chỉ `custody_shard`. Kho nào cũng dùng chung địa chỉ này và ai cũng gửi được
-   *  UTxO tới đó, nên cứ đưa nguyên lô; hàm tự lọc theo NFT. */
+  /** MỌI UTxO có payment credential `Script(custody_shard)`. Shard giữ phần stake của kho, nên kho có
+   *  stake thì shard ở địa chỉ base (`shardAddress` của SDK Treasury), không ở địa chỉ enterprise. Kho
+   *  nào cũng dùng chung script này và ai cũng gửi được UTxO tới đó: cứ đưa nguyên lô, hàm tự lọc theo NFT. */
   utxos: QueryUtxo[];
   /** Bộ giải mã datum shard, TIÊM từ SDK Treasury (`shardDatumFromCbor`). */
   decodeShardDatum: (cborHex: string) => ShardDatum;
@@ -435,7 +436,9 @@ function shardsOfVault(
       continue;
     }
     if (found.has(index)) { reject(`trùng index ${index}`); continue; }
-    found.set(index, { index, asset: datum.asset, utxo });
+    found.set(index, {
+      index, asset: { policy: normHex(datum.asset.policy), name: normHex(datum.asset.name) }, utxo,
+    });
   }
 
   const closed = new Set(source.closedIndexes ?? []);

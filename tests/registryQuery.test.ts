@@ -646,6 +646,17 @@ describe("compareEntryWithCustodyDatum — kho đời asset-shards", () => {
     expect(r.shards!.map((s) => s.index)).toEqual([0n, 1n, 2n]);
   });
 
+  it("bộ giải mã trả hex hoa: tài sản của shard trả ra đã chuẩn hoá, so chuỗi được với hồ sơ", () => {
+    const upper = (cbor: string): ShardDatum => {
+      const d = decodeShardDatum(cbor);
+      return { ...d, asset: { policy: d.asset.policy.toUpperCase(), name: d.asset.name.toUpperCase() } };
+    };
+    const token = { policy: "2c".repeat(28), name: "abcd" };
+    const r = compare(opened(1n), [shard(0n, token)], { decodeShardDatum: upper }, { accepted_assets: [ADA, token] });
+    expect(r.reasons).toEqual([]);
+    expect(r.shards![0]!.asset).toEqual(token);
+  });
+
   it("shard giữ tài sản mà hồ sơ không kê → lệch", () => {
     const r = compare(opened(1n), [shard(0n)], {}, { accepted_assets: [ADA] });
     expect(r.reasons).toEqual([expect.stringMatching(/kho nhận, hồ sơ không kê/)]);

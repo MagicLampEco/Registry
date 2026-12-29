@@ -75,8 +75,10 @@ param-validator = bất biến đời instance; datum = DAO chỉnh):
 > (nguồn chân lý cho on-chain enforcement). Entry Registry giữ **bản sao niêm yết** để discover/đọc
 > nhanh KHÔNG cần spend custody. Nếu hai nơi lệch, **custody là chuẩn**; off-chain coi entry là chỉ-mục,
 > verify lại bằng custody khi cần con số ràng buộc. (Xem `Tech-Spec.md` invariant đối soát.)
-> Kho đời `asset-shards` chỉ kê ADA trong datum két gốc; tài sản khác nằm ở các UTxO shard, nhận ra bằng NFT
-> có tên bắt đầu bằng `seed_policy`. Bản đầy đủ của `accepted_assets` khi đó là két gốc cộng mọi shard.
+> Kho đời `asset-shards` chỉ kê ADA trong datum két gốc; tài sản khác nằm ở các UTxO shard. Một UTxO là
+> shard của kho khi nó mang đúng một NFT có policy là hash `custody_shard`, số lượng 1, tên 32 byte bằng `seed_policy`
+> (28 byte) nối index (4 byte). Phải kiểm cả policy lẫn tên: chỉ kiểm tên thì ai cũng đúc được NFT giả. Bản đầy đủ của
+> `accepted_assets` khi đó là két gốc, cộng LAMP nhận qua `lamp_policy`, cộng tài sản của mọi shard.
 >
 > ⚠ **`governance_ref` có mặt ở cả hai nơi nhưng KHÔNG cùng nghĩa — đừng điền một giá trị cho cả hai:**
 >

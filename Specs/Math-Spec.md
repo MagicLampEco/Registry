@@ -330,7 +330,8 @@ quyền chi** ⇒ bán kính thiệt hại nhỏ khi một cổng quản trị b
 
 Vậy entry là **bản sao niêm yết**. Lệch nhau thì **kho là chuẩn**. Đây là điều phải đối soát bằng
 `compareEntryWithCustodyDatum`, không phải điều được bảo đảm. Với kho đời `asset-shards`, tập tài sản của kho là
-hợp của `accepted_assets` ở két gốc và tài sản của mọi shard mang NFT có 28 byte đầu tên bằng `seed_policy`.
+hợp của `accepted_assets` ở két gốc, LAMP nhận qua `lamp_policy`, và tài sản của mọi shard mang NFT có policy là hash
+`custody_shard`, số lượng 1, tên 32 byte bằng `seed_policy` nối index 4 byte.
 
 `governance_ref` không nằm trong tập này. Kho cũng có một trường tên đó, nhưng nó giữ policy id của NFT
 con trỏ quản trị (`custody.ak` đòi bằng `pointer_policy`), còn entry giữ script hash cổng đồng thuận mà
