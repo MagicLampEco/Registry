@@ -37,8 +37,7 @@ const NETWORKS: readonly Network[] = ["Preview", "Preprod", "Mainnet"];
 
 function parseNetwork(raw: string | undefined): Network {
   const v = (raw ?? "").trim();
-  // Mặc định Preprod: Blockfrost Preview đóng 2026-12-15, và cổng thay thế đang có chỉ phục vụ
-  // Preprod. Mặc định vẫn là testnet — Mainnet phải gõ rõ.
+  // Mặc định Preprod: cổng đang dùng để chạy thử phục vụ mạng này. Mặc định vẫn là testnet — Mainnet phải gõ rõ.
   if (v === "") return "Preprod";
   const hit = NETWORKS.find((n) => n.toLowerCase() === v.toLowerCase());
   if (!hit) throw new Error(`NETWORK không hợp lệ: '${v}' — dùng Preview | Preprod | Mainnet`);
@@ -48,12 +47,12 @@ function parseNetwork(raw: string | undefined): Network {
 export const NETWORK: Network = parseNetwork(process.env.NETWORK);
 
 // ── Cổng API chuỗi ─────────────────────────────────────────────
-// Bản trước gắn cứng `https://cardano-${NETWORK}.blockfrost.io` — chết theo lịch đóng của
-// Blockfrost (Preview 2026-12-15, Preprod 2026-12-30). Nay đọc từ ba biến, và KHÔNG có URL mặc
+// Không gắn cứng nhà cung cấp nào: dịch vụ Blockfrost đóng Preprod 2026-12-30 và Mainnet
+// 2027-01-31. `blockfrost` dưới đây là tên KHUÔN giao thức. Đọc từ ba biến, và KHÔNG có URL mặc
 // định: một URL đoán sai mạng thì mọi phép đọc UTxO đều trả rỗng một cách hợp lệ, không ai kêu.
 //
 //   CHAIN_API_KIND      koios | blockfrost   (khuôn blockfrost dùng cho mọi cổng cùng khuôn,
-//                                             header `project_id` — gồm cổng nội bộ Cnode)
+//                                             header `project_id` — như Cnode, VeData)
 //   CHAIN_API_BASE_URL  gốc API, vd `https://preprod.koios.rest/api/v1`
 //   CHAIN_API_NETWORK   preview | preprod | mainnet — mạng mà CỔNG phục vụ. Khai lại cho rõ,
 //                       và PHẢI bằng NETWORK: lệch ⇒ dừng, không đoán bên nào đúng.

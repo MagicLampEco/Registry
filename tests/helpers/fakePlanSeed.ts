@@ -45,6 +45,21 @@ export const fakePlanSeed: PlanSeedFn = (datumIn, seedPolicy, reservedMinAda) =>
     throw new Error("FAKE-SEED-001: buckets chứa khoang Treasury dành riêng");
   }
 
+  // Gương TDATUM-158, shardVaultSeedOk và SEED-008 của Treasury.
+  if (datumIn.next_shard_index === undefined) throw new Error("FAKE-TDATUM-158: thiếu next_shard_index");
+  if (datumIn.next_shard_index !== null) {
+    const [only, ...rest] = datumIn.accepted_assets;
+    if (datumIn.next_shard_index !== 0n || rest.length > 0 || only?.policy !== "" || only.name !== "") {
+      throw new Error("FAKE-SEED-001: két gốc asset-shards phải kê đúng ADA và next_shard_index = 0");
+    }
+  }
+  const nonLampAssets = datumIn.accepted_assets.filter((a) => a.policy !== datumIn.lamp_policy).length;
+  if (datumIn.buckets.length * (nonLampAssets + 1) + 2 > TREASURY_MAX_LEDGER_LINES) {
+    // Đời asset-shards kiểm trần này trong `seedDatumOk` (S-LINES-BOUND), nên hàm thật ném SEED-001.
+    const code = datumIn.next_shard_index === null ? "SEED-008" : "SEED-001";
+    throw new Error(`FAKE-${code}: sổ không đủ chỗ cho mọi cặp khoang và tài sản`);
+  }
+
   if (datumIn.accepted_assets.length === 0) throw new Error("FAKE-SEED-001: accepted_assets rỗng");
   if (datumIn.accepted_assets.length > TREASURY_MAX_ACCEPTED_ASSETS) throw new Error("FAKE-SEED-001: quá trần tài sản");
   if (ledger.length > TREASURY_MAX_LEDGER_LINES) throw new Error("FAKE-SEED-001: quá trần dòng sổ");

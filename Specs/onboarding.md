@@ -100,12 +100,21 @@ Trước khi đăng ký, custody instance phải tồn tại trên chain. Treasu
 1. `applyCustody(compiledCode, custodyScriptParams({...}))` → script `custody`. Tham số gồm UTxO genesis và
    băm của datum genesis **đã che** `lamp_policy` và `stake` (`genesis_view` ở `custody_genesis.ak`
    của Treasury; băm datum thô là giao dịch gieo bị từ chối), nên lấy datum bằng
-   `custodyGenesisDatumFor({ config, custodyPointerPolicy, lampPolicy, lampName })` **trước** bước này (có
+   `custodyGenesisDatumFor({ config, custodyGeneration, custodyPointerPolicy, lampPolicy, lampName })` **trước** bước này (có
    `genesisLedger` thì truyền cùng; hàm trả sổ đã sắp và bỏ dòng 0, đúng bản lên chuỗi); `onboardPlatform` dùng đúng datum đó. Một script giữ cả vai mint lẫn spend.
 2. `seedPolicyId(custodyScript)` → `seed_policy`. Đây cũng chính là `custody_hash`.
 3. `planSeed(custodyDatum, seedPolicy, reservedMinAda)` → kiểm gương `seedDatumOk` + dựng custody value
    (mint đúng 1 NFT authenticity `(seed_policy, instance_id)`).
 4. `buildSeedTx(...)` → tx thật; submit bằng ví của bạn.
+5. Chỉ với kho đời `asset-shards`: mở một shard cho mỗi tài sản ngoài ADA và LAMP bằng `OpenShard` của Treasury SDK.
+   Danh sách ở `plan.shardsToOpen` (mục (d)). Chưa mở thì kho chưa nhận tài sản đó, dù hồ sơ đã kê.
+
+Hai đời kho, chọn theo script kho bạn apply:
+
+| `custodyGeneration` | Tài sản kho nhận | Lúc gieo |
+|---|---|---|
+| `single-utxo` | `accepted_assets` trong datum kho | kê đủ danh sách, tối đa 16 |
+| `asset-shards` | két gốc giữ ADA (và LAMP qua `lamp_policy`), tài sản khác ở UTxO shard riêng | datum chỉ kê ADA; mở shard sau |
 
 `onboardPlatform()` (mục (d)) tự gọi `planSeed` cho bạn và trả `OnboardPlan.seed` — bạn chỉ cần
 `buildSeedTx` + submit, rồi **giữ lại `txHash#outputIndex` của output custody** (cần cho R-BIND ở (d)).
@@ -123,6 +132,7 @@ const plan = onboardPlatform({
                      //   ba giá trị sinh CÙNG MỘT lượt từ `applyRegistry` (scripts/config.ts);
                      //   đừng ghép tay: beaconPolicy phụ thuộc registryHash
   custodyHash,       // script hash custody.ak của bạn (đã apply)
+  custodyGeneration, // "single-utxo" | "asset-shards": đời của chính script đó (mục c)
   custodyPointerPolicy, // policy NFT con trỏ quản trị của KHO → CustodyDatum.governance_ref.
                      //   KHÁC config.governanceRef (script hash cổng đồng thuận → PlatformEntry)
   lampPolicy,        // policy LAMP của mạng → CustodyDatum.lamp_policy; bất biến sau khi seed
@@ -135,12 +145,13 @@ const plan = onboardPlatform({
 });
 ```
 
-Bảy tham số `scripts`, `timeBucketWindow`, `governanceProof`, `planSeed`, `custodyPointerPolicy`,
+Tám tham số `scripts`, `custodyGeneration`, `timeBucketWindow`, `governanceProof`, `planSeed`, `custodyPointerPolicy`,
 `lampPolicy`, `lampName` đều **bắt buộc**. `lampPolicy` không phải 28 byte hex thì hàm ném `ONBOARD-LAMP`; `config.buckets`
 rỗng, trùng id hoặc dùng khoang Treasury dành riêng thì ném `ONBOARD-BUCKETS`. `config.acceptedAssets` kê LAMP
 dưới policy khác `lampPolicy`, hoặc kê đúng policy mà sai tên, thì cũng ném `ONBOARD-LAMP`. Tên token LAMP khác
 nhau theo mạng, lấy bằng `lampNameFor(network)`. Token của bên khác trùng tên LAMP
-cũng bị chặn, có chủ ý. `acceptedAssets` rỗng, quá 16 tài sản, kê trùng hoặc sai dạng thì ném `ONBOARD-ASSETS`: hồ sơ chứa được 32 tài sản nhưng kho chỉ nhận 16 lúc gieo. `instanceId` không phải hex của 1 đến 32 byte ném `ONBOARD-INSTANCE`; `cutBps` ngoài 0 đến 10000 ném `ONBOARD-CUT`; `genesisLedger` có dòng không phải ADA,
+cũng bị chặn, có chủ ý. `acceptedAssets` rỗng, kê trùng hoặc sai dạng thì ném `ONBOARD-ASSETS`. Mã đó cũng chặn danh sách quá 16 tài sản ở đời `single-utxo` (hồ sơ chứa được 32, kho chỉ nhận 16 lúc gieo) và danh sách không kê ADA ở đời `asset-shards` (két gốc luôn nhận ADA).
+`custodyGeneration` thiếu hoặc lạ thì ném `ONBOARD-GENERATION`. Số khoang nhân số tài sản vượt trần dòng sổ của kho thì ném `ONBOARD-LINES`: kho vẫn gieo được nhưng không thu đủ mọi cặp khoang và tài sản. `seedPolicy` khác `custodyHash`, hoặc khác giá trị `planSeed` trả về, thì ném `ONBOARD-SEED`. Lỗi `SEED-*` là của chính `planSeed`: hay gặp nhất khi đời khai không khớp bản SDK Treasury đang tiêm. `instanceId` không phải hex của 1 đến 32 byte ném `ONBOARD-INSTANCE`; `cutBps` ngoài 0 đến 10000 ném `ONBOARD-CUT`; `genesisLedger` có dòng không phải ADA,
 dòng âm, quá 20 dòng, hai dòng cùng khoang, dòng ở khoang Treasury dành riêng hoặc khoang không khai trong `buckets`, hoặc có dòng ADA mà `acceptedAssets`
 không kê ADA thì ném `ONBOARD-LEDGER`. Datum kho luôn có `epoch = 0`, không lấy `createdEpoch`:
 kho đếm cửa sổ từ gốc riêng của mạng, không từ mốc Unix. Hai con trỏ quản trị trùng nhau thì hàm
@@ -199,20 +210,40 @@ const route = safeToRouteFees(p, custodyUtxo);
 if (!route.ok) { /* KHÔNG route phí; route.reasons nêu van nào chặn */ }
 
 // Hồ sơ chỉ là bản sao: đọc cut_bps và accepted_assets thật từ datum kho.
-const cmp = compareEntryWithCustodyDatum(p.entry, custodyUtxo, custodyDatumFromCbor, {
+// `generation` là đời của script kho; sai đời thì bộ giải mã ném và hàm trả `ok: false`.
+const decode = (cbor) => custodyDatumFromCbor(cbor, generation);
+const cmp = compareEntryWithCustodyDatum(p.entry, custodyUtxo, decode, {
   lampPolicy,                          // policy LAMP của mạng, từ cấu hình của bạn; KHÔNG đọc từ hồ sơ hay datum kho
   lampAssetName: lampNameFor(network),
+  shards: {                            // chỉ cần khi kho đời asset-shards đã mở shard
+    scriptHash: custodyShardHash,      // hash script `custody_shard`, từ bản triển khai của Treasury
+    utxos: shardUtxos,                 // mọi UTxO có payment credential là script đó; hàm tự lọc theo NFT
+    decodeShardDatum: shardDatumFromCbor,
+    closedIndexes,                     // index đã đóng, tra từ lịch sử chuỗi
+  },
 });
 if (!cmp.ok && !cmp.custody) { /* không tin được kho, hoặc chưa đo: KHÔNG route phí */ }
-else if (!cmp.ok) { /* đọc cmp.reasons. "chưa đo được": bạn chưa cấp lampAssetName, hồ sơ chưa chắc sai.
+else if (!cmp.ok) { /* đọc cmp.reasons. "chưa đo được": thiếu lampAssetName hoặc shards, hồ sơ chưa chắc sai.
+                       Lý do nêu "shard": đọc lại UTxO kho và shard rồi so lại, đừng bảo platform sửa hồ sơ.
                        Còn lại là hồ sơ lệch kho: dùng cmp.custody, báo platform cập nhật hồ sơ */ }
 ```
 
 `safeToRouteFees` gộp bốn van: đối soát kho (NFT authenticity `(seed_policy, instance_id)` đúng 1 ở
 `Script(custody_hash)`), trùng `platform_id`, ô nằm ngoài registry thật, ô ở biến thể địa chỉ có stake.
-`custodyDatumFromCbor` lấy từ Treasury SDK. Luôn truyền cả hai tham số cuối. Thiếu `lampPolicy`,
+`custodyDatumFromCbor` lấy từ Treasury SDK. Luôn truyền `lampPolicy` và `lampAssetName`. Thiếu `lampPolicy`,
 hoặc kho khai `lamp_policy` khác, thì hàm trả `ok: false` và không trả `custody`. Thiếu `lampAssetName` thì hàm trả
 `ok: false` khi chỉ một bên kê LAMP, vì datum kho chỉ giữ policy LAMP, không giữ tên token.
+
+Kho đời `asset-shards`: `cmp.custody.accepted_assets` chỉ có ADA, tài sản khác và UTxO nhận nó nằm ở `cmp.shards`.
+Một UTxO là shard của kho này khi nó mang đúng một NFT có policy `custody_shard` và tên 32 byte gồm
+`seed_policy` (28 byte đầu) nối index (4 byte cuối). Địa chỉ và datum không phải bằng chứng: ai cũng gửi được
+UTxO tới đó, nên ô thiếu NFT ấy bị bỏ qua. Kho đã mở shard mà bạn chưa cấp `shards`, hoặc còn index chưa thấy, thì hàm
+trả `ok: false` với lý do chưa đo, và không kết luận kho từ chối tài sản nào ngoài ADA: tài sản đó có thể nằm ở shard
+bạn chưa đọc.
+
+Shard nằm ở địa chỉ của kho với payment credential thay bằng `custody_shard`, phần stake giữ nguyên. Kho có stake thì
+shard ở địa chỉ base mang stake đó: quét theo payment credential, hoặc lấy địa chỉ từ `shardAddress` của Treasury SDK. Chỉ
+quét địa chỉ không stake thì sót shard và hàm báo thiếu.
 
 ---
 
@@ -222,7 +253,7 @@ hoặc kho khai `lamp_policy` khác, thì hàm trả `ok: false` và không tr�
 copy _template.ts → viết Config + PriceFn          (a, b)
         │
         ▼
-seed custody (planSeed/buildSeedTx) → SUBMIT       (c)  ← giữ txHash#idx
+seed custody (planSeed/buildSeedTx) → SUBMIT       (c)  ← giữ txHash#idx; đời asset-shards: mở shard
         │
         ▼
 register entry (onboardPlatform/planRegister)      (d)  ← authority ký, R-BIND

@@ -59,7 +59,7 @@ export function lampNameFor(network: string): string {
 
 /** Dựng AssetKey LAMP từ policy thật và tên theo mạng (`lampNameFor`). */
 export function lampAsset(policy: string, lampName: string): AssetKey {
-  return { policy: policy.toLowerCase(), name: normHex(lampName) };
+  return { policy: normHex(policy), name: normHex(lampName) };
 }
 
 /** Chuẩn hoá hex: bỏ tiền tố `0x`/`0X`, hạ chữ thường (Plutus bytes là hex trần). */

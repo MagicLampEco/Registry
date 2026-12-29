@@ -106,3 +106,10 @@ jobs:
       # nó — chỗ duy nhất giữ hai bản đó khớp nhau.
       - name: Kiểm kiểu
         run: npm run typecheck
+
+      # `scripts/` có package.json và tsconfig riêng, nên bước trên không đọc tới nó.
+      - name: Kiểm kiểu scripts/
+        working-directory: scripts
+        run: |
+          npm ci
+          npm run typecheck

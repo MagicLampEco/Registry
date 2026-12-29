@@ -6,7 +6,7 @@ này cấm kể lịch sử.
 
 Cần hiểu Registry thì đọc **hai tệp này trước**. Đừng quét repo, đừng đoán.
 
-Cập nhật cuối: **2026-12-27**.
+Cập nhật cuối: **2026-12-29**.
 
 ---
 
@@ -46,6 +46,7 @@ Hai bậc 🔴 là hai chỗ công sức bốc hơi. `làm ngoài git` nặng h�
 
 | Việc | Vì sao chưa | Lệnh kiểm |
 |---|---|---|
+| SDK đọc kho Treasury đời `asset-shards` chưa đo trên kho do script thật của đời đó giữ | Treasury chưa triển khai đời này lên mạng nào. Bài kiểm dùng mẫu CBOR do bộ kiểm Aiken của Treasury ghim, và `planSeed` thật khi đặt `TREASURY_SDK` | `npx vitest run tests/registryQuery.test.ts tests/treasuryPlanSeed.test.ts` |
 | ~~16 trong 52 chốt on-chain không có bài kiểm nào canh riêng~~ — **VÁ 2026-09-05**, đo lại còn **5**, và 5 cái đó không phải lỗ (xem dòng dưới). Nền: gỡ hẳn từng `expect` rồi chạy trọn bộ ⇒ 16 chốt gỡ ra mà **0 bài đỏ**, gồm `R-SIG` (authority ký lúc đúc), `R-MINT-1`, `R-NAME`, `R-POLICY`, `R-GOVSELF`, `S-GOVSELF`, `U-NFT`/`M-NFT`, `U-SHAPE`/`M-SHAPE` | Gốc chung ở 11/16: bài âm tính lệch ca hợp lệ ở **hai** chỗ, chỗ thứ hai thêm vào vì "đằng nào cũng đỏ trước đó" ⇒ bài chết ở chốt sớm hơn và **mang tên một chốt nó không canh**. Bằng chứng: gỡ `R-SIG` rồi `aiken check -m register_no_authority_sig` → **vẫn PASS** | `node tools/dot-bien.mjs` — gỡ từng chốt, chạy trọn bộ, in chốt nào còn hở, rồi khôi phục. ~10 phút |
 | 🟡 **5 chốt còn lại là trạng thái THỨ BA, không phải "còn 5 lỗ".** Bốn cái đầu là hai CẶP `U-NFT` và `M-NFT` trong `registry.ak` — mỗi cặp là hai dòng **tương đương logic**, vì `identity_preserved` và `value_not_drained` đã ép chúng bằng nhau ở hai đầu. Cái thứ năm là `R-MINT-1` vế `dict.size`, bị **bao hàm** bởi phép gán ngay dòng sau nó: khớp `[Pair(…)]` chỉ thành công khi dict có đúng một phần tử | Hành vi **vẫn được ghim**, chỉ ghim theo CẶP chứ không theo DÒNG. Đo: gỡ riêng `:226` → 0 đỏ; gỡ riêng `:227` → 0 đỏ; gỡ **cả cặp** → **2 đỏ** | `node tools/dot-bien.mjs --dong 226 --dong 227` (mỗi cái riêng ⇒ 0 đỏ), rồi gỡ cả cặp bằng tay ⇒ 2 đỏ; hoặc đọc chú thích tại chỗ trong hai bài `update_no_beacon_nft_in_and_out` và `migrate_no_beacon_nft_in_and_out` |
 | ~~6 chốt KHÔNG ĐO ĐƯỢC bằng phép đột biến~~ — **XONG 2026-09-06**: đo lại cả 6, **cả 6 đều CÓ bài canh riêng** (đỏ 2·2·2·6·10·12). Quét lại toàn bộ: **52 chốt · 47 có bài canh · 5 hở (đúng 5 cái ở dòng trên) · 0 mù**, nền sau khôi phục 0 đỏ | ⚠ **Lý do ghi ở bản trước SAI, và sai theo hướng dẫn người sau đi nhầm.** Nó ghi *"làm mất binding bên trong"* rồi đề xuất *"đảo vế thay vì gỡ khối"* — cả hai đều trật. Nguyên nhân thật: phép đo cắt phạm vi biểu thức bằng **thụt lề**, nên với `expect or {` thụt 8 mà dòng đóng khối thụt 10, nó nhảy qua dòng đóng thật rồi bắt vào dấu `}` đóng **cả hàm** ⇒ bản đột biến nuốt phần đuôi ⇒ không biên dịch. Cắt bằng **cân bằng ngoặc** là hết — thụt lề chưa bao giờ là đại lượng đúng để cắt một biểu thức | `node tools/dot-bien.mjs` — dòng cuối phải in `0 chốt KHÔNG ĐO ĐƯỢC` |

@@ -1423,7 +1423,7 @@ nào để đem ra soi. Nên:
 ### Tra tên trước khi ký
 
 Ở bước (2), trước khi ký mint beacon, người giữ quyền đăng ký tra **lịch sử mint** của asset
-`(beacon_policy, platform_id)`: `asset_history` của Koios, hoặc `/assets/{asset}/history` của Blockfrost.
+`(beacon_policy, platform_id)`: `asset_history` của Koios, hoặc `/assets/{asset}/history` của cổng khuôn Blockfrost.
 
 - Chưa từng đúc: ký được.
 - Đang có một beacon sống, hoặc từng đúc rồi đốt (hồ sơ cũ đã đóng): **không ký**. Tên đó đã có hồ sơ.

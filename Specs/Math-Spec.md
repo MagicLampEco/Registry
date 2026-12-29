@@ -329,7 +329,9 @@ quyền chi** ⇒ bán kính thiệt hại nhỏ khi một cổng quản trị b
 `custody.ak` không đọc sổ. Không có mã ràng buộc nào nối hai bên sau lúc đăng ký. ∎
 
 Vậy entry là **bản sao niêm yết**. Lệch nhau thì **kho là chuẩn**. Đây là điều phải đối soát bằng
-`compareEntryWithCustodyDatum`, không phải điều được bảo đảm.
+`compareEntryWithCustodyDatum`, không phải điều được bảo đảm. Với kho đời `asset-shards`, tập tài sản của kho là
+hợp của `accepted_assets` ở két gốc, LAMP nhận qua `lamp_policy`, và tài sản của mọi shard mang NFT có policy là hash
+`custody_shard`, số lượng 1, tên 32 byte bằng `seed_policy` nối index 4 byte.
 
 `governance_ref` không nằm trong tập này. Kho cũng có một trường tên đó, nhưng nó giữ policy id của NFT
 con trỏ quản trị (`custody.ak` đòi bằng `pointer_policy`), còn entry giữ script hash cổng đồng thuận mà
@@ -441,7 +443,7 @@ hợp lệ mọi đường. Cái khác là ĐỊA CHỈ, và bên nào đọc s�
 thấy nó.
 
 ⚠ **Bên đọc ấy ở NGOÀI kho** (đo 2026-09-01): `command grep -rn "utxosAt(" offchain/src scripts/*.ts
-tests/` → 3 dòng, cả ba là chú thích; `scripts/03_*` đọc bằng `utxosByOutRef`. `config.ts:126` chỉ
+tests/` → 3 dòng, cả ba là chú thích; `scripts/03_*` đọc bằng `utxosByOutRef`. `scriptAddress` @ `scripts/config.ts` chỉ
 DỰNG địa chỉ, không ĐỌC theo nó. Bản trước của dòng này viết như thể có một call site trong kho —
 sai, và sai theo chiều làm cái giá của R-ADDR/U-ADDR/M-ADDR (bỏ quyền uỷ thác của mọi ô) trông như
 đang trả cho một bên hưởng lợi ở đây.
@@ -789,7 +791,7 @@ lặng**. Hệ quả thứ hai: R1 trùng-khít là căn cứ từ chối **duy 
 
 #### D2 — bộ chấm sẽ chết CÂM, đo được hôm nay
 
-`KHUON_PID` (`tools/check-registration-core.mjs:47`) là `^[a-z][a-z0-9-]{1,30}[a-z0-9]$` — tối đa
+`KHUON_PID` (@ `tools/check-registration-core.mjs`) là `^[a-z][a-z0-9-]{1,30}[a-z0-9]$` — tối đa
 **32** ký tự, phải bắt đầu bằng chữ thường. Một pid blake2b-224 hex dài **56** ký tự. Đo:
 
 ```

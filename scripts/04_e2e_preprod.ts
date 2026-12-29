@@ -18,7 +18,7 @@
 // "Mint trượt" khỏi "Spend trượt" khi lucid cục bộ chỉ báo lỗi đầu tiên. Ghi vào cột `nodeEval`.
 // Chế độ CHỈ DỰNG thì bỏ qua: các ô nối chuỗi chưa lên chuỗi, node không biết chúng.
 //
-// Bước "gap đã biết" (cũng không gửi): những việc mà sổ quyết định ghi là validator CỐ Ý không
+// Bước "gap đã biết" (cũng không gửi, trừ S13: đăng ký lại tên đã di trú, gửi để đo bộ quét hai đời): những việc mà sổ quyết định ghi là validator CỐ Ý không
 // chặn (trùng `platform_id` khi authority ký, hai hồ sơ khai chung một kho, di trú tới một script
 // lạ ngoài năm hash nằm trong hồ sơ, đúc lại tên của hồ sơ đã đóng) hoặc đang có issue mở. Kỳ vọng hiện tại là ĐƯỢC NHẬN; khi bản vá gộp thì kết quả lật thành GAP-CLOSED,
 // và tệp kết quả ghi rõ lật chiều nào. (app_signer trỏ script nội bộ từng là gap #48; đóng ở #50,
@@ -58,9 +58,9 @@ import {
 import {
   platformEntryToCbor, platformEntryFromCbor, updateEntryRedeemerToCbor,
   migrateEntryRedeemerToCbor, closeEntryRedeemerToCbor, burnBeaconRedeemerToCbor,
-  registerPlatformRedeemerToCbor, encodePlatformEntry,
+  registerPlatformRedeemerToCbor,
 } from "../offchain/src/registryDatum.js";
-import { scanRegistry, type QueryUtxo } from "../offchain/src/registryQuery.js";
+import { findDuplicatePlatformIds, scanRegistry, type QueryUtxo } from "../offchain/src/registryQuery.js";
 import {
   classifyBlockfrostTx, classifyKoiosStatus, parseRetryAfterMs, waitForConfirmation,
   type ConfirmationProbe,
@@ -770,14 +770,15 @@ async function main(): Promise<void> {
     if (g) govUtxo = g;
   };
 
-  const newSigner: AppSigner = { kind: "VerificationKey", hash: govPkh };
+  // Dạng Script: A-M18 cần hồ sơ VÀO mang `app_signer` là script để thử chính hash đó làm đích di trú.
+  const newSigner: AppSigner = { kind: "Script", hash: forgedPolicy };
 
   // ── (d) trường cần đồng thuận: app_signer ─────────────────
   await probe({ id: "A-U1", title: "Đổi app_signer KHÔNG có đồng thuận quản trị", builder: "updateTx(consent=false)",
     signers: [A], expect: "reject", checkpoint: "registry.spend UpdateEntry U-GOV `governed_fields_changed` ⇒ `governance_consented`" },
     () => updateTx({ out: { ...curEntry(), app_signer: newSigner } }));
   advance(await positive(ctx, {
-    id: "S2", title: "Đổi app_signer CÓ đồng thuận (authority + quản trị)", builder: "planUpdateEntry → updateTx(consent)",
+    id: "S2", title: "Đổi app_signer từ khoá sang script, CÓ đồng thuận (authority + quản trị)", builder: "planUpdateEntry → updateTx(consent)",
     signers: [A, G], checkpoint: "registry.spend UpdateEntry: U-SIG · U-GOV · U-ID · U-MUT · U-NFT · U-VALUE",
   }, true, () => updateTx({ out: planned({ app_signer: newSigner }, true), consent: true })));
 
@@ -888,6 +889,7 @@ async function main(): Promise<void> {
   await migrateAttack("A-M4", "Đích là Script(beacon_policy), không tiêu được", [A, G], "M-DEST `migrate_destination_distinct`", { hash: r.beaconPolicy });
   await migrateAttack("A-M5", "Đích là Script(custody_hash)", [A, G], "M-DEST `migrate_destination_distinct`", { hash: custodyHash });
   await migrateAttack("A-M6", "Đích là Script(seed_policy)", [A, G], "M-DEST `migrate_destination_distinct`", { hash: seedPolicy });
+  await migrateAttack("A-M18", "Đích là script đang làm app_signer của hồ sơ", [A, G], "M-DEST `migrate_destination_distinct` (app_signer dạng Script). Đối chứng cùng khuôn, hash khác: G3", { hash: forgedPolicy });
   await migrateAttack("A-M7", "Đích là chính registry đang giữ hồ sơ", [A, G], "M-DEST `new_registry_hash != own_hash`", { hash: r.registryHash });
   await migrateAttack("A-M8", "Redeemer khai registry đích nhưng ô hồ sơ về địa chỉ kho", [A, G], "M-DEST (đúng một output ở đích)", { to: custodyAddr });
   await migrateAttack("A-M9", "Ô ở registry đích gắn stake credential", [A, G], "M-ADDR", {
@@ -906,7 +908,9 @@ async function main(): Promise<void> {
     () => migrateTx({ hash: govRef, entry: next({ governance_ref: secondRef }) })
       .collectFrom([secondUtxo]).attach.SpendingValidator(secondScript)
       .pay.ToAddress(secondAddr, { lovelace: 2_000_000n }).addSignerKey(secondPkh));
-  const fields = (encodePlatformEntry(next()) as Constr<Data>).fields;
+  // Đọc lại từ CBOR, không lấy thẳng `Constr` của SDK: `scripts/` cài lucid riêng nên có hai bản lớp
+  // `Constr`, và `Data.to` ở đây không nhận đối tượng của bản kia ("Unsupported type").
+  const fields = (Data.from(platformEntryToCbor(next())) as Constr<Data>).fields;
   await migrateAttack("A-M16", "Datum đích thiếu trường cuối (12 trường)", [A, G], "M-FORWARD `entry_from_migrated`", {
     cbor: Data.to(new Constr(0, fields.slice(0, 12))) });
   await probe({ id: "F1", title: "Datum đích thêm trường thứ 14 ở đuôi: lược đồ sau di trú được", builder: "migrateTx(cbor 14 trường)",
@@ -1066,6 +1070,48 @@ async function main(): Promise<void> {
       const bad = got.filter((p) => p.entry.status !== "Retired" || p.entry.spec_version !== 3n
         || p.duplicate || p.policyMismatch || p.foreignScript !== false || p.stakedVariant !== false);
       return got.length === 2 && bad.length === 0 ? null : `thấy ${got.length} hồ sơ, ${bad.length} sai`;
+    });
+
+  // ── Trùng tên ở hai đời registry: hồ sơ đầu đã sang đích, authority đúc lại tên đó ở registry cũ ──
+  // Chuỗi nhận (G1, G4); người đọc chỉ thấy khi gộp hai địa chỉ. Bước này đặt cả hai ô lên chuỗi
+  // thật để đo bộ quét, rồi thu hồi và đóng ô vừa đúc.
+  advance(await positive(ctx, {
+    id: "S13", title: "Đăng ký lại ở registry CŨ một tên đã di trú sang registry mới (gap đã biết)", builder: "registerTx",
+    signers: [A, G], checkpoint: "CONTRACT §3.2 — duy nhất bằng kỷ luật ký, không bằng state",
+  }, true, () => registerTx()));
+  await check("C4", "Hai ô cùng tên ở hai registry: quét riêng từng nơi không thấy trùng, quét gộp thì thấy",
+    "scanRegistry từng địa chỉ + findDuplicatePlatformIds trên danh sách gộp", async () => {
+      const old = await scanAt(r.registryAddr, r.registryHash);
+      const moved = await scanAt(dest.registryAddr, dest.registryHash);
+      const ours = [old.scan, moved.scan].map((x) => x.platforms.filter((p) => p.entry.platform_id === platformId));
+      if (ours[0]!.length !== 1 || ours[1]!.length !== 1) return `thấy ${ours[0]!.length} ô ở registry cũ, ${ours[1]!.length} ở registry mới`;
+      if (ours.flat().some((p) => p.duplicate)) return "quét riêng mà đã có cờ trùng";
+      const merged = scanRegistry([...old.utxos, ...moved.utxos], r.beaconPolicy);
+      const flagged = merged.platforms.filter((p) => p.duplicate).map((p) => p.entry.platform_id);
+      if (flagged.length !== 2 || flagged.some((id) => id !== platformId)) return `cờ trùng đặt sai: ${flagged.join(", ") || "không ô nào"}`;
+      const dup = findDuplicatePlatformIds([...old.scan.platforms, ...moved.scan.platforms]);
+      return dup.size === 1 && dup.get(platformId)?.length === 2 ? null : `findDuplicatePlatformIds trả ${[...dup.keys()].join(", ") || "rỗng"}`;
+    });
+  advance(await positive(ctx, {
+    id: "S14", title: "Retire ô trùng tên ở registry cũ", builder: "planUpdateEntry → updateTx(consent)",
+    signers: [A, G], checkpoint: "registry.spend U-GOV (→ Retired)",
+  }, true, () => updateTx({ out: planned({ status: "Retired" }, true), consent: true })));
+  const closePlanDup = planCloseEntry({
+    entryIn: curEntry(), scripts, valueIn: assetsToMap(entryUtxo.assets),
+    governanceProof: { spends: [{ scriptHash: govRef }] }, governanceInputLovelace: govUtxo.assets.lovelace ?? 0n,
+  });
+  const s15 = await positive(ctx, {
+    id: "S15", title: "Đóng ô trùng tên: đốt đúng một beacon, ô cùng tên ở registry mới còn nguyên", builder: "planCloseEntry → closeTx",
+    signers: [G], checkpoint: "registry.spend CloseEntry; registry_beacon.mint R-BURN",
+  }, true, () => closeTx({ entry: entryUtxo, unit: beaconUnit, spend: registrySpend, gate: govGate(),
+    returned: closePlanDup.returnLovelace, burnRedeemer: closePlanDup.burnRedeemerCbor }));
+  govUtxo = findOut(s15, (u) => u.address === govAddr, "ô quản trị");
+  await check("C5", "Sau khi đóng ô trùng: registry cũ hết ô mang tên đó, registry mới còn đúng một",
+    "scanRegistry hai địa chỉ", async () => {
+      const count = async (address: string, hash: string): Promise<number> =>
+        (await scanAt(address, hash)).scan.platforms.filter((p) => p.entry.platform_id === platformId).length;
+      const [o, m] = [await count(r.registryAddr, r.registryHash), await count(dest.registryAddr, dest.registryHash)];
+      return o === 0 && m === 1 ? null : `registry cũ ${o}, registry mới ${m}`;
     });
 
   // ── Đóng hồ sơ Retired: đốt beacon, trả ADA về cổng quản trị ──

@@ -423,11 +423,11 @@ là ca nặng nhất, vì hai nghĩa nằm trong cùng một tệp.
 Hai nghĩa đầu **cùng độ dài nhưng khác biên ô** — loại lệch tệ nhất, vì phép thử "5 ngày đúng
 chưa?" trả lời đúng trong khi biên ô vẫn lệch. Registry đã đổi tên hằng nội bộ thành
 `ms_per_time_bucket` đúng vì lý do đó, và giữ tên trường datum `created_epoch` vì đổi tên trường =
-đổi lược đồ (`scripts/config.ts:58-63`).
+đổi lược đồ (chú thích cạnh `MS_PER_TIME_BUCKET` @ `scripts/config.ts`).
 
 **Hai lần trả giá thật, không phải rủi ro giả định:**
 
-1. `scripts/config.ts:50-56` ghi lại: bản trước khai `MS_PER_EPOCH_BY_NETWORK` = Preview/Preprod
+1. Chú thích cạnh `MS_PER_TIME_BUCKET` @ `scripts/config.ts` ghi lại: bản trước khai `MS_PER_EPOCH_BY_NETWORK` = Preview/Preprod
    `86_400_000`, Mainnet `432_000_000` — **lệch 5 lần**. Nặng hơn bình thường vì `created_epoch` là
    trường **bất biến** (PK4): khai sai một lần là sai vĩnh viễn trong sổ, `UpdateEntry` không sửa
    được.

@@ -18,13 +18,15 @@
 //   1). Bên gọi điền `custodyOutRef` (txHash#index) sau khi submit bước 1.
 
 import { LAMP_NAME, normHex, TLAMP_NAME } from "./encoding.js";
-import type { PlatformConfig, RegistryScripts } from "./types.js";
+import type { AssetKey, PlatformConfig, RegistryScripts } from "./types.js";
 import {
   TREASURY_MAX_ACCEPTED_ASSETS, TREASURY_MAX_LEDGER_LINES, TREASURY_RESERVED_BUCKET_IDS,
 } from "./treasuryShapes.js";
-import type { CustodyGenesisDatum, LedgerEntry, PlanSeedFn, SeedPlanLike } from "./treasuryShapes.js";
+import type {
+  CustodyGeneration, CustodyGenesisDatum, LedgerEntry, PlanSeedFn, SeedPlanLike,
+} from "./treasuryShapes.js";
 import {
-  isScriptHash28, planRegister, type CustodyRef, type TimeBucketWindow, type RegisterPlan,
+  isScriptHash28, planRegister, repeatedAsset, type CustodyRef, type TimeBucketWindow, type RegisterPlan,
   type GovernanceProof,
 } from "./registrationBuilder.js";
 
@@ -46,6 +48,11 @@ export interface OnboardParams {
   scripts: RegistryScripts;
   /** script hash kho của platform. Vào entry.custody_hash + địa chỉ output bước seed. */
   custodyHash: string;
+  /**
+   * Đời script kho đứng sau `custodyHash`. Hai đời có số trường datum khác nhau và gieo khác nhau
+   * (xem `CustodyGeneration`); khai nhầm là script kho không đọc được datum, nên không có mặc định.
+   */
+  custodyGeneration: CustodyGeneration;
   /**
    * Policy id của NFT con trỏ quản trị của KHO — vào `CustodyDatum.governance_ref`.
    *
@@ -97,13 +104,18 @@ export interface OnboardPlan {
   seed: SeedPlanLike;
   /** BƯỚC 2 — đăng ký hồ sơ vào sổ. Phụ thuộc seed.seedPolicy. */
   register: RegisterPlan;
+  /**
+   * Tài sản hồ sơ niêm yết mà kho CHƯA nhận sau bước 1: đời `asset-shards` phải mở shard
+   * (`OpenShard`, SDK Treasury) cho từng cái. Rỗng ở đời `single-utxo`.
+   */
+  shardsToOpen: AssetKey[];
   /** Tóm tắt 2 bước + phụ thuộc, cho người đọc. */
   summary: string;
 }
 
 /** Phần của `OnboardParams` quyết định datum genesis của kho. */
 export type CustodyGenesisParams =
-  Pick<OnboardParams, "config" | "custodyPointerPolicy" | "lampPolicy" | "lampName" | "genesisLedger">;
+  Pick<OnboardParams, "config" | "custodyGeneration" | "custodyPointerPolicy" | "lampPolicy" | "lampName" | "genesisLedger">;
 
 /**
  * Bốn dạng tên "LAMP"/"tLAMP", chữ trần hoặc mang nhãn CIP-68 FT (333). Dùng để nhận ra token giả
@@ -129,7 +141,14 @@ const ASSET_NAME_HEX = /^([0-9a-f]{2}){0,32}$/;
  * đứng yên hàng chục năm.
  */
 export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGenesisDatum {
-  const { config } = params;
+  const { config, custodyGeneration } = params;
+  if (custodyGeneration !== "single-utxo" && custodyGeneration !== "asset-shards") {
+    throw new Error(
+      `ONBOARD-GENERATION: custodyGeneration (${String(custodyGeneration) || "(rỗng)"}) phải là `
+      + "single-utxo hoặc asset-shards",
+    );
+  }
+  const sharded = custodyGeneration === "asset-shards";
   // instance_id là tên NFT của kho; kho ép khác rỗng.
   const instanceId = normHex(config.instanceId);
   if (instanceId === "" || !ASSET_NAME_HEX.test(instanceId)) {
@@ -194,7 +213,7 @@ export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGen
   if (config.acceptedAssets.length === 0) {
     throw new Error("ONBOARD-ASSETS: config.acceptedAssets rỗng, kho không nhận được tài sản nào");
   }
-  if (config.acceptedAssets.length > TREASURY_MAX_ACCEPTED_ASSETS) {
+  if (!sharded && config.acceptedAssets.length > TREASURY_MAX_ACCEPTED_ASSETS) {
     throw new Error(
       `ONBOARD-ASSETS: config.acceptedAssets có ${config.acceptedAssets.length} tài sản, kho chỉ nhận `
       + `tối đa ${TREASURY_MAX_ACCEPTED_ASSETS} lúc gieo`,
@@ -212,10 +231,14 @@ export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGen
     );
   }
   // Kho không ép điều này lúc gieo; dòng trùng ăn vào trần số tài sản và không có ích gì.
-  const assetKeys = acceptedAssets.map((a) => `${a.policy}|${a.name}`);
-  const duplicate = assetKeys.find((k, i) => assetKeys.indexOf(k) !== i);
+  const duplicate = repeatedAsset(acceptedAssets);
   if (duplicate !== undefined) {
     throw new Error(`ONBOARD-ASSETS: config.acceptedAssets kê trùng tài sản ${duplicate}`);
+  }
+  if (sharded && !acceptedAssets.some((a) => a.policy === "")) {
+    throw new Error(
+      "ONBOARD-ASSETS: két gốc đời asset-shards luôn nhận ADA, config.acceptedAssets phải kê ADA",
+    );
   }
   const rawLedger = params.genesisLedger ?? [];
   if (rawLedger.some((l) => normHex(l.policy) !== "" || normHex(l.name) !== "")) {
@@ -261,6 +284,17 @@ export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGen
       `ONBOARD-BUCKETS: khoang id ${reserved} là khoang Treasury dành riêng, platform không khai được`,
     );
   }
+  // Gương SEED-008 của Treasury: sổ phải còn chỗ cho mọi cặp (khoang, tài sản) cộng hai khoang dành
+  // riêng, nếu không kho tới lúc đầy sổ là không thu được nữa. LAMP luôn chiếm một tài sản dù không kê.
+  const vaultAssetCount = 1 + (sharded ? 1 : acceptedAssets.filter((a) => a.policy !== lampPolicy).length);
+  const linesNeeded = buckets.length * vaultAssetCount + TREASURY_RESERVED_BUCKET_IDS.length;
+  if (linesNeeded > TREASURY_MAX_LEDGER_LINES) {
+    throw new Error(
+      `ONBOARD-LINES: ${buckets.length} khoang × ${vaultAssetCount} tài sản (kể cả LAMP) + `
+      + `${TREASURY_RESERVED_BUCKET_IDS.length} dòng dành riêng = ${linesNeeded} dòng sổ, kho chỉ chứa `
+      + `${TREASURY_MAX_LEDGER_LINES}`,
+    );
+  }
   // Kho không ép điều này lúc gieo, nên khai nhầm khoang sẽ lên chuỗi trót lọt.
   const undeclared = ledger.find((l) => !buckets.includes(l.bucket_id));
   if (undeclared !== undefined) {
@@ -272,7 +306,7 @@ export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGen
   return {
     lamp_policy:     lampPolicy,
     instance_id:     instanceId,
-    accepted_assets: acceptedAssets,
+    accepted_assets: sharded ? [{ policy: "", name: "" }] : acceptedAssets,
     ledger,
     cut_bps:         config.cutBps,
     governance_ref:  pointerPolicy,
@@ -281,6 +315,7 @@ export function custodyGenesisDatumFor(params: CustodyGenesisParams): CustodyGen
     buckets,
     spend_policy:    null,
     stake:           null,
+    next_shard_index: sharded ? 0n : null,
   };
 }
 
@@ -339,6 +374,15 @@ export function onboardPlatform(params: OnboardParams): OnboardPlan {
     }
   }
 
+  // NFT của kho do chính script kho đúc, nên hai giá trị này luôn bằng nhau. Lệch là hồ sơ trỏ vào
+  // một địa chỉ mà NFT của kho không thể có mặt.
+  if (normHex(seedPolicy) !== normHex(custodyHash)) {
+    throw new Error(
+      `ONBOARD-SEED: seedPolicy (${normHex(seedPolicy)}) != custodyHash (${normHex(custodyHash)}); `
+      + "script kho vừa giữ kho vừa đúc NFT của kho",
+    );
+  }
+
   // ── BƯỚC 1: dựng kho ──────────────────────────────────────────────────────
   const seed = params.planSeed(custodyDatumIn, seedPolicy, config.reservedMinAda);
 
@@ -392,7 +436,14 @@ export function onboardPlatform(params: OnboardParams): OnboardPlan {
     );
   }
 
+  const shardsToOpen = params.custodyGeneration === "asset-shards"
+    ? register.entry.accepted_assets.filter(
+      (a) => a.policy !== "" && a.policy !== custodyDatumIn.lamp_policy,
+    )
+    : [];
+
   const seedSummary = [
+    `Đời kho:     ${params.custodyGeneration}`,
     `Instance:    ${seed.datum.instance_id}`,
     `Seed policy: ${seed.seedPolicy}`,
     `NFT:         ${seed.seedPolicy}${seed.nftName} (qty 1)`,
@@ -409,6 +460,13 @@ export function onboardPlatform(params: OnboardParams): OnboardPlan {
     `BƯỚC 1 — dựng kho (hàm planSeed do bên gọi tiêm):`,
     seedSummary.split("\n").map((l) => "  " + l).join("\n"),
     ``,
+    ...(shardsToOpen.length > 0
+      ? [
+        `SAU BƯỚC 1 — mở shard cho ${shardsToOpen.length} tài sản (OpenShard, SDK Treasury). Chưa mở thì kho CHƯA nhận:`,
+        ...shardsToOpen.map((a) => `  ${a.policy}.${a.name || "(tên rỗng)"}`),
+        ``,
+      ]
+      : []),
     `        ↓ (chờ confirm — hồ sơ bước 2 trỏ vào instance này)`,
     ``,
     `BƯỚC 2 — đăng ký hồ sơ (registry_beacon):`,
@@ -421,5 +479,5 @@ export function onboardPlatform(params: OnboardParams): OnboardPlan {
     `        → điền custodyOutRef (txHash#idx) sau khi submit BƯỚC 1.`,
   ].join("\n");
 
-  return { seed, register, summary };
+  return { seed, register, shardsToOpen, summary };
 }
