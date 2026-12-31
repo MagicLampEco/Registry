@@ -412,7 +412,7 @@ Giá mỗi token lệch nhau nhiều chục lần giữa các model, còn bốn 
   model cũng không có hai dòng cùng mã. Hai điểm này phải chốt trước khi bốn mã xin dòng giá (RD-5).
 - **Đọc `usage` của nhà cung cấp khác.** Tên trường ở §2 là của API Anthropic, nơi `input_tokens` không gồm
   phần đệm. Hai API sau gộp phần đệm vào số đầu vào, nên phải trừ ra trước khi khai mã 15; không trừ thì
-  phần đó bị đếm hai lần. Đo trên tài liệu của nhà cung cấp, 2026-12-31:
+  phần đó bị đếm hai lần. Đọc trên tài liệu của nhà cung cấp, 2027-01-01:
 
   | API | Mã 15 | Mã 16 | Mã 17 | Mã 18 |
   |---|---|---|---|---|
@@ -422,9 +422,9 @@ Giá mỗi token lệch nhau nhiều chục lần giữa các model, còn bốn 
   Nguồn: [OpenAI, prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching) ·
   [Gemini, `UsageMetadata`](https://aistudio.google.com/api-reference/generate-content) ·
   [Gemini, `CachedContent`](https://aistudio.google.com/api-reference/caching). Trừ ô `CachedContent`, mọi trường ở
-  bảng nằm trong `usage` (OpenAI) hoặc `usageMetadata` của lượt sinh nội dung (Gemini). Bốn số hạng Gemini
-  dùng ở mã 15 và 16 không chồng nhau: tài liệu ghi `totalTokenCount` là tổng của chúng, và `promptTokenCount` đã gồm
-  phần đệm.
+  bảng nằm trong `usage` (OpenAI) hoặc `usageMetadata` của lượt sinh nội dung (Gemini). Ở Gemini, `promptTokenCount`,
+  `toolUsePromptTokenCount`, `candidatesTokenCount` và `thoughtsTokenCount` không chồng nhau, vì tài liệu ghi
+  `totalTokenCount` là tổng của bốn số đó; `promptTokenCount` đã gồm phần đệm.
 - **Loại token API không báo.** `unreported` (§4) xét trên cả vector, tức một dịch vụ với một model: ghi mã vào đó khi
   có phần lượng của mã mà API không báo. Trường vắng thì coi bằng 0 trong phép trừ ở mã 15, nên phần ghi đệm không
   được báo nằm lại trong số của mã 15. Mã được báo một phần thì vừa có dòng, chỉ gồm phần được báo, vừa có tên trong
@@ -639,7 +639,8 @@ quan bảo chứng:
 Hệ quả kiểm được: hai platform cùng khai `op_type: 13, op_count: 720` thì người mua **so được
 lượng** — cả hai đang nói về 720 GiB·giờ đo cùng một cách — với một điều kiện: từ ngày áp luật trừ mã 3 (dòng mã 3), với những đối tượng nền tảng đã khai mã 3 ở lượt lưu (thường là lượt trước) thì 720 tính trên phần **vượt** phần giá mã 3 đã gồm, không khai mã 3 thì 720 là tổng; nên so lượng phải so trên lịch sử lượt của cả cặp (các lượt mang mã 3 cùng các lượt mang mã 13), không so vector của riêng một lượt. Đơn giá thì không có gì để so: dòng giá
 mã 13 ghim như nhau trên mọi beacon có dòng mã 13 (mã 13 trong `fixed_price_op_types`; validator ép `base_price` và `demand_mult` — dòng mã 13). Thứ so
-được giữa hai nền tảng là vector phân rã của cùng một service. Đó là toàn bộ giá trị tệp này tạo
+được giữa hai nền tảng là vector phân rã của cùng một service; service có nhiều vector (§3.2.1) thì mã 15–18 so theo
+từng model, mã khác so trên tổng các vector. Đó là toàn bộ giá trị tệp này tạo
 ra, không hơn.
 
 ### 4.1 RD-9 — vì sao "khai đủ các điều hình thức" chưa đủ
