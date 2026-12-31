@@ -14,13 +14,13 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
 ## 2026-12-31 — sổ tài nguyên: mã 15–18 giữ nghĩa token thô, vector phải nêu model; sửa số mã của nhánh `MigrateEntry`
 
 - **Đổi gì.**
-  - `Specs/Resource-Dictionary.md` thêm §3.2.1: bốn mã 15–18 đếm token thô, không quy đổi theo model tham chiếu. Luật khai vector mới: vector mang các mã này phải nêu model đã chạy, mỗi model một vector. Khuôn vector ở §4 thêm trường `model` và `unreported`, cùng phép kiểm thứ tư. Hai điểm ghi là chưa chốt: cách làm tròn về 1000 token, và cách ghi một lượt gọi hai model. Thêm bảng đọc `usage` của OpenAI và Gemini.
+  - `Specs/Resource-Dictionary.md` thêm §3.2.1: bốn mã 15–18 đếm token thô, không quy đổi theo model tham chiếu. Luật khai vector mới: vector mang các mã này phải nêu model đã chạy, mỗi model một vector. Khuôn vector ở §4 thêm trường `model` và `unreported`, cùng phép kiểm thứ tư. Hai điểm ghi là chưa chốt: cách làm tròn về 1000 token, và cách ghi một lượt gọi hai model. Thêm bảng đọc `usage` của OpenAI và Gemini, và luật cho loại token API không báo hoặc báo một phần. Mã khác 15–18 chỉ khai ở một vector của dịch vụ. §4.1 ghi `unreported` là lời khai: ghi sai là khai sai sự thật.
   - §5 thêm dòng *Phí gọi model theo bảng giá từng model*: chưa cấp số, kèm bốn điều kiện.
   - §3.2 và §4.1 còn gọi bốn mã này bằng số cũ 5–8; nay ghi 15–18.
   - `Specs/Tech-Spec.md` ghi 16 mã ở nhánh `MigrateEntry` (trước ghi 15 ở sơ đồ và tiêu đề §4.2), sơ đồ thêm `M-FORWARD`. `tests/constraintCrosswalk.test.ts` so số mã và danh sách mã trong đặc tả với validator.
   - `FireTry.md` viết tên chiến dịch là "Thử lửa".
 - **Vì sao.** Tỷ lệ quy đổi giữa các model là tỷ lệ giá. Đưa nó vào đơn vị thì nghĩa của mã đổi mỗi lần bảng giá đổi, trái RD-1. Số 5–8 nay mang nghĩa khác (mã 8 là `did.transfer`), nên ví dụ cũ trỏ sai mã.
-- **Cái gì gãy.** Chưa hồ sơ nào gãy: luật nêu model có hiệu lực khi hồ sơ đăng ký có ô khai vector, từ lúc đó vector mang mã 15–18 mà thiếu `model` là khai thiếu. Bên nào khai mã 15 bằng nguyên số đầu vào của OpenAI hoặc Gemini thì đang đếm phần đệm hai lần. Không mã nào được cấp, đổi nghĩa hay rút; validator không đổi.
+- **Cái gì gãy.** Chưa hồ sơ nào gãy: luật nêu model có hiệu lực khi hồ sơ đăng ký có ô khai vector, từ lúc đó vector mang mã 15–18 mà thiếu `model` là khai thiếu. Bên nào khai mã 15 bằng nguyên số đầu vào của OpenAI hoặc Gemini thì đang đếm phần đệm hai lần. Bên nào tạo đệm Gemini bằng lệnh riêng mà không khai mã 17 thì từ lúc luật có hiệu lực là khai thiếu. Không mã nào được cấp, đổi nghĩa hay rút; validator không đổi.
 
 ## 2026-12-29 — SDK đọc và gieo được kho Treasury cả hai đời: `single-utxo` và `asset-shards`
 
