@@ -79,7 +79,7 @@ describe("đối chiếu mã ràng buộc on-chain ↔ đặc tả ↔ off-chain
     expect(onchainCodes.filter((c) => !specCodes.has(c))).toEqual([]);
   });
 
-  it("số mã và danh sách mã ghi trong Tech-Spec.md khớp với validator", () => {
+  it("Tech-Spec.md khớp validator: số và danh sách mã nhánh U, M, C; tổng từng nhóm; tổng chung", () => {
     // Tổng ở đầu tệp từng ghi 16 mã M-* trong khi sơ đồ và tiêu đề §4.2 ghi 15, và sơ đồ thiếu M-FORWARD.
     // Bài "có mặt trong Tech-Spec.md" ở trên không thấy, vì M-FORWARD có mặt ở chỗ khác trong tệp.
     const gate = (letter: string) => onchainCodes.filter((c) => c.startsWith(`${letter}-`));

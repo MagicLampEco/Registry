@@ -402,22 +402,28 @@ Giá mỗi token lệch nhau nhiều chục lần giữa các model, còn bốn 
   tham chiếu". Tỷ lệ quy đổi là tỷ lệ **giá**, nên mỗi lần một nhà cung cấp đổi giá thì cùng một lượt gọi
   ra `op_count` khác: nghĩa của mã đổi theo bảng giá (RD-1). Số đã nhân tỷ lệ giá là một số tiền viết
   dưới tên token, không còn là lượng tài nguyên (§0).
-- **Luật khai vector.** Vector mang mã 15–18 phải nêu model đã chạy (tên và phiên bản theo nhà cung cấp).
-  Lượt gọi dùng nhiều model thì mỗi model một vector: mỗi model tách từ theo cách riêng, nên token của hai
-  model không cộng được với nhau (RD-3). So lượng chỉ có nghĩa khi hai vector cùng model. Hồ sơ đăng ký chưa
-  có ô khai vector (§6 mục 4), nên luật này cũng chưa có bề mặt thi hành.
+- **Luật khai vector.** Vector mang mã 15–18 phải nêu model đã chạy ở trường `model` cạnh `service_id` (§4),
+  dạng `<nhà cung cấp>/<tên và phiên bản model>`. Dịch vụ dùng nhiều model thì khai nhiều vector cùng
+  `service_id`, mỗi model một vector: mỗi model tách từ theo cách riêng, nên token của hai model không cộng
+  được với nhau (RD-3). So lượng chỉ có nghĩa khi hai vector cùng model. Hồ sơ đăng ký chưa có ô khai vector
+  (§6 mục 4), nên luật này có hiệu lực cùng lúc với ô đó; trước lúc ấy chưa hồ sơ nào bị coi là khai thiếu.
+- **Làm tròn về 1000 token: chưa chốt.** Làm tròn lên ở từng vector thì hai model, mỗi model 300 token, ra 2
+  đơn vị cho 600 token thật; làm tròn xuống thì ra 0. Trong một lượt `op_type` tăng ngặt (`valid_pairs`, dòng mã 20), nên hai
+  model cũng không có hai dòng cùng mã. Hai điểm này phải chốt trước khi bốn mã xin dòng giá (RD-5).
 - **Đọc `usage` của nhà cung cấp khác.** Tên trường ở §2 là của API Anthropic, nơi `input_tokens` không gồm
   phần đệm. Hai API sau gộp phần đệm vào số đầu vào, nên phải trừ ra trước khi khai mã 15; không trừ thì
   phần đó bị đếm hai lần. Đo trên tài liệu của nhà cung cấp, 2026-12-31:
 
   | API | Mã 15 | Mã 16 | Mã 17 | Mã 18 |
   |---|---|---|---|---|
-  | OpenAI Responses | `input_tokens − cached_tokens − cache_write_tokens` | `output_tokens` | `cache_write_tokens` | `cached_tokens` |
+  | OpenAI Responses | `input_tokens − input_tokens_details.cached_tokens − input_tokens_details.cache_write_tokens` | `output_tokens` | `input_tokens_details.cache_write_tokens`, có model không báo | `input_tokens_details.cached_tokens` |
   | Gemini | `promptTokenCount − cachedContentTokenCount + toolUsePromptTokenCount` | `candidatesTokenCount + thoughtsTokenCount` | không báo ở `usageMetadata` | `cachedContentTokenCount` |
 
   Nguồn: [OpenAI, prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching) ·
-  [Gemini, `UsageMetadata`](https://aistudio.google.com/api-reference/generate-content). API không báo phần
-  đệm thì ghi rõ là không báo, không ghi 0.
+  [Gemini, `UsageMetadata`](https://aistudio.google.com/api-reference/generate-content). Mọi trường ở bảng
+  nằm trong `usage` (OpenAI) hoặc `usageMetadata` (Gemini). API không báo một loại thì bỏ dòng của mã đó và ghi mã
+  vào `unreported` (§4). Vắng dòng mà không có trong `unreported` nghĩa là 0. Khi mã 17 không được báo thì phần
+  ghi đệm, nếu có, vẫn nằm trong số của mã 15.
 
 Thu tiền theo từng model là một việc khác với đo. Đơn vị cho việc đó chưa có mã: §5, dòng *Phí gọi model theo
 bảng giá từng model*.
@@ -579,13 +585,31 @@ Một service phân rã thành **vector** các resource:
 }
 ```
 
-**Registry SẼ validate ba điều, và chỉ ba điều:**
+Vector mang mã 15–18 có thêm trường `model` (bắt buộc) và `unreported` (khi API không báo một loại token) —
+luật ở §3.2.1:
+
+```json
+{
+  "service_id": "text.summarize",
+  "model": "example-provider/example-model-1.0",
+  "unreported": [17],
+  "decomposition": [
+    { "op_type": 15, "op_count": 12 },
+    { "op_type": 16, "op_count": 2 },
+    { "op_type": 18, "op_count": 30 }
+  ]
+}
+```
+
+**Registry SẼ validate bốn điều, và chỉ bốn điều:**
 
 1. Mọi `op_type` trong vector có trong từ điển §2 (RD-1).
 2. Vector sắp **tăng ngặt** theo `op_type`, không trùng (RD-7), và độ dài ≤ 16 (RD-6).
 3. `op_count ≥ 1`, nguyên.
+4. Vector có mã 15–18 thì có `model` khác rỗng; mã nằm trong `unreported` thì thuộc 15–18 và không có dòng
+   trong `decomposition`. Registry không kiểm model khai có đúng model đã chạy không.
 
-> ⚠ **Thì tương lai, cố ý.** Ba phép trên là *đặc tả*, chưa phải *hành vi đang chạy*. Tính tới
+> ⚠ **Thì tương lai, cố ý.** Bốn phép trên là *đặc tả*, chưa phải *hành vi đang chạy*. Tính tới
 > 2026-08-17, hồ sơ đăng ký **không có ô nào để khai vector này**: `grep -c 'op_type\|op_count' `
 > `../Registrations/template.md ../Registrations/codes.json` trả về `0`. Không có ô thì không có
 > gì để validate, và RD-9 — "khai đúng nhưng khai THIẾU vẫn là R3" — hiện là một luật chưa có bề
@@ -605,15 +629,15 @@ mã 13 ghim như nhau trên mọi beacon có dòng mã 13 (mã 13 trong `fixed_p
 được giữa hai nền tảng là vector phân rã của cùng một service. Đó là toàn bộ giá trị tệp này tạo
 ra, không hơn.
 
-### 4.1 RD-9 — vì sao "khai đủ ba điều hình thức" chưa đủ
+### 4.1 RD-9 — vì sao "khai đủ các điều hình thức" chưa đủ
 
-Ba điều trên đều là điều kiện về **hình dạng** của vector. Không điều nào hỏi vector có **đủ** không.
+Các điều trên đều là điều kiện về **hình dạng** của vector. Không điều nào hỏi vector có **đủ** không.
 Lỗ đó dựng lại được thành một nước đi cụ thể:
 
 > Một dịch vụ trợ lý AI thật sự tiêu bốn loại token, cộng lưu trữ, cộng băng thông. Bên bán chỉ khai
 > đúng `op_type: 18` (`AI_TOKEN_CACHE_R`) — loại rẻ nhất theo mọi nhà cung cấp thật (§3.2) — đặt
 > `base_price` sát đáy, và dồn toàn bộ phần còn lại vào một khoản "phí dịch vụ" nằm ngoài vector.
-> Hồ sơ qua cả ba điều kiểm. Bảng so giá công khai cho thấy bên này rẻ nhất hệ. Hoá đơn thật thì
+> Hồ sơ qua mọi điều kiểm. Bảng so giá công khai cho thấy bên này rẻ nhất hệ. Hoá đơn thật thì
 > không.
 
 Việc tách bốn mã token AI (§3.2) là **đúng** về đo lường, nhưng nó cũng trao cho bên bán **bốn núm
@@ -653,7 +677,7 @@ RD-5 bước (1) cấm cấp số cho **mã tài nguyên** chưa có cách đo �
 | **Lưu trữ theo BYTE, đếm một lần** (MAGIC xin hộ OriLife 2026-09-27, OriLife rút 2026-10-02; **LampNet xin lại 2026-10-19** cho lưu vĩnh viễn) | **RD-5** — bên xin tự khai mã đếm cho đơn lưu vĩnh viễn chưa viết. Lưu theo byte là mã **tài nguyên**, nên theo RD-5 bước (1) chưa có mã đếm thì chưa cấp số. Không bị RD-1 chặn: byte một lần khác đại lượng với GiB·giờ của mã 13 (thiếu chiều thời gian) và khác mã 3 (đếm lần). Câu hỏi "vì sao không mã 13" đã có trả lời: lưu vĩnh viễn là **tiền nền trả một lần** — chi phí theo thời gian nằm ở vế CHI (Treasury chi RING định kỳ cho nút giữ mảnh), không ở vế THU; đơn lưu vĩnh viễn không có lựa chọn giữ một giờ. Lưu **có thời hạn** vẫn đi mã 13 — trừ phần giá mã 3 đã gồm khi đối tượng đã khai mã 3 (luật loại trừ ở dòng mã 3). **Loại trừ với mã 3**, cùng lý do: giá mã 3 đã gồm 1024 ngày đầu của tối đa 64 KiB (chú thích dòng mã 3, đo 2026-12-01), còn mã này gồm mọi thời gian. Nên đối tượng lưu vĩnh viễn, ở **mọi** kích thước, không khai **cả** mã 3 lẫn mã này — khai cả hai là thu phần mã 3 đã gồm hai lần; mã này không có chiều thời gian, nên không trừ được phần chồng như mã 13 | Đơn vị **MiB đã lưu (2^20 byte)**, không viết "MB" — cùng lý do §3.3, mã 13 đã đo bằng GiB. Làm tròn LÊN theo từng đối tượng, đếm một lần — không gộp theo lượt hay theo giao dịch, vì cách gộp do bên ký chọn (cùng lý do mã 19). **Lệch RD-3, có trần tuyệt đối nhưng KHÔNG có trần tương đối**: tối đa 2^20 − 1 byte mỗi đối tượng; một đối tượng 1 KiB đếm 1 MiB, tức lệch 1024×. Nên đơn phải kèm phân bố kích thước đối tượng trong mẫu số đo (điều 3); phần lớn đối tượng nhỏ hơn nhiều 1 MiB thì MiB sai cỡ, phải hạ đơn vị (vd KiB) trước khi cấp. Ngưỡng "nhỏ hơn nhiều" là câu hỏi mở, sổ chưa chốt. Cấp **số kế tiếp chưa ai giữ** khi đủ ba điều: (1) mã đếm đã đẩy, có bài kiểm ở biên (đúng 1 MiB → 1; 1 MiB + 1 byte → 2; 0 byte → vector không có dòng mã này, vì `op_count >= 1` (`consume_charge` @ `MagicLampEco/MAGIC@9181020e` `ConsumeMAGIC/onchain/validators/consume.ak`)); (2) mỗi lượt đếm mang CID của đối tượng trong attribution, để bên thứ ba tải lại và đo lại kích thước (RD-2); (3) mẫu số đo thật từ một nút đang nhận tải lên — testnet được, không đòi prod. Ghim giá và việc vào `fixed_price_op_types` là việc của ConsumeMAGIC/Feecover, không phải của sổ |
 | **Lưu trữ NÓNG** (tầng truy cập dày — MAGIC xin 2026-11-10, đơn chưa nêu bên đếm; MAGIC báo LampNet/Mirage sẽ xin) | Chặn ở bước **cấp số** bởi **RD-5** bước (1); có số rồi vẫn bị **RD-2** chặn ở bước dòng giá (§1). Đơn vị đề nghị — 1 GiB·giờ ở tầng nóng — đo cùng đại lượng với mã 13, nên chỉ đứng tách được nếu "nóng" là một **tài nguyên khác đo được**, như GPU·giây tách khỏi CPU·giây (§2.1.1), chứ không phải một nhãn chất lượng bên bán tự gắn. Đơn chưa nêu cách nào để bên thứ ba biết một GiB đang ở tầng nóng; thiếu phép đó thì bên bán dán nhãn "nóng" cho lưu lạnh và thu tới 1000× (dải `tierQ`, `ConsumeMAGIC/CONTRACT.md` §A.1 @ `MagicLampEco/MAGIC@9181020e`) — cùng dạng cảm biến tự đếm ở mã 9, và cùng lý do sổ hạ RD-2 của mã 21 xuống *thoả một phần* (§2). **RD-5 chưa thoả** theo cùng chuẩn §1 áp cho mọi mã: chưa có mã dò đã đẩy, chưa có mẫu số đo. Lưu NÓNG là mã **tài nguyên**, nên theo RD-5 bước (1) chưa đủ (a)(b) thì chưa cấp số. Mã 21 giữ chỗ số theo đường của mã phí: nó nằm trong danh sách mã phí của RD-10, nên chịu RD-5 bước (2) — cấp số khi chủ dự án chốt — và theo lời chuyển lại trong đơn MAGIC, chủ dự án đã chốt đi một mã op mới (quyết định 2026-11-07, bản ghi gốc `[NEEDS-EVIDENCE]`, dòng mã 21). Đường đó treo vào RD-10, mà RD-10 chủ dự án duyệt hay chưa là `[NEEDS-EVIDENCE]`; ca bị bác ghi ở RD-10. Lưu NÓNG là mã tài nguyên, không có đường đó. Ở bước dòng giá hai ca chịu cùng luật: mã 21 cũng bị RD-5 bước (2) và RD-2 chặn. Riêng ca này, tính chất phân biệt nó với mã 13 là độ trễ, nên phép đo bắt buộc là phép dò từ ngoài | Đơn vị **GiB·giờ, GiB = 2^30**, cùng thang mã 13 để so được (không GiB·ngày — RD-1 vế sau). Một GiB·giờ được đếm khi giờ đó có phép dò **từ ngoài** đạt phủ GiB đó, theo tần suất dò mà đơn phải ghi (câu hỏi MỞ ở cuối dòng này — chưa chốt thì chưa có cách đọc nào là đúng, kể cả cách đọc "một lần dò cho cả kho"): đọc lại một khối do bên dò chọn ngẫu nhiên, byte đầu về trong ngưỡng độ trễ đã công bố; mã 13 vẫn đếm mọi GiB·giờ đã lưu, kể cả giờ dò đạt (trừ phần giá mã 3 đã gồm — dòng mã 3); mã nóng chỉ đếm thêm các GiB·giờ dò đạt, để định giá phần phụ trội. Giờ dò trượt không có mã nóng. Hai mã cộng dồn, không thay nhau: một GiB·giờ dò đạt có mặt ở **cả hai** mã, và đó là cố ý — mã 13 định giá dung lượng × thời gian, mã nóng định giá phần cam kết truy cập. Phân biệt với mã 13 bằng **bản ghi dò**, không bằng đơn vị: `op_count` mã nóng ≤ số GiB·giờ của đối tượng đang được lưu trả phí trong lượt — tức `op_count` mã 13 cộng phần mà giá mã 3 đã gồm (luật loại trừ ở dòng mã 3; phần đó mã 13 không đếm). Phép so đọc trên phần **tích luỹ**, không trên `op_count` từng lượt: mã 13 làm tròn xuống theo tích luỹ của cặp, nên một lượt có thể mang `op_count` mã 13 bằng 0 trong khi GiB·giờ thật lớn hơn 0; cách làm tròn của mã nóng chưa định, và chừng nào chưa định thì so từng lượt có thể báo vi phạm giả. Để tính được từ vector — vector của các lượt đã khai mã 3 cho đối tượng còn lưu, không chỉ vector của lượt đang xét — phần mã 3 đã gồm quy ra **1,5 GiB·giờ** (64 KiB × 1024 ngày, trần hôm nay) cho mỗi lần lưu đã khai mã 3 mà khoảng 1024 ngày của nó còn phủ lượt đang xét. Đây là cận trên, và lỏng với đối tượng nhỏ: một đối tượng 1 KiB giữ 1024 ngày thật chỉ chiếm 1/64 trần đó, nên phép kiểm chỉ dựa vector để lọt tới 64 lần; chặt hơn thì đơn mã nóng phải ghi kích thước đối tượng cạnh CID. Cả khoảng của một lần lưu chỉ gồm tối đa 1,5 GiB·giờ, nên phép kiểm qua nhiều lượt phải trừ phần đã dùng ở lượt trước — và mỗi GiB·giờ của mã nóng phải chỉ ra được một lượt dò đạt mà bên thứ ba đọc lại được. Không có bản ghi dò thì mã nóng đo **cùng đại lượng** với mã 13, và RD-1 vế sau từ chối nó. **Tần suất dò tối thiểu — câu hỏi MỞ, sổ chưa chốt**: dò một khối mỗi giờ cho cả kho thì một GiB nóng che được cho cả nghìn GiB lạnh; đơn phải ghi số phép dò trên mỗi GiB·giờ (hoặc tỷ lệ lấy mẫu kèm xác suất bắt được GiB lạnh), và con số đó là một phần định nghĩa đơn vị như ngưỡng độ trễ. Phép dò theo thời điểm không chạy lại được, nên thứ bên thứ ba kiểm là **bản ghi dò đã ký** do một bên không phải bên bán ký, bên thứ ba đọc lại được (RD-2), cùng khuôn dòng MCS ở trên — và cùng câu hỏi MỞ ở đó: bên dò có thể là bên mua, có động cơ báo trượt, mà RD-2 hôm nay chỉ chặn lời khai của bên bán. **Ngưỡng độ trễ là một phần định nghĩa đơn vị** — đổi ngưỡng là cấp mã mới (RD-1), nên đơn phải ghi số. Cấp **số kế tiếp chưa ai giữ** khi đủ bốn điều: (1) mã dò đã đẩy, kèm SHA và bài kiểm; (2) mẫu số đo thật từ một nút đang phục vụ — testnet được; (3) ngưỡng độ trễ có số; (4) tần suất dò có số. Bên xin nên là bên vận hành tầng nóng, không xin hộ. Dòng THƯỜNG (co giãn theo cầu), không vào `fixed_price_op_types` — theo chính đơn; khi cấp cần một dòng ở mỗi beacon giá cần mã đó (khối ngân sách §2) |
 | **`lineage.write`** (ghi phả hệ thực thể — MAGIC xin hộ OriLife 2026-11-08) | **Không cấp — đã có mã.** Bốn cửa (gắn quả vào cây, tách, nâng quả lên DID, niêm lô) đều là một lượt đẩy bản ghi lên LampNet rồi neo CID: đúng mã 2 (*mọi bên neo bằng chứng dùng lại mã này*) cộng mã 3 (một lần lưu). OriLife-Core **đã khai đúng như vậy**: `TASK_OPS["lineage.write"] = {OP_CID, OP_STORAGE}` @ `OriLifeTrace/OriLife-Core@f4d8b48f` `MasterIdentify/core/magic_ops.py`. Một mã `anchor` mới đếm "một lượt ghi phả hệ" đo cùng đại lượng với mã 2 ⟹ RD-1 vế sau từ chối. Cũng không phải mã 21: ghi phả hệ nối các thực thể **đã có mã**, không định danh lần đầu một cây — kể cả tách và niêm lô cũng **không** khai mã 21 | Không cấp. Giá MAGIC dự kiến (10⁶ nanogic/lượt) là việc của bảng giá: phần trên giá mã 2 + mã 3, nếu nền tảng muốn thu, đi **mã 20** (phần phí không phải tài nguyên), làm tròn lên theo dòng mã 20. Phần đó là hiệu tại lượt, không phải hằng — giá mã 2 và mã 3 đọc ở datum của beacon giá mà chính lượt đó dùng: mã 2 và mã 3 đều co giãn theo hệ số cầu (cả hai không nằm trong `fixed_price_op_types`, `pricing.ak` cùng sha). Ví dụ, không phải luật: với dòng mã 2 = 27.398 và mã 3 = 171.233 nanogic trong `priceParam` @ `MagicLampEco/MAGIC@9181020e` `scripts/deploy/09_deploy_consume.ts` và hệ số cầu 1, hiệu là 801.369 nanogic, làm tròn lên thành 1 đơn vị mã 20 — tổng 27.398 + 171.233 + 10⁶ = 1.198.631 nanogic, vượt giá dự kiến 10⁶ khoảng 20%. Hiệu ≤ 0 — hệ số cầu đủ cao để mã 2 + mã 3 đạt 10⁶, tức khoảng 5,03 ở hai giá trên — thì không khai mã 20, và giá dự kiến không giữ được ở mức dưới mã 2 + mã 3: `op_count` không âm, cùng lý do chênh âm ở dòng mã 21. Hệ quả: quanh hệ số cầu 5,03 giá không đơn điệu theo cầu — ngay dưới, mã 2 + mã 3 gần 10⁶ cộng 1 đơn vị mã 20, tổng gần 2·10⁶; ngay trên, tổng khoảng 10⁶. Luật làm tròn lên không giữ được một giá tổng nhắm sẵn. Không cửa phả hệ nào khai mã 21: mã 21 chỉ đếm lượt định danh lần đầu một cây (§2), và lượt đó đi cửa đăng ký cây, không đi `lineage.write`. Muốn mã riêng thì đơn mới phải chỉ ra một đại lượng mà mã 2 và 3 **không** đo |
-| **Phí gọi model theo bảng giá từng model** (MAGIC hỏi 2026-12-29) | Bốn mã 15–18 đếm token thô và không có chiều model (§3.2.1), và chưa được thêm dòng giá (RD-5). Cấp mã riêng cho từng model thì chạm trần dòng giá: bốn loại token nhân bốn model đã chiếm trọn 16 dòng của một beacon (RD-6). Đơn vị gom được mọi model là **tiền**: tổng của token thô nhân giá từng loại, tính bằng nanogic. Đơn vị đó chưa có chỗ đứng trong luật hiện hành: nó không phải một lượng tài nguyên, còn mã phí thì RD-10 chỉ cho mang phần phí không phải tài nguyên, mà đây là tiền của tài nguyên đã có mã. Vì cùng lý do đó, khoản này **không đi mã 20** (ràng buộc (b) của mã 20) | Đủ cả bốn: **(1)** chủ dự án chốt, có bản ghi, và cùng lần đó RD-10 được sửa để nêu ngoại lệ này; không sửa RD-10 thì không cấp được. **(2)** Mã đếm đã đẩy kèm bài kiểm và SHA, cùng mẫu số đo từ một lượt gọi thật (RD-5). **(3)** Biên nhận mỗi lượt ghi model, bốn số token thô và phiên bản bảng giá đã dùng; bảng giá công khai, phiên bản cũ không sửa, để bên thứ ba tính lại ra đúng số tiền. Bên bán tự đếm token thì phép tính lại đó chỉ kiểm được phép nhân, chưa kiểm được số token, nên RD-2 mới thoả một phần và dòng giá vẫn bị chặn. **(4)** Nêu chỗ làm tròn: cộng mọi khoản của một lượt rồi mới làm tròn lên một lần |
+| **Phí gọi model theo bảng giá từng model** (MAGIC hỏi 2026-12-29) | Bốn mã 15–18 đếm token thô và không có chiều model (§3.2.1), và chưa được thêm dòng giá (RD-5). Cấp mã riêng cho từng model thì chạm trần dòng giá: mỗi model cần bốn dòng, một beacon có 16 dòng (RD-6), mà beacon theo kịch bản deploy đã mang 8 (§2), nên hai model là hết chỗ. Đơn vị gom được mọi model là **tiền**: tổng của token thô nhân giá từng loại, tính bằng nanogic. Đơn vị đó chưa có chỗ đứng trong luật hiện hành: nó không phải một lượng tài nguyên, còn mã phí thì RD-10 chỉ cho mang phần phí không phải tài nguyên, mà đây là tiền của tài nguyên đã có mã. Vì cùng lý do đó, khoản này **không đi mã 20** (ràng buộc (b) của mã 20) | Đủ cả bốn: **(1)** chủ dự án chốt, có bản ghi, và cùng lần đó RD-10 được sửa để nêu ngoại lệ này; không sửa RD-10 thì không cấp được. **(2)** Mã đếm đã đẩy kèm bài kiểm và SHA, cùng mẫu số đo từ một lượt gọi thật (RD-5). **(3)** Biên nhận mỗi lượt ghi model, bốn số token thô và phiên bản bảng giá đã dùng; bảng giá công khai, phiên bản cũ không sửa, để bên thứ ba tính lại ra đúng số tiền. Bên bán tự đếm token thì phép tính lại đó chỉ kiểm được phép nhân, chưa kiểm được số token, nên RD-2 mới thoả một phần và dòng giá vẫn bị chặn. **(4)** Nêu chỗ làm tròn: cộng mọi khoản của một lượt rồi mới làm tròn lên một lần |
 | **COORDINATION** (điều phối nhiều agent) | Không phải resource — nó là **service vector**, đã có §4 phục vụ | Không cấp. Nếu ai đòi mã riêng, hỏi họ nó đo bằng gì |
 | **Giữ chỗ / cọc** (AladinWork `holdDeposit`) | Chưa cài; spec tự đánh dấu `[PARAM]` chưa chốt (`AladinWork/Specs/Task/Task-Schedule-ExtraFee-JobTypeGov-v2.md:7,138-149`) | Cọc **không phải** tiêu thụ tài nguyên — nó là tài sản hoàn lại. Thuộc Treasury, không thuộc từ điển |
 | **Phụ phí thời-giá** (`surchargeIndex`) | Chưa cài (cùng nguồn trên) | Là **hệ số nhân**, không phải tài nguyên. Thuộc PC-5 (hệ số cầu), không thuộc từ điển |
