@@ -79,6 +79,30 @@ describe("đối chiếu mã ràng buộc on-chain ↔ đặc tả ↔ off-chain
     expect(onchainCodes.filter((c) => !specCodes.has(c))).toEqual([]);
   });
 
+  it("Tech-Spec.md khớp validator: số và danh sách mã nhánh U, M, C; tổng từng nhóm; tổng chung", () => {
+    // Tổng ở đầu tệp từng ghi 16 mã M-* trong khi sơ đồ và tiêu đề §4.2 ghi 15, và sơ đồ thiếu M-FORWARD.
+    // Bài "có mặt trong Tech-Spec.md" ở trên không thấy, vì M-FORWARD có mặt ở chỗ khác trong tệp.
+    const gate = (letter: string) => onchainCodes.filter((c) => c.startsWith(`${letter}-`));
+    const one = (re: RegExp): RegExpMatchArray => {
+      const hits = [...specText.matchAll(re)];
+      expect(hits.length, `số chỗ khớp ${re}`).toBe(1);
+      return hits[0]!;
+    };
+    for (const [letter, name] of [["U", "Update"], ["M", "Migrate"], ["C", "Close"]] as const) {
+      const codes = gate(letter);
+      const block = one(new RegExp(`│  ${name} — (\\d+) mã \\(nhánh ${name}Entry\\): *│\\n((?: +│   .*│\\n)+)`, "g"));
+      expect(Number(block[1]), `sơ đồ, nhánh ${name}`).toBe(codes.length);
+      expect([...codesIn(block[2]!)].sort(), `sơ đồ, danh sách nhánh ${name}`).toEqual(codes);
+      const heading = one(new RegExp(`^### 4\\.\\d \`${name}Entry\` — (\\d+) mã`, "gm"));
+      expect(Number(heading[1]), `tiêu đề §4, nhánh ${name}`).toBe(codes.length);
+    }
+    for (const letter of ["R", "S", "U", "M", "C"]) {
+      const total = one(new RegExp(`\\*\\*(\\d+)\\*\\* \`${letter}-\\*\``, "g"));
+      expect(Number(total[1]), `tổng ${letter}-*`).toBe(gate(letter).length);
+    }
+    expect(Number(one(/\(nhánh `CloseEntry`\) = \*\*(\d+)\*\*/g)[1]), "tổng").toBe(onchainCodes.length);
+  });
+
   it("mọi mã on-chain có chỗ đứng trong offchain/src (gương, hoặc lời giải thích vì sao không gương)", () => {
     expect(onchainCodes.filter((c) => !offchainCodes.has(c))).toEqual([]);
   });

@@ -1,7 +1,7 @@
-# Thử Lửa — sổ đăng ký
+# Thử lửa — sổ đăng ký
 
 Trang này dành cho người ngoài muốn thử phá sổ đăng ký trong chiến dịch
-[Thử Lửa](https://magiclamp.eco/campaigns/firetry). Mục tiêu: chiếm hoặc khoá hồ sơ của một nền tảng.
+[Thử lửa](https://magiclamp.eco/campaigns/firetry). Mục tiêu: chiếm hoặc khoá hồ sơ của một nền tảng.
 
 ## Thử gì
 

@@ -126,9 +126,9 @@ Sơ đồ dưới đây là **v2.1**, đếm mã trực tiếp từ validator �
                                │   U-ID · U-VER · U-MUT · U-GOVSELF-OUT        │
                                │   U-SIGNSELF-OUT · U-SHAPE · U-NFT            │
                                │   U-VALUE · U-REVIVE · U-SIG · U-GOV · U-GOV2 │
-                               │  Migrate — 15 mã (nhánh MigrateEntry):        │
+                               │  Migrate — 16 mã (nhánh MigrateEntry):        │
                                │   M-MINT-0 · M-SIG · M-GOV · M-DEST · M-ADDR  │
-                               │   M-ID · M-STATUS · M-VER · M-MUT             │
+                               │   M-ID · M-FORWARD · M-STATUS · M-VER · M-MUT │
                                │   M-GOVSELF-OUT · M-SIGNSELF-OUT · M-GOV2     │
                                │   M-SHAPE · M-NFT · M-VALUE                   │
                                │  Close — 6 mã (nhánh CloseEntry):             │
@@ -618,7 +618,7 @@ double-satisfaction N× hồ sơ khác stake-cred (đúng lỗ C1/C2 mà Distrib
 > gắn được stake credential của mình" chỉ đúng với bản TRƯỚC U-ADDR (PoC `newD` PASS khi đó). Sau v2.1,
 > U-ADDR ghim ô ra về enterprise ⇒ đường này đóng. Ghi lại vì mã còn giữ nguyên chú thích cũ.
 
-### 4.2 `MigrateEntry` — 15 mã (nhánh `MigrateEntry` của `registry.spend` @ `registry.ak`)
+### 4.2 `MigrateEntry` — 16 mã (nhánh `MigrateEntry` của `registry.spend` @ `registry.ak`)
 
 Di trú đưa hồ sơ sang một validator `registry` KHÁC. Có nhánh này vì đổi tham số validator thì đổi
 script hash, tức đổi địa chỉ — không hồi tố được (khối chú thích "GIẢ ĐỊNH LOAD-BEARING" đầu tệp @ `registry.ak`).
