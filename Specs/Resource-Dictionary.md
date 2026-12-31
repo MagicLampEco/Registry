@@ -417,13 +417,17 @@ Giá mỗi token lệch nhau nhiều chục lần giữa các model, còn bốn 
   | API | Mã 15 | Mã 16 | Mã 17 | Mã 18 |
   |---|---|---|---|---|
   | OpenAI Responses | `input_tokens − input_tokens_details.cached_tokens − input_tokens_details.cache_write_tokens` | `output_tokens` | `input_tokens_details.cache_write_tokens`, có model không báo | `input_tokens_details.cached_tokens` |
-  | Gemini | `promptTokenCount − cachedContentTokenCount + toolUsePromptTokenCount` | `candidatesTokenCount + thoughtsTokenCount` | không báo ở `usageMetadata` | `cachedContentTokenCount` |
+  | Gemini | `promptTokenCount − cachedContentTokenCount + toolUsePromptTokenCount` | `candidatesTokenCount + thoughtsTokenCount` | đệm tạo bằng lệnh riêng: `usageMetadata.totalTokenCount` của `CachedContent`, khai ở lượt tạo; đệm ngầm: không báo | `cachedContentTokenCount` |
 
   Nguồn: [OpenAI, prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching) ·
-  [Gemini, `UsageMetadata`](https://aistudio.google.com/api-reference/generate-content). Mọi trường ở bảng
-  nằm trong `usage` (OpenAI) hoặc `usageMetadata` (Gemini). API không báo một loại thì bỏ dòng của mã đó và ghi mã
-  vào `unreported` (§4). Vắng dòng mà không có trong `unreported` nghĩa là 0. Khi mã 17 không được báo thì phần
-  ghi đệm, nếu có, vẫn nằm trong số của mã 15.
+  [Gemini, `UsageMetadata`](https://aistudio.google.com/api-reference/generate-content) ·
+  [Gemini, `CachedContent`](https://aistudio.google.com/api-reference/caching). Trừ ô `CachedContent`, mọi trường ở
+  bảng nằm trong `usage` (OpenAI) hoặc `usageMetadata` của lượt sinh nội dung (Gemini). API không báo một loại thì bỏ
+  dòng của mã đó, ghi mã vào `unreported` (§4), và coi trường đó bằng 0 trong phép trừ ở mã 15. Ghi đệm không được
+  báo ở chính lượt gọi thì vẫn nằm trong số của mã 15; đệm Gemini tạo bằng lệnh riêng không nằm trong số đó, nên bỏ
+  khai ở lượt tạo là khai thiếu. Phí giữ đệm theo thời gian chưa có mã nào nhận. Vắng dòng mà không có trong
+  `unreported` nghĩa là số đơn vị sau làm tròn bằng 0; có gồm lượng dưới 1000 token hay không thì tuỳ cách làm tròn
+  còn chưa chốt ở trên.
 
 Thu tiền theo từng model là một việc khác với đo. Đơn vị cho việc đó chưa có mã: §5, dòng *Phí gọi model theo
 bảng giá từng model*.
@@ -606,8 +610,10 @@ luật ở §3.2.1:
 1. Mọi `op_type` trong vector có trong từ điển §2 (RD-1).
 2. Vector sắp **tăng ngặt** theo `op_type`, không trùng (RD-7), và độ dài ≤ 16 (RD-6).
 3. `op_count ≥ 1`, nguyên.
-4. Vector có mã 15–18 thì có `model` khác rỗng; mã nằm trong `unreported` thì thuộc 15–18 và không có dòng
-   trong `decomposition`. Registry không kiểm model khai có đúng model đã chạy không.
+4. Vector có mã 15–18, dù ở `decomposition` hay chỉ ở `unreported`, thì có `model` khác rỗng; hai vector như vậy
+   cùng `service_id` thì khác `model`. Mã trong `unreported` thuộc 15–18, tăng ngặt, và không có dòng trong
+   `decomposition`. Registry không kiểm model khai có đúng model đã chạy không, cũng không kiểm API có thật sự
+   không báo mã nằm trong `unreported` (§4.1).
 
 > ⚠ **Thì tương lai, cố ý.** Bốn phép trên là *đặc tả*, chưa phải *hành vi đang chạy*. Tính tới
 > 2026-08-17, hồ sơ đăng ký **không có ô nào để khai vector này**: `grep -c 'op_type\|op_count' `
@@ -644,6 +650,10 @@ Việc tách bốn mã token AI (§3.2) là **đúng** về đo lường, nhưng
 vặn độc lập** thay vì một — công thức phí tính riêng từng mã (`required_for` @ `MagicLampEco/MAGIC@9181020e`, `pricing.ak`). Có bốn núm mà
 không buộc khai đủ thì tách mã là mở cửa cho **giá mồi**. RD-9 là chỗ đóng cửa đó; nó không đòi gộp
 mã lại.
+
+`unreported` (§4) là một lời khai cùng loại: bên bán bỏ dòng mã 16 rồi ghi 16 vào `unreported`, dù API có báo số
+đó, thì hồ sơ vẫn qua phép kiểm hình dạng. Chỉ được ghi mã mà API thật sự không báo cho lượt gọi đó; ghi sai là
+khai sai sự thật, xử như khai thiếu ở dưới.
 
 **RD-9 hôm nay là gì, và không là gì.** Registry vẫn **không** đo được tiêu thụ thật, nên RD-9
 không phải một phép kiểm — nó là một **lời khai**. Giá trị của nó nằm ở chỗ đổi hạng của việc giấu:

@@ -14,7 +14,7 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
 ## 2026-12-31 — sổ tài nguyên: mã 15–18 giữ nghĩa token thô, vector phải nêu model; sửa số mã của nhánh `MigrateEntry`
 
 - **Đổi gì.**
-  - `Specs/Resource-Dictionary.md` thêm §3.2.1: bốn mã 15–18 đếm token thô, không quy đổi theo model tham chiếu. Luật khai vector mới: vector mang các mã này phải nêu model đã chạy, mỗi model một vector. Khuôn vector ở §4 thêm trường `model` và `unreported`, cùng phép kiểm thứ tư. Cách làm tròn về 1000 token ghi là chưa chốt. Thêm bảng đọc `usage` của OpenAI và Gemini.
+  - `Specs/Resource-Dictionary.md` thêm §3.2.1: bốn mã 15–18 đếm token thô, không quy đổi theo model tham chiếu. Luật khai vector mới: vector mang các mã này phải nêu model đã chạy, mỗi model một vector. Khuôn vector ở §4 thêm trường `model` và `unreported`, cùng phép kiểm thứ tư. Hai điểm ghi là chưa chốt: cách làm tròn về 1000 token, và cách ghi một lượt gọi hai model. Thêm bảng đọc `usage` của OpenAI và Gemini.
   - §5 thêm dòng *Phí gọi model theo bảng giá từng model*: chưa cấp số, kèm bốn điều kiện.
   - §3.2 và §4.1 còn gọi bốn mã này bằng số cũ 5–8; nay ghi 15–18.
   - `Specs/Tech-Spec.md` ghi 16 mã ở nhánh `MigrateEntry` (trước ghi 15 ở sơ đồ và tiêu đề §4.2), sơ đồ thêm `M-FORWARD`. `tests/constraintCrosswalk.test.ts` so số mã và danh sách mã trong đặc tả với validator.
