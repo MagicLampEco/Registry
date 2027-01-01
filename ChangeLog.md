@@ -11,6 +11,12 @@ cái gì gãy nếu ai đó đang bám bản cũ**. Vế ba là vế hay bị b�
 
 ---
 
+## 2027-01-02 — sổ tài nguyên: nhiều bên cùng trả cho một CID thì chia đều byte·giờ của mã 13 (luật chưa áp)
+
+- **Đổi gì.** `Specs/Resource-Dictionary.md`, dòng mã 13, thêm luật khai vector: byte·giờ của một CID trong một epoch chia đều cho các bên trả bằng phép chia số nguyên, phần dư chia mỗi bên 1 theo một thứ tự tính lại được từ dữ liệu trên chuỗi. Phần của mỗi bên cộng vào tích luỹ của cặp. Mục này công bố câu chữ, KHÔNG công bố ngày áp. Ngày áp phải có một mục riêng, viết khi có mã đếm kèm bài kiểm, mẫu đo thật, và lời giải cho hai điểm chưa chốt: bên vào hoặc rời giữa epoch; trừ phần giá mã 3 đã gồm trước hay sau khi chia. RD-1 kê thêm loại luật này vào phạm vi của luật khai vector; §4 thêm điều kiện khi so lượng mã 13.
+- **Vì sao.** Theo câu chữ cũ, mỗi cặp khai trọn byte·giờ của CID nó trả phí. `n` cặp cùng trả cho một CID thì tổng khai gấp `n` lần byte·giờ của CID đó.
+- **Cái gì gãy.** Không gì trước ngày áp: mọi cặp khai như cũ. Từ ngày áp, `op_count` của cặp có CID nhiều cặp cùng trả sẽ giảm; theo RD-1, khoảng trước ngày đó không tính lại. Không mã nào được cấp, đổi nghĩa hay rút; validator không đổi.
+
 ## 2026-12-31 — sổ tài nguyên: mã 15–18 giữ nghĩa token thô, vector phải nêu model; sửa số mã của nhánh `MigrateEntry`
 
 - **Đổi gì.**
